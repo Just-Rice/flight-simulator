@@ -46,6 +46,8 @@ Good news: the flight model already runs on its own outside the browser, so it c
 
 ## Phase 0: Foundations
 
+**Status:** built and tested on the work branch, not live yet. Frame rate on a real phone and laptop still has to be measured.
+
 **Goal:** make the rest possible without changing how the game plays.
 
 - **Planes as data.** One definition per aircraft: mass, geometry, engine, gear, flaps, speeds for the HUD, cockpit view, lights, collision points, moving and breakable parts. Move today's plane into it first.
@@ -60,7 +62,7 @@ Good news: the flight model already runs on its own outside the browser, so it c
 
 **Done when** the game looks and flies the same as before, recorded test flights match the old version, and a dummy second plane loads from data alone.
 
-**Risk:** the island's terrain script hasn't been re-run since it was written. Recreating today's island with it is the first task, because phase 4 relies on it. The plane's script has been re-run and reproduces today's model exactly.
+**Risk, now cleared:** the art scripts might not have been able to recreate today's game. Those for the island, its ground paint, the plane, and the explosions and smoke have been re-run and give exactly today's files. The one gap is the trees: the step that packed them was never saved as a script.
 
 ## Step 0b: Camera switching
 

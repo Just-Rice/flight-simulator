@@ -4,13 +4,13 @@ A small flight simulator that runs in the browser: takeoff, landing, a ring cour
 
 **Play:** https://just-rice.github.io/flight-simulator/
 
-Needs a browser with WebGL2. The whole game is one file (`index.html`), so you can also download it and open it offline.
+Needs a browser with WebGL2.
 
 ## Playing offline
 
 **iPhone or iPad:** open the link in Safari, tap Share, then Add to Home Screen. Open it from the new icon while you still have internet and wait for "Saved for offline play" in the menu. After that it works in Airplane Mode.
 
-**Computer:** download `index.html` and open it in your browser.
+**Computer:** download [`flight-simulator-offline.html`](flight-simulator-offline.html) and open it in your browser. It is the whole game in one file.
 
 ## Keys
 
@@ -30,10 +30,35 @@ Phones and tablets get on-screen controls.
 
 ## Editing
 
-The code is in `src/`, packed art and terrain are in `assets/`. Rebuild `index.html` with:
+| Folder | What is in it |
+| --- | --- |
+| `src/` | The code |
+| `planes/` | One file per plane: weight, engine, flaps, speeds, handling |
+| `world/` | The island's airfields, buildings, parked planes, rings and starting points |
+| `assets/` | Models, paint and terrain |
+| `tests/` | Automatic tests |
 
-    pip install numpy pillow
+After a change, rebuild with:
+
+    pip install numpy
     python3 build.py
+
+This writes the website (`index.html`, `sw.js`, `data/`) and the single-file download (`flight-simulator-offline.html`). The website page loads its files as it needs them, so open it through a web server, for example `python3 -m http.server`.
+
+**Adding a plane:** put its model in `assets/aircraft/` and a file in `planes/`. `"like": "classic"` copies another plane, so you only list what differs. While it says `"draft": true` players never see it, but you can fly it by adding `?plane=` and its file name to the address. `planes/bush.json` is an example; its numbers are rough.
+
+## Tests
+
+    npm install --no-save playwright && npx playwright install chromium
+
+| Command | What it checks |
+| --- | --- |
+| `node tests/run.js` | The game starts, the keys work, and 24 recorded flights still end the same way |
+| `node tests/more.js` | A second plane, several planes and crashes at once, saved settings, playing offline |
+| `node tests/pictures.js old.html new.html` | Two versions draw the same 28 scenes, pixel for pixel |
+| `python3 build.py --check` | The built files match the source |
+
+All but the picture comparison run on GitHub after every push. If you change how a plane flies on purpose, record the flights again with `node tests/run.js --record`.
 
 ## Blender files
 
@@ -51,7 +76,7 @@ The plane and the trees were made in Blender, run from Python scripts through th
 
 The other scripts in `art/` (`terrain.py`, `paint.py`, `gas.py`, `atlas.py`) do not use Blender.
 
-Models for the planned expansion (more planes, cockpits, scenery and plants) have their own scripts and guide in [`art/blender`](art/blender/README.md), with editable files in `art/blend/`. The game does not use them yet.
+Models for the planned expansion (more planes, cockpits, scenery and plants) have their own scripts and guide in [`art/blender`](art/blender/README.md), with editable files in `art/blend/`. The game does not use them yet, apart from the unfinished bush plane.
 
 To run the plane scripts, from the repo root with Python 3.13:
 

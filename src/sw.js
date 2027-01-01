@@ -10,8 +10,8 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
   const page=await caches.open(PAGE), files=await caches.open(KEEP);
   await page.addAll(SHELL.map(f=>new Request(f,{cache:'reload'})));
   await Promise.all(START.map(async f=>{ if(!await files.match(full(f))) await save(files,f); }));
+  await self.skipWaiting();       // complete, so the next visit or reload gets this build; a page already open carries on as it is
 })()));
-// runs once no page from an older build is open any more
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   const names=await caches.keys(), files=await caches.open(KEEP), now=new Set(ALL.map(full));
   // other projects share this site, so only ever remove this game's old copies

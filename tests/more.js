@@ -1,0 +1,91 @@
+// node tests/more.js
+// What the recorded flights cannot show: a second plane, several aircraft and wrecks at once, saved settings,
+// the single-file download, and playing without a connection (including an update from an older version).
+'use strict';
+const fs=require('fs'), os=require('os'), path=require('path'), {open,serve,ROOT}=require('./browser.js');
+let bad=0; const check=(ok,what,more='')=>{ console.log((ok?'  ok   ':'  FAIL ')+what+(ok?'':'  '+more)); if(!ok) bad++; };
+const page=path.join(ROOT,'index.html'), single=path.join(ROOT,'flight-simulator-offline.html');
+
+async function planes(){
+  const b=await open(page,{query:'?plane=bush'}), r=await b.page.evaluate(()=>{
+    const go=(mode,sec,fn)=>{ start(mode); paused=true; for(let i=0;i<sec*120&&!S.crashed&&!(S.landing&&S.landing.shown);i++){ fn&&fn(i/120); step(1/120); } return {y:S.pos[1],v:len(S.vel),crashed:S.crashed,why:$('rText').textContent,land:S.landing}; };
+    const o={plane:S.plane, name:S.def.name, parts:S.model.names.length, lods:S.model.lods.length};
+    o.take=go('takeoff',30,t=>{ S.thr=1; ctl.pitch=S.onGround&&len(S.vel)<22?0:.3; });
+    o.free=go('free',20); frameOnce(); cam.mode=1; frameOnce(); cam.mode=0;
+    o.near=lodFor(S.model,15,1)===S.model.lods[0]; o.far=lodFor(S.model,900,1)===S.model.lods[2];
+    o.boom=go('crash',20); o.pieces=S.wreck.bodies.length; sim.advance(2); frameOnce();
+    o.gl=gl.getError(); o.inMenu=$('menu').textContent.includes('Bush'); o.kept=saved.get('plane','none');
+    return o; });
+  check(r.plane==='bush'&&r.parts===21&&r.lods===3,'a second plane loads from its data file alone',JSON.stringify(r));
+  check(!r.take.crashed&&r.take.y>60,'it takes off and climbs',JSON.stringify(r.take)); check(!r.free.crashed&&r.free.v>25&&r.free.v<75,'it flies hands off',JSON.stringify(r.free));
+  check(r.near&&r.far,'it is drawn simpler when far away'); check(r.boom.crashed&&r.pieces===21,'it breaks into its own parts',JSON.stringify(r.boom));
+  check(!r.gl,'no graphics error',r.gl); check(!r.inMenu&&r.kept==='none','it stays hidden: not in the menu, not remembered'); check(!b.errors.length,'no errors in the page',b.errors.join(' | ')); await b.close();
+}
+
+async function several(){
+  const b=await open(page), r=await b.page.evaluate(async()=>{
+    const o={}; await loadModel('bush');
+    // the same flight alone and with two others in the air, which crash on the way
+    const run=others=>{ let seed=5; Math.random=()=>{ seed=(Math.imul(seed,1103515245)+12345)&0x7fffffff; return seed/0x7fffffff; };
+      start('free'); paused=true; assist=true; const more=[];
+      if(others){ more.push(place(newAircraft('bush'),DATA.world.starts.crash),place(newAircraft('classic'),DATA.world.starts.crash)); more[1].pos[0]+=160; more[0].ctl.roll=.2; aircraft.push(...more); }
+      S.thr=.8; ctl.roll=.3; for(let i=0;i<120*15;i++) step(1/120);
+      return {me:[...S.pos,...S.q,...S.vel,S.time],more}; };
+    const alone=run(false), busy=run(true); o.same=alone.me.every((v,i)=>v===busy.me[i]);
+    o.both=busy.more.map(a=>a.crashed); o.wrecks=FX.wrecks.length; o.mine=!S.crashed&&!S.wreck&&!document.body.classList.contains('crashed');
+    o.own=FX.wrecks[0]!==FX.wrecks[1]&&FX.wrecks[0].bodies.length!==FX.wrecks[1].bodies.length;
+    for(let i=0;i<90;i++) FX.update(1/60,1/60); frameOnce(); o.marks=marks.n; o.lit=marks.scorch[2]>1&&marks.scorch[6]>1&&marks.flash[3]>0&&marks.flash[7]>0; o.fires=FX.wrecks.every(w=>w.fires.length>3);
+    // more wrecks than can be shown: the oldest goes, the player's stays
+    const at=x=>{ const a=place(newAircraft('classic'),DATA.world.starts.crash); a.pos=[x,13,500]; aircraft.push(a); crash(a,'test'); return a; };
+    crash(S,'test'); for(const x of [-300,-400,-500,-600]) at(x); o.most=FX.wrecks.length; o.kept=FX.wrecks.includes(S.wreck); frameOnce();
+    const burnt=()=>treeChunks.reduce((n,c)=>{ for(let i=0;i<c.n;i++) if(c.data[i*8+6]) n++; return n; },0);
+    start('takeoff'); paused=true; o.clean=FX.wrecks.length===0&&aircraft.length===1&&burnt()===0; frameOnce(); o.gl=gl.getError(); return o; });
+  check(r.same,'other aircraft do not disturb the player\'s flight'); check(r.both.every(Boolean)&&r.wrecks===2&&r.own,'two different planes crash at once',JSON.stringify(r)); check(r.mine,'their crashes are not the player\'s');
+  check(r.marks===2&&r.lit&&r.fires,'both wrecks burn, glow and scorch the ground',JSON.stringify(r)); check(r.most===4&&r.kept,'a fifth wreck replaces the oldest, never the player\'s own',JSON.stringify(r));
+  check(r.clean,'a new flight clears everything away'); check(!r.gl,'no graphics error',r.gl); check(!b.errors.length,'no errors in the page',b.errors.join(' | ')); await b.close();
+}
+
+async function memory(){
+  const b=await open(page), p=b.page;
+  await p.click('#bAssist'); await p.click('#bTime'); await p.evaluate(()=>{ saved.set('rings',{classic:95.4}); toggleMute(); nextCam(); });
+  const again=async()=>{ await p.reload(); await p.waitForFunction(()=>window.frameOnce,null,{polling:100}); return p.evaluate(()=>({assist,gold:TIME===GOLD,muted:sound.muted,view:cam.mode,a:$('bAssist').textContent,best:$('bestRings').textContent,raw:localStorage.getItem('flight-simulator')})); };
+  let r=await again(); check(!r.assist&&r.gold&&r.muted&&r.view===1&&/OFF/.test(r.a)&&/1:35\.4/.test(r.best)&&JSON.parse(r.raw).version===1,'settings and best time come back after a reload',JSON.stringify(r));
+  await p.evaluate(()=>localStorage.setItem('flight-simulator',JSON.stringify({version:9,assist:false,later:'x'}))); r=await again(); await p.click('#bAssist');
+  check(!r.assist&&await p.evaluate(()=>{ const d=JSON.parse(localStorage.getItem('flight-simulator')); return d.version===9&&d.later==='x'&&d.assist===false; }),'a save from a newer version is read but left alone');
+  await p.evaluate(()=>localStorage.setItem('flight-simulator','not json {')); r=await again(); check(r.assist&&!r.gold,'a damaged save is ignored');
+  check(!b.errors.length,'no errors in the page',b.errors.join(' | ')); await b.close();
+  const c=await open(page,{init:()=>{ Object.defineProperty(window,'localStorage',{get(){ throw new Error('blocked'); }}); }}); await c.page.click('#bAssist'); check(!c.errors.length,'the game runs when storage is blocked',c.errors.join(' | ')); await c.close();
+}
+
+async function download(){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'game-')), one=path.join(dir,'game.html'); fs.copyFileSync(single,one);
+  const b=await open(one,{offline:true}), asked=[]; b.page.on('request',r=>{ if(!/^(data|blob):/.test(r.url())) asked.push(r.url()); });
+  const r=await b.page.evaluate(()=>{ start('takeoff'); paused=true; S.thr=1; for(let i=0;i<1200;i++) step(1/120); frameOnce(); return {v:len(S.vel),planes:Object.keys(DATA.planes),gl:gl.getError()}; });
+  check(r.v>20&&!r.gl&&!b.errors.length&&!asked.length,'the single file opens from disk, alone in a folder',JSON.stringify([r,b.errors,asked])); check(r.planes.join()==='classic','it leaves out unfinished planes',r.planes.join()); await b.close();
+  const w=await open(page,{offline:true,wait:false}); await w.page.waitForSelector('#load a'); check(/flight-simulator-offline/.test(await w.page.textContent('#load')),'opening the website page from disk explains what to open instead'); await w.close();
+}
+
+// a copy of the website that can be swapped for another version, or switched off
+async function offline(){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'site-')), put=from=>{ for(const f of ['index.html','sw.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','assets','data']) fs.cpSync(path.join(from,f),path.join(dir,f),{recursive:true}); };
+  put(ROOT); const b=await open(path.join(dir,'index.html'),{context:{serviceWorkers:'allow'}}), p=b.page;
+  const ready=()=>p.waitForFunction(()=>window.frameOnce||/Could not/.test(document.getElementById('load').textContent),null,{polling:100}), plays=()=>p.evaluate(()=>!!window.frameOnce&&(start('takeoff'),paused=true,S.thr=1,Array.from({length:600},()=>step(1/120)),len(S.vel)>8));
+  await p.waitForSelector('#offline:not([hidden])',{timeout:60000,state:'attached'}); check(true,'the page says when it is saved for offline play');
+  await b.stop(); await p.reload(); await ready(); check(await plays(),'it starts with no connection');
+  await p.goto(b.url+'?plane=bush'); await ready(); check(/Bush plane could not be downloaded/.test(await p.textContent('#note'))&&await plays()&&await p.evaluate(()=>S.plane==='classic'),'a plane that was never fetched is replaced by the standard one, and it says so',await p.textContent('#load'));
+  // a new version with a changed plane: the old page keeps working, the next visit is all new
+  await b.restart(); await p.goto(b.url); await ready();
+  const html=fs.readFileSync(path.join(dir,'index.html'),'utf8'), sw=fs.readFileSync(path.join(dir,'sw.js'),'utf8'), tag='/* next */';
+  fs.writeFileSync(path.join(dir,'index.html'),html.replace("'use strict';","'use strict';"+tag+'window.NEXT=1;')); fs.writeFileSync(path.join(dir,'sw.js'),sw.replace(/flight-sim-page-\w+/,'flight-sim-page-next'));
+  await p.goto(b.url); await ready(); check(await p.evaluate(()=>!window.NEXT),'an update does not change a visit half way');
+  const pages=()=>p.evaluate(async()=>(await caches.keys()).filter(k=>/page/.test(k)).join()); for(let i=0;i<100&&await pages()!=='flight-sim-page-next';i++) await new Promise(r=>setTimeout(r,200));
+  check(await pages()==='flight-sim-page-next','the new version is fetched and the old copy cleared away',await pages()); check(await p.evaluate(()=>!window.NEXT)&&await plays(),'a page that is already open carries on');
+  await p.reload(); await ready(); check(await p.evaluate(()=>window.NEXT===1)&&await plays(),'a reload gets the update');
+  check(!b.errors.filter(e=>!/ERR_|Failed to load|integrity/.test(e)).length,'no errors in the page',b.errors.join(' | ')); await b.close();
+}
+
+(async()=>{
+  const t0=Date.now(), only=process.argv[2], all={'A second plane':planes,'Several aircraft':several,'Saved data':memory,'The download':download,'Without a connection':offline};
+  for(const [name,fn] of Object.entries(all)){ if(only&&fn.name!==only) continue; console.log(name); await fn().catch(e=>check(false,name,e.message.split('\n').slice(0,3).join(' '))); }
+  console.log(bad?`${bad} failed`:'all passed',`in ${((Date.now()-t0)/1000).toFixed(0)} s`); process.exit(bad?1:0);
+})();

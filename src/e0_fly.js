@@ -19,11 +19,11 @@ let assist=true;
 // put an aircraft at one of the places in the world file
 function place(a,st){
   const d=a.def, f=st.field?fieldById(st.field):{x:0,z:0,elev:0}, x=f.x+st.at[0], z=f.z+st.at[1], hdg=st.heading*DEG;
-  const how=st.dive||(st.as?d.starts[st.as]:{speed:0,pitch:0,power:0,flaps:0}), {speed,pitch}=how;
+  const how=st.as?d.starts[st.as]:{speed:0,pitch:0,power:0,flaps:0}, {speed,pitch}=how;
   const y = st.atLeast ? Math.max(st.atLeast,surfaceHeight(x,z)+st.above) : st.height ? f.elev+st.height : f.elev+d.gearHeight+(st.glide?Math.tan(3*DEG)*st.glide:0);
   refresh(a);
-  a.pos=[x,y,z]; a.q=qEuler(hdg,pitch,0); a.thr=how.power; a.flaps=how.flaps||0; a.holdStick=how.stick||0;
-  const gamma = st.glide ? -3*DEG : st.dive ? pitch : 0;
+  a.pos=[x,y,z]; a.q=qEuler(hdg,pitch,0); a.thr=how.power; a.flaps=how.flaps; a.holdStick=how.stick||0;
+  const gamma = st.glide ? -3*DEG : st.as==='dive' ? pitch : 0;
   a.vel=[Math.sin(hdg)*Math.cos(gamma)*speed, Math.sin(gamma)*speed, -Math.cos(hdg)*Math.cos(gamma)*speed];
   a.onGround=!speed; a.airTime=a.onGround?0:10; a.flown=!a.onGround;
   if(a.onGround) a.safe={pos:[...a.pos],q:[...a.q]};

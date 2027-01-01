@@ -18,7 +18,7 @@
   "collision": { "nose": 2.6, "tip": [5.3, 1.2] },
   "speeds": { "scale": [20, 130], "stall": 38, "slow": 44, "liftOff": 45, "addPower": 42, "approach": 65, "approachFast": 68, "cruise": 100 },
   "gauges": { "speed": 160, "arcs": [[34, 70, "#eee"], [40, 105, "#2ab34a"], [105, 133, "#e8c21c"]] },
-  "starts": { "approach": { "speed": 26, "power": 0.3 }, "cruise": { "speed": 44, "power": 0.62 } },
+  "starts": { "approach": { "speed": 26, "power": 0.3 }, "cruise": { "speed": 44, "power": 0.62 }, "dive": { "speed": 50, "stick": -0.5 } },
   "chase": { "back": 14.3 },
   "wreck": { "scraps": [[0.75, 0.5, 0.04], [0.75, 0.5, 0.04], [0.05, 0.05, 0.06], [0.35, 0.36, 0.38], [0.03, 0.03, 0.03]] }
 }

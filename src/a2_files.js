@@ -14,7 +14,7 @@ async function bytes(name){
     if(!r.ok) throw new Error(r.status);
     const a=new Uint8Array(await r.arrayBuffer()); loading.got+=size; return a;
   }catch(e){
-    if(n>2) throw new Error(navigator.onLine===false?'no internet connection, and this part of the game is not saved on your device yet.':'part of the game could not be downloaded. Reload to try again.');
+    if(n>2) throw new Error('part of the game could not be downloaded. Check your connection, then reload.');
     await new Promise(r=>setTimeout(r,300*3**n));
   }
 }

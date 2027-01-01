@@ -451,10 +451,12 @@ async function boot(){
   }
   const tell=EMBED?0:setInterval(()=>{ if(loading.want) load.textContent='Loading the island… '+Math.round(loading.got/loading.want*100)+'%'; },120);
   // the plane asked for in the address (?plane=bush, also how unfinished planes are tried), or the last one flown
-  const pick=[new URLSearchParams(location.search).get('plane'),saved.get('plane',''),DATA.first].find((id,i)=>Object.hasOwn(PLANES,id||'')&&(!i||!PLANES[id].draft));
+  let pick=[new URLSearchParams(location.search).get('plane'),saved.get('plane',''),DATA.first].find((id,i)=>Object.hasOwn(PLANES,id||'')&&(!i||!PLANES[id].draft));
+  let missing='';         // no connection and never saved: fly the standard plane instead of nothing
   const names=['ground','normal','light','trees','treesn','boomA','boomB','boomC','fire','puff','puffa'];
   const [imgs,hb,fb,eb,ob]=await Promise.all([Promise.all(names.map(n=>loadImg('assets/'+n+'.webp'))),unz('data/height.gz'),unz('data/forest.gz'),unz('data/extra.gz'),unz('data/houses.gz'),
-    ...new Set([PLANES[pick].model,...parked.map(k=>k.def.model)].map(loadModel))]).finally(()=>clearInterval(tell));
+    ...[...new Set([PLANES[DATA.first].model,...parked.map(k=>k.def.model)])].map(loadModel),
+    loadModel(PLANES[pick].model).catch(()=>{ missing=PLANES[pick].name; pick=DATA.first; })]).finally(()=>clearInterval(tell));
   become(S,pick);
   const img=Object.fromEntries(names.map((n,i)=>[n,imgs[i]]));
   const hd=new Int16Array(hb);
@@ -489,6 +491,7 @@ async function boot(){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
   resize(); addEventListener('resize',resize);
   reset('takeoff'); bindMenus(); restore();
+  if(missing){ $('note').textContent=missing+' could not be downloaded, so you have the '+S.def.name+'.'; $('note').hidden=false; }
   load.classList.add('hidden'); $('menu').classList.remove('hidden');
   window.frameOnce=()=>{ render(1/60); drawHud(); };
   window.sim={S,ctl,game,aircraft,newAircraft,become,place,crash,setPlane,step,start,attitude,RINGS,FX,cam,get paused(){return paused;},set paused(v){paused=v;},setCam(m){cam.mode=m;},terrainHeight,treeChunks,solids,
@@ -508,7 +511,7 @@ glc.addEventListener('webglcontextrestored',()=>location.reload());
 // Keep a copy on the device, once the game itself has loaded so the two never compete. The note appears when the copy is complete.
 function keepCopy(){
   if(EMBED || !('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
-  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});      // left to itself the browser can take several visits to notice a new version
   navigator.serviceWorker.ready.then(()=>caches.match('./')).then(r=>{ if(r) $('offline').hidden=false; }).catch(()=>{});
 }
 boot().then(keepCopy).catch(e=>{ console.error(e); $('load').classList.remove('hidden'); $('load').textContent='Could not start: '+e.message; });

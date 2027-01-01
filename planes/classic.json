@@ -31,7 +31,8 @@
   "gauges": { "speed": 180, "rpm": 3500, "arcs": [[45, 85, "#eee"], [55, 130, "#2ab34a"], [130, 160, "#e8c21c"]] },
   "starts": {
     "approach": { "speed": 33, "pitch": -0.012, "power": 0.28, "flaps": 2 },
-    "cruise": { "speed": 52, "pitch": 0.035, "power": 0.62, "flaps": 0 }
+    "cruise": { "speed": 52, "pitch": 0.035, "power": 0.62, "flaps": 0 },
+    "dive": { "speed": 56, "pitch": -0.4, "power": 1, "flaps": 0, "stick": -0.12 }
   },
   "chase": { "back": 14.5, "backTall": 18, "up": 2.2 },
   "wreck": {

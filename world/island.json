@@ -41,7 +41,7 @@
     "rings": { "field": "home", "at": [0, 660], "heading": 0 },
     "landing": { "field": "home", "at": [0, 3000], "heading": 0, "glide": 2600, "as": "approach" },
     "free": { "at": [-1500, 2900], "heading": 38, "above": 260, "atLeast": 380, "as": "cruise" },
-    "crash": { "field": "home", "at": [-95, 1120], "heading": 0, "height": 125, "dive": { "speed": 56, "pitch": -0.4, "power": 1, "stick": -0.12 } }
+    "crash": { "field": "home", "at": [-95, 1120], "heading": 0, "height": 125, "as": "dive" }
   },
   "rings": {
     "radius": 38, "from": [0, 20, 0], "to": [0, 20, 500],
