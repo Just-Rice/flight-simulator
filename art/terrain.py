@@ -151,6 +151,7 @@ np.savez('assets/terr.npz',h=hs,flow=flow,sd=sd,sg=sg,ao=A)
 # normals (rg) from the eroded surface
 Image.fromarray(np.stack([(gx/nl*-.5+.5)*255,(gy/nl*-.5+.5)*255,np.zeros_like(gx)],-1)[:G,:G].clip(0,255).astype(np.uint8)).save('assets/normal.png')
 Image.fromarray(np.stack([sd*255,sg*255,A*255],-1)[:G,:G].clip(0,255).astype(np.uint8)).save('assets/light.png')
+for n,q in (('normal',90),('light',88)): Image.open(f'assets/{n}.png').save(f'assets/{n}.webp',quality=q,method=6)   # what the game loads
 print('maps',round(time.time()-t0))
 
 pv=np.stack([np.where(hs<0,30,90),np.where(hs<0,80,130),np.where(hs<0,130,70)],-1).astype(float)

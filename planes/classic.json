@@ -1,0 +1,47 @@
+{
+  "name": "Trainer",
+  "model": "classic",
+  "mass": 1100,
+  "wingArea": 16.2,
+  "gearHeight": 1.6,
+  "lift": {
+    "atZero": 0.3, "perRadian": 5, "stallAngle": 0.28, "warnAngle": 0.235, "lowAngle": -0.25,
+    "stallDrop": 4.5, "stallFloor": 0.55, "lowRise": 3, "lowFloor": -0.6,
+    "groundBoost": 0.07, "groundHeight": 9
+  },
+  "drag": { "atZero": 0.032, "induced": 0.053, "slip": 0.35, "stalled": 0.9, "broadside": 0.6, "sideForce": 0.6 },
+  "engine": { "thrust": 3200, "power": 100000, "rpm": { "idle": 700, "power": 2000, "speed": 6 } },
+  "flaps": [
+    { "deg": 0, "lift": 0, "drag": 0 },
+    { "deg": 15, "lift": 0.25, "drag": 0.018 },
+    { "deg": 30, "lift": 0.5, "drag": 0.05 }
+  ],
+  "handling": {
+    "speed": 50, "most": 2.2, "leastDamping": 0.3,
+    "pitch": 4.2, "pitchStability": 14, "trimAngle": 0.045, "pitchDamping": 5,
+    "roll": 4.8, "rollFromSlip": 0.9, "rollDamping": 4,
+    "yaw": 1.3, "yawStability": 5.5, "yawDamping": 2.2,
+    "stallNoseDrop": 6, "stallWobble": 5
+  },
+  "ground": { "noseUpMost": 0.24, "noseDrop": 0.95, "steering": 0.75, "rolling": 0.02, "brakes": 0.45 },
+  "landing": { "crashSink": 9, "hardSink": 5.5, "bounceSink": 2.2, "bounce": 0.22, "mostBank": 18, "leastPitch": -8, "mostPitch": 20 },
+  "collision": { "drop": 0.8, "pad": 0.4, "nose": 3, "wing": [-4.8, -3.6, -2.4, -1.2, 1.2, 2.4, 3.6, 4.8], "tip": [5.4, 1.1] },
+  "parked": { "wing": [5.6, 1], "body": [0.8, 3.8], "bodyBack": 1.2, "height": 1.35 },
+  "speeds": { "scale": [30, 140], "stall": 52, "slow": 58, "liftOff": 60, "addPower": 55, "approach": 82, "approachFast": 85, "cruise": 118, "margin": 18 },
+  "gauges": { "speed": 180, "rpm": 3500, "arcs": [[45, 85, "#eee"], [55, 130, "#2ab34a"], [130, 160, "#e8c21c"]] },
+  "starts": {
+    "approach": { "speed": 33, "pitch": -0.012, "power": 0.28, "flaps": 2 },
+    "cruise": { "speed": 52, "pitch": 0.035, "power": 0.62, "flaps": 0 }
+  },
+  "chase": { "back": 14.5, "backTall": 18, "up": 2.2 },
+  "wreck": {
+    "core": "cabin",
+    "heavy": { "cabin": { "thrown": 0.35, "carried": 0.6 }, "nose": { "thrown": 0.55, "carried": 1 } },
+    "burns": {
+      "cabin": { "size": 3.4, "smoke": 1 }, "nose": { "size": 2.4, "smoke": 1 }, "wingL": { "size": 1.8, "smoke": 0.45 },
+      "wingR": { "size": 1.8, "smoke": 0.45 }, "tail": { "size": 1.8, "smoke": 0.45 }, "fin": { "size": 1.8, "smoke": 0.45 }
+    },
+    "burnsOnWater": ["wingL", "wingR", "cabin"],
+    "scraps": [[0.85, 0.86, 0.88], [0.85, 0.86, 0.88], [0.55, 0.03, 0.03], [0.05, 0.07, 0.16], [0.35, 0.36, 0.38], [0.03, 0.03, 0.03]]
+  }
+}

@@ -87,8 +87,8 @@ void main(){
 }`,PROP_ATTR);
 const pPropDepth=program(PROPVS,'out vec4 o; void main(){ o=vec4(1.0); }',PROP_ATTR);
 
-const TREEVS=`in vec2 aQ; in vec4 iPos,iInfo; uniform mat4 uVP; uniform vec3 uEye,uFace; uniform vec4 uScorch; uniform float uDir,uGrow,uTime;
-out vec3 vW,vRight,vUp,vFwd; out vec2 vUV; out vec4 vI;
+const TREEVS=`in vec2 aQ; in vec4 iPos,iInfo; uniform mat4 uVP; uniform vec3 uEye,uFace; uniform int uWrecks; uniform vec4 uScorch[${WRECKS}]; uniform float uDir,uGrow,uTime;
+out vec3 vW,vRight,vUp,vFwd; out vec2 vUV; out vec4 vI; flat out float vHot;
 void main(){
   vec3 base=iPos.xyz; float size=iPos.w*uGrow;
   vec3 to=uDir>0.5?uFace:uEye-base;
@@ -96,14 +96,15 @@ void main(){
   vec3 right=vec3(fwd.z,0.0,-fwd.x);
   float tilt=uDir>0.5?0.0:clamp(to.y/length(to),0.0,1.0)*0.75;
   vec3 up=normalize(vec3(0.0,1.0,0.0)-fwd*tilt);
-  if(iInfo.w>0.0){ vec2 away=normalize(base.xz-uScorch.xy+vec2(0.001)); up=normalize(up+vec3(away.x,0.0,away.y)*iInfo.w); size*=1.0-iInfo.z*0.18; }
+  vec4 mark=vec4(0.0); if(iInfo.z>0.0||iInfo.w>0.0){ float near=1e9; for(int i=0;i<uWrecks;i++){ float d=distance(base.xz,uScorch[i].xy); if(d<near){ near=d; mark=uScorch[i]; } } } vHot=mark.w;
+  if(iInfo.w>0.0){ vec2 away=normalize(base.xz-mark.xy+vec2(0.001)); up=normalize(up+vec3(away.x,0.0,away.y)*iInfo.w); size*=1.0-iInfo.z*0.18; }
   float sway=sin(uTime*1.3+base.x*0.21+base.z*0.17)*0.006*aQ.y*aQ.y;
   vW=base+right*((aQ.x+sway)*size*0.68)+up*(aQ.y*size);
   vUV=vec2((aQ.x+0.5+iInfo.x)/4.0,1.0-aQ.y); vRight=right; vUp=up; vFwd=fwd; vI=iInfo;
   gl_Position=uVP*vec4(vW,1.0);
 }`;
 const pTree=program(TREEVS,COMMON+SHADOWFN+`
-in vec3 vW,vRight,vUp,vFwd; in vec2 vUV; in vec4 vI; out vec4 o; uniform sampler2D uTrees,uTreesN,uLight; uniform vec2 uLightSel;
+in vec3 vW,vRight,vUp,vFwd; in vec2 vUV; in vec4 vI; flat in float vHot; out vec4 o; uniform sampler2D uTrees,uTreesN,uLight; uniform vec2 uLightSel;
 void main(){
   vec4 t=texture(uTrees,vUV,-0.4);
   float a=clamp((t.a-0.42)/max(fwidth(t.a),0.03)+0.5,0.0,1.0); if(a<0.05) discard;
@@ -112,7 +113,7 @@ void main(){
   vec3 alb=t.rgb*(0.78+vI.y*0.45)*vec3(1.0+vI.y*0.2,1.0,0.95);
   vec3 emit=vec3(0.0);
   if(vI.z>0.0){ float k=texture(uNoise,vUV*vec2(23.0,11.0)).g; alb=mix(alb,vec3(0.008),clamp(vI.z*1.4-k*0.3,0.0,0.96));
-    emit=vec3(3.0,0.7,0.06)*smoothstep(0.66,0.8,texture(uNoise,vUV*vec2(31.0,13.0)+vec2(0.0,uTime*0.03)).b)*uScorch.w*vI.z; }
+    emit=vec3(3.0,0.7,0.06)*smoothstep(0.66,0.8,texture(uNoise,vUV*vec2(31.0,13.0)+vec2(0.0,uTime*0.03)).b)*vHot*vI.z; }
   vec2 g=(vW.xz+10000.0)/20000.0;
   float sh=dot(textureLod(uLight,g,0.0).rg,uLightSel)*cloudShade(vW)*shadowAt(vW,vFwd*2.0+uSun*2.0);
   vec3 V=normalize(uEye-vW);
@@ -169,7 +170,7 @@ void main(){
 
 const pWater=program(`in vec2 aP; uniform mat4 uVP; uniform vec2 uCenter; out vec3 vW; void main(){ vW=vec3(aP.x+uCenter.x,0.0,aP.y+uCenter.y); gl_Position=uVP*vec4(vW,1.0); }`,
 COMMON+`
-in vec3 vW; out vec4 o; uniform sampler2D uWaves,uHeight,uLight; uniform vec2 uLightSel; uniform vec3 uRipple;
+in vec3 vW; out vec4 o; uniform sampler2D uWaves,uHeight,uLight; uniform vec2 uLightSel; uniform vec3 uRipple[${WRECKS}];
 void main(){
   vec2 p=vW.xz; vec2 uv=(p+10000.0)/20000.0;
   bool inside=all(greaterThan(uv,vec2(0.0)))&&all(lessThan(uv,vec2(1.0)));
@@ -180,11 +181,11 @@ void main(){
   vec2 w3=texture(uWaves,p/331.0+uTime*vec2(-0.004,0.004)).rg*2.0-1.0;
   vec2 s=w1*0.11+w2*0.09*clamp(1.0-d/1800.0,0.0,1.0)+w3*0.10;
   float foam=0.0;
-  if(uRipple.z>=0.0){
-    vec2 q=p-uRipple.xy; float r=length(q), t=uRipple.z, front=t*11.0;
+  for(int i=0;i<uWrecks;i++) if(uRipple[i].z>=0.0){
+    vec2 q=p-uRipple[i].xy; float r=length(q), t=uRipple[i].z, front=t*11.0;
     float a=sin((r-front)*1.3)*exp(-abs(r-front)*0.16)*exp(-t*0.22);
     s+=q/max(r,0.1)*a*0.55*step(r,front+4.0);
-    foam=smoothstep(0.5,0.8,texture(uNoise,p/7.0).r+exp(-r*0.11)*exp(-t*0.06)*0.75-0.28)*exp(-r*0.07)*min(t*2.0,1.0);
+    foam+=smoothstep(0.5,0.8,texture(uNoise,p/7.0).r+exp(-r*0.11)*exp(-t*0.06)*0.75-0.28)*exp(-r*0.07)*min(t*2.0,1.0);
   }
   vec3 n=normalize(vec3(s.x,1.0,s.y));
   vec3 V=(uEye-vW)/d; vec3 R=reflect(-V,n); R.y=abs(R.y);
@@ -196,10 +197,10 @@ void main(){
   body+=flashLight(vW,n)*0.06;
   vec3 col=mix(body,skyBase(R)*0.92,F);
   col+=uSunCol*(pow(max(dot(R,uSun),0.0),600.0)*9.0+pow(max(dot(R,uSun),0.0),60.0)*0.12)*sh*(0.3+F);
-  col+=uFlashCol*uFlashPos.w*pow(max(dot(R,normalize(uFlashPos.xyz-vW)),0.0),30.0)/(1.0+length(uFlashPos.xyz-vW)*0.02)*0.6;
+  for(int i=0;i<uWrecks;i++) col+=uFlashCol*uFlashPos[i].w*pow(max(dot(R,normalize(uFlashPos[i].xyz-vW)),0.0),30.0)/(1.0+length(uFlashPos[i].xyz-vW)*0.02)*0.6;
   float surf=smoothstep(1.5,0.0,depth)*smoothstep(0.5,0.78,texture(uNoise,p/11.0+uTime*vec2(0.01,0.006)).g+0.22*sin(depth*6.0-uTime*1.7));
   col=mix(col,vec3(0.62,0.66,0.68)*(uAmbSky+uSunCol*0.3*sh),clamp(surf*0.85+foam,0.0,1.0));
-  if(uScorch.z>0.0&&uRipple.z>=0.0){ float r=length(p-uScorch.xy)/(uScorch.z*1.3); col*=mix(1.0,0.35,smoothstep(1.0,0.2,r+texture(uNoise,p/6.0).r-0.5)); }
+  for(int i=0;i<uWrecks;i++) if(uScorch[i].z>0.0&&uRipple[i].z>=0.0){ float r=length(p-uScorch[i].xy)/(uScorch[i].z*1.3); col*=mix(1.0,0.35,smoothstep(1.0,0.2,r+texture(uNoise,p/6.0).r-0.5)); }
   o=vec4(fogged(col,vW),1.0);
 }`,['aP']);
 
@@ -283,46 +284,54 @@ function buildHouses(raw){
   });
 }
 
-function buildFixtures(){
-  const m=new Mesh(), e=AIRPORTS[0].elev, metal=[.002,.502,.498,.998], wall=[.002,.002,.498,.498];
-  // hangars with curved roofs, doors facing the apron
-  const hangar=(cx,cz,len,span,col,roof)=>{
-    const R=span/2, base=e+4.5, seg=12, x0=cx-len/2, x1=cx+len/2;
-    m.quad([x0,e,cz+R],[x1,e,cz+R],[x1,base,cz+R],[x0,base,cz+R],col,metal);
-    m.quad([x1,e,cz-R],[x0,e,cz-R],[x0,base,cz-R],[x1,base,cz-R],col,metal);
-    m.quad([x1,e,cz+R],[x1,e,cz-R],[x1,base,cz-R],[x1,base,cz+R],col,metal);
-    m.quad([x0,e,cz-R],[x0,e,cz+R],[x0,base,cz+R],[x0,base,cz-R],col,metal);
+// Everything that can stand on an airfield or in the countryside. m: mesh to add to, x,y,z: where it stands, o: its entry in the world file.
+const METAL=[.002,.502,.498,.998], WALL=[.002,.002,.498,.498];
+const BUILD={
+  hangar(m,cx,e,cz,o){          // curved roof, doors facing the apron
+    const [len,span]=o.size, col=o.wall, R=span/2, base=e+4.5, seg=12, x0=cx-len/2, x1=cx+len/2;
+    m.quad([x0,e,cz+R],[x1,e,cz+R],[x1,base,cz+R],[x0,base,cz+R],col,METAL);
+    m.quad([x1,e,cz-R],[x0,e,cz-R],[x0,base,cz-R],[x1,base,cz-R],col,METAL);
+    m.quad([x1,e,cz+R],[x1,e,cz-R],[x1,base,cz-R],[x1,base,cz+R],col,METAL);
+    m.quad([x0,e,cz-R],[x0,e,cz+R],[x0,base,cz+R],[x0,base,cz-R],col,METAL);
     for(let i=0;i<seg;i++){
       const p=k=>[cz+Math.cos(k/seg*Math.PI)*R, base+Math.sin(k/seg*Math.PI)*R*.42];
       const [za,ya]=p(i), [zb,yb]=p(i+1);
-      m.quad([x0,ya,za],[x1,ya,za],[x1,yb,zb],[x0,yb,zb],roof,metal);
+      m.quad([x0,ya,za],[x1,ya,za],[x1,yb,zb],[x0,yb,zb],o.roof,METAL);
       m.tri([x0,base,cz],[x0,ya,za],[x0,yb,zb],col); m.tri([x1,base,cz],[x1,yb,zb],[x1,ya,za],col);
     }
-    for(let k=-2;k<=2;k++) m.quad([x0-.12,e,cz+k*span*.17-span*.08],[x0-.12,e,cz+k*span*.17+span*.075],[x0-.12,e+4.2,cz+k*span*.17+span*.075],[x0-.12,e+4.2,cz+k*span*.17-span*.08],[.30,.36,.45],metal);
+    for(let k=-2;k<=2;k++) m.quad([x0-.12,e,cz+k*span*.17-span*.08],[x0-.12,e,cz+k*span*.17+span*.075],[x0-.12,e+4.2,cz+k*span*.17+span*.075],[x0-.12,e+4.2,cz+k*span*.17-span*.08],[.30,.36,.45],METAL);
     addSolid(cx,cz,0,len/2,R,base+R*.42,null,0);
-  };
-  hangar(222,110,32,30,[.80,.83,.86],[.55,.62,.72]); hangar(222,155,32,30,[.86,.84,.78],[.50,.55,.58]); hangar(222,200,32,30,[.74,.79,.84],[.64,.22,.18]);
-  // control tower
-  m.cyl(175,e,-40,4.2,3.4,22,[.90,.89,.85],10); m.cyl(175,e+22,-40,6,6.2,.8,[.55,.55,.55],10);
-  m.cyl(175,e+22.8,-40,5,5.9,3.4,[.10,.20,.28],10); m.cyl(175,e+26.2,-40,6.6,5.4,1,[.72,.16,.13],10); m.cyl(175,e+27.2,-40,.12,.08,5,[.3,.3,.3],6);
-  for(let i=0;i<10;i++){ const a=i/10*6.283; m.box(175+Math.cos(a)*5.5,e+24.5,-40+Math.sin(a)*5.5,.18,3.4,.18,[.85,.85,.85]); }
-  addSolid(175,-40,0,6,6,e+30,null,0);
-  // terminal
-  m.box(150,e+2.5,-120,16,5,34,[.92,.90,.84],wall,[.45,.2,.16]); m.box(150,e+5.3,-120,18,.6,36,[.55,.20,.16]); addSolid(150,-120,0,8,17,e+6,null,0);
-  // fuel tanks, truck, windsock, light poles
-  for(const z of [250,262]){ m.cyl(190,e,z,3.2,3.2,4.5,[.93,.93,.95],14); addSolid(190,z,0,3.2,3.2,e+4.5,null,0); }
-  m.box(112,e+1.3,190,2.6,1.6,6,[.85,.72,.15]); m.box(112,e+1.5,185.6,2.6,2,2,[.88,.88,.9]); for(const x of [110.7,113.3]) for(const z of [185.6,188,192]) m.box(x,e+.5,z,.5,1,1,[.05,.05,.05]);
-  addSolid(112,188.8,0,1.35,4.2,e+2.5,null,0).what='truck';
-  m.cyl(-55,e,420,.14,.1,6.5,[.8,.8,.8],6); addSolid(-55,420,0,.3,.3,e+6.5,null,0).what='pole';
-  for(let i=0;i<5;i++) m.cyl(-55+i*.75,e+6.1-i*.09,420,.5-i*.06,.45-i*.06,.45,i%2?[.95,.95,.95]:[1,.35,.05],8);
-  // east strip hut
-  const E=AIRPORTS[1].elev; m.box(5080,E+2.5,-3718,22,5,14,[.82,.80,.74],wall); m.box(5080,E+5.4,-3718,24,.8,16,[.45,.25,.18]); addSolid(5080,-3718,0,11,7,E+6,null,0);
-  // lighthouse on the south-west coast
-  let lx=-4300, lz=4300; while(terrainHeight(lx,lz)<6 && Math.hypot(lx,lz)>100){ lx*=.985; lz*=.985; }
-  const ly=terrainHeight(lx,lz);
-  for(let i=0;i<5;i++) m.cyl(lx,ly-1+i*7,lz,4.6-i*.4,4.2-i*.4,7,i%2?[.75,.10,.08]:[.95,.95,.93],14);
-  m.cyl(lx,ly+34,lz,3,3,.6,[.2,.2,.22],14); m.cyl(lx,ly+34.6,lz,1.8,1.8,2.6,[.95,.85,.45],10); m.cyl(lx,ly+37.2,lz,2.4,.2,2,[.2,.2,.22],10);
-  addSolid(lx,lz,0,5,5,ly+40,null,0); Scene.lighthouse=[lx,ly+36,lz];
+  },
+  tower(m,x,e,z){
+    m.cyl(x,e,z,4.2,3.4,22,[.90,.89,.85],10); m.cyl(x,e+22,z,6,6.2,.8,[.55,.55,.55],10);
+    m.cyl(x,e+22.8,z,5,5.9,3.4,[.10,.20,.28],10); m.cyl(x,e+26.2,z,6.6,5.4,1,[.72,.16,.13],10); m.cyl(x,e+27.2,z,.12,.08,5,[.3,.3,.3],6);
+    for(let i=0;i<10;i++){ const a=i/10*6.283; m.box(x+Math.cos(a)*5.5,e+24.5,z+Math.sin(a)*5.5,.18,3.4,.18,[.85,.85,.85]); }
+    addSolid(x,z,0,6,6,e+30,null,0);
+  },
+  terminal(m,x,e,z){ m.box(x,e+2.5,z,16,5,34,[.92,.90,.84],WALL,[.45,.2,.16]); m.box(x,e+5.3,z,18,.6,36,[.55,.20,.16]); addSolid(x,z,0,8,17,e+6,null,0); },
+  tank(m,x,e,z){ m.cyl(x,e,z,3.2,3.2,4.5,[.93,.93,.95],14); addSolid(x,z,0,3.2,3.2,e+4.5,null,0); },
+  truck(m,x,e,z){
+    m.box(x,e+1.3,z,2.6,1.6,6,[.85,.72,.15]); m.box(x,e+1.5,z-4.4,2.6,2,2,[.88,.88,.9]); for(const u of [-1.3,1.3]) for(const v of [-4.4,-2,2]) m.box(x+u,e+.5,z+v,.5,1,1,[.05,.05,.05]);
+    addSolid(x,z-1.2,0,1.35,4.2,e+2.5,null,0).what='truck';
+  },
+  windsock(m,x,e,z){
+    m.cyl(x,e,z,.14,.1,6.5,[.8,.8,.8],6); addSolid(x,z,0,.3,.3,e+6.5,null,0).what='pole';
+    for(let i=0;i<5;i++) m.cyl(x+i*.75,e+6.1-i*.09,z,.5-i*.06,.45-i*.06,.45,i%2?[.95,.95,.95]:[1,.35,.05],8);
+  },
+  hut(m,x,e,z){ m.box(x,e+2.5,z,22,5,14,[.82,.80,.74],WALL); m.box(x,e+5.4,z,24,.8,16,[.45,.25,.18]); addSolid(x,z,0,11,7,e+6,null,0); },
+  lighthouse(m,x,y,z){
+    for(let i=0;i<5;i++) m.cyl(x,y-1+i*7,z,4.6-i*.4,4.2-i*.4,7,i%2?[.75,.10,.08]:[.95,.95,.93],14);
+    m.cyl(x,y+34,z,3,3,.6,[.2,.2,.22],14); m.cyl(x,y+34.6,z,1.8,1.8,2.6,[.95,.85,.45],10); m.cyl(x,y+37.2,z,2.4,.2,2,[.2,.2,.22],10);
+    addSolid(x,z,0,5,5,y+40,null,0); Scene.beams.push([x,y+36,z]);
+  }
+};
+function buildFixtures(){
+  const m=new Mesh(); Scene.beams=[];
+  for(const f of AIRPORTS) for(const b of f.buildings||[]) BUILD[b.type](m,f.x+b.at[0],f.elev,f.z+b.at[1],b);
+  for(const l of DATA.world.landmarks){
+    let [x,z]=l.near; while(terrainHeight(x,z)<6 && Math.hypot(x,z)>100){ x*=.985; z*=.985; }      // on the coast: step inland until it is dry
+    BUILD[l.type](m,x,terrainHeight(x,z),z,l);
+  }
   const d=new Float32Array(16); affine(d,0,0,0,0,0);
   return instanced(m,d);
 }
@@ -379,12 +388,9 @@ function buildAirfields(){
       quads.push([[...T(-W/2,s0),0,v0],[...T(-W/2,s1),0,v1],[...T(W/2,s1),1,v1],[...T(W/2,s0),1,v0]]); }
     return {mesh:flatMesh(quads),tex:texture(runwayCanvas(ap),{srgb:true,aniso:16}),num:numberDecals(ap,T)};
   });
-  const e=AIRPORTS[0].elev;
-  const flat=(x0,z0,x1,z1,y)=>{ const v=(x,z)=>[x,e+y,z,x/12,z/12]; return [v(x0,z0),v(x0,z1),v(x1,z1),v(x1,z0)]; };
-  Scene.apron=flatMesh([flat(76,-135,188,268,.035), flat(22,-70,76,-50,.04), flat(22,210,76,230,.04)]);
-  const lines=[flat(22,-60.25,100,-59.75,.07), flat(22,219.75,100,220.25,.07), flat(99.75,-60,100.25,220,.07)];
-  for(let i=0;i<5;i++) lines.push(flat(100,-2+i*55,122,-1.5+i*55,.07));
-  Scene.lines=flatMesh(lines);
+  const flat=(f,[x0,z0,x1,z1,y])=>{ const v=(x,z)=>[f.x+x,f.elev+y,f.z+z,(f.x+x)/12,(f.z+z)/12]; return [v(x0,z0),v(x0,z1),v(x1,z1),v(x1,z0)]; };
+  Scene.apron=flatMesh(AIRPORTS.flatMap(f=>(f.apron||[]).map(r=>flat(f,r))));
+  Scene.lines=flatMesh(AIRPORTS.flatMap(f=>(f.lines||[]).map(r=>flat(f,[...r,.07]))));
   Scene.asphalt=texture(asphaltCanvas(),{srgb:true,repeat:true,aniso:8});
   // lights: [x,y,z,r,g,b,size]
   Scene.lights=[];

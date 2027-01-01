@@ -13,7 +13,7 @@ async function open(file,{width=480,height=300,offline=false,init,context:opts}=
   const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block',...opts}), page=await context.newPage(), errors=[];
   page.on('pageerror',e=>errors.push(e.message)); page.on('console',m=>{ if(m.type()==='error') errors.push(m.text()); });
   if(init) await page.addInitScript(init);
-  await page.goto(url); await page.waitForFunction(()=>window.frameOnce||/Could not start/.test(document.getElementById('load').textContent),null,{timeout:120000});
+  await page.goto(url); await page.waitForFunction(()=>window.frameOnce||/Could not start/.test(document.getElementById('load').textContent),null,{timeout:120000,polling:100});
   const fail=await page.evaluate(()=>window.frameOnce?'':document.getElementById('load').textContent); if(fail) errors.push(fail);
   return {page,context,errors,url,close:async()=>{ await browser.close(); server&&server.close(); }};
 }

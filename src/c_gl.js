@@ -6,6 +6,7 @@ const HDR=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_col
 const ANISO=gl.getExtension('EXT_texture_filter_anisotropic');
 const SMALL=matchMedia('(pointer: coarse)').matches;
 const SHADOW=SMALL?1536:2048;
+const WRECKS=4;             // how many crash sites can light, scorch and ripple the world at once
 
 function program(vs,fs,attrs){
   const p=gl.createProgram();
@@ -26,6 +27,8 @@ function program(vs,fs,attrs){
       if(a.length!==undefined){ [null,null,()=>gl.uniform2fv(l,a),()=>gl.uniform3fv(l,a),()=>gl.uniform4fv(l,a)][a.length](); }
       else if(b===undefined) gl.uniform1f(l,a); else if(c===undefined) gl.uniform2f(l,a,b); else if(d===undefined) gl.uniform3f(l,a,b,c); else gl.uniform4f(l,a,b,c,d);
       return this; },
+    i(n,v){ const l=L(n); if(l!==null) gl.uniform1i(l,v); return this; },
+    v(n,size,a){ const l=L(n); if(l!==null) gl['uniform'+size+'fv'](l,a); return this; },      // an array of vectors
     m(n,v){ const l=L(n); if(l!==null) gl.uniformMatrix4fv(l,false,v); return this; },
     t(n,unit,tex){ const l=L(n); if(l!==null){ gl.uniform1i(l,unit); gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,tex); } return this; }
   };
@@ -57,7 +60,7 @@ function vao(attrs,index){
 /* ================= shared shader code ================= */
 const COMMON=`
 uniform vec3 uSun,uSunCol,uAmbSky,uAmbGnd,uEye,uHorizon,uZenith,uFlashCol;
-uniform vec4 uFlashPos,uScorch; uniform vec2 uScorchDir; uniform float uFogD,uTime;
+uniform int uWrecks; uniform vec4 uFlashPos[${WRECKS}],uScorch[${WRECKS}]; uniform vec2 uScorchDir[${WRECKS}]; uniform float uFogD,uTime;
 uniform sampler2D uNoise;
 vec3 skyBase(vec3 d){
   float y=clamp(d.y,0.0,1.0);
@@ -73,24 +76,29 @@ vec3 fogged(vec3 col,vec3 w){
   return mix(col,fc,clamp(f,0.0,1.0));
 }
 vec3 flashLight(vec3 w,vec3 n){
-  if(uFlashPos.w<=0.0) return vec3(0.0);
-  vec3 L=uFlashPos.xyz-w; float d2=dot(L,L);
-  return uFlashCol*(uFlashPos.w/(1.0+d2/55.0))*(max(dot(n,L*inversesqrt(d2+0.01)),0.0)*0.8+0.2);
+  vec3 sum=vec3(0.0);
+  for(int i=0;i<uWrecks;i++) if(uFlashPos[i].w>0.0){
+    vec3 L=uFlashPos[i].xyz-w; float d2=dot(L,L);
+    sum+=uFlashCol*(uFlashPos[i].w/(1.0+d2/55.0))*(max(dot(n,L*inversesqrt(d2+0.01)),0.0)*0.8+0.2);
+  }
+  return sum;
 }
 float cloudShade(vec3 w){
   return 1.0-0.45*smoothstep(0.54,0.72,textureLod(uNoise,(w.xz+uTime*vec2(7.0,3.0))/5200.0,0.0).r);
 }
 void scorch(inout vec3 alb,inout vec3 emit,vec3 w){
-  if(uScorch.z<=0.0) return;
-  vec2 d=w.xz-uScorch.xy; if(dot(d,d)>uScorch.z*uScorch.z*14.0) return;
-  float al=dot(d,uScorchDir), la=dot(d,vec2(-uScorchDir.y,uScorchDir.x));
-  al=al>0.0?al*0.42:al;
-  float r=length(vec2(al,la))/uScorch.z;
-  float n=texture(uNoise,w.xz/11.0).r*0.6+texture(uNoise,w.xz/2.6).g*0.4;
-  float m=smoothstep(1.25,0.3,r+(n-0.5)*1.5);
-  alb=mix(alb,vec3(0.010,0.008,0.007)*(0.4+n*1.8),m*0.95);
-  float e=smoothstep(0.60,0.80,texture(uNoise,w.xz/1.9+vec2(uTime*0.006,0.0)).b)*smoothstep(0.85,0.1,r+(n-0.5))*uScorch.w;
-  emit+=vec3(3.2,0.75,0.07)*e*(0.7+0.3*sin(uTime*6.0+n*40.0));
+  for(int i=0;i<uWrecks;i++){
+    vec4 S=uScorch[i]; if(S.z<=0.0) continue;
+    vec2 d=w.xz-S.xy; if(dot(d,d)>S.z*S.z*14.0) continue;
+    float al=dot(d,uScorchDir[i]), la=dot(d,vec2(-uScorchDir[i].y,uScorchDir[i].x));
+    al=al>0.0?al*0.42:al;
+    float r=length(vec2(al,la))/S.z;
+    float n=texture(uNoise,w.xz/11.0).r*0.6+texture(uNoise,w.xz/2.6).g*0.4;
+    float m=smoothstep(1.25,0.3,r+(n-0.5)*1.5);
+    alb=mix(alb,vec3(0.010,0.008,0.007)*(0.4+n*1.8),m*0.95);
+    float e=smoothstep(0.60,0.80,texture(uNoise,w.xz/1.9+vec2(uTime*0.006,0.0)).b)*smoothstep(0.85,0.1,r+(n-0.5))*S.w;
+    emit+=vec3(3.2,0.75,0.07)*e*(0.7+0.3*sin(uTime*6.0+n*40.0));
+  }
 }`;
 const SHADOWFN=`
 uniform sampler2DShadow uShadow; uniform mat4 uShadowMat;

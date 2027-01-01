@@ -11,35 +11,36 @@ const SCENES=[
   ['on the runway',()=>go('takeoff')],
   ['on the runway, cockpit',()=>{ go('takeoff',1); S.thr=.1; }],
   ['on the runway, tower',()=>go('takeoff',2)],
-  ['sunset takeoff',()=>{ sim.setTime(true); go('takeoff'); fly(22,{thr:1,pitch:.3}); }],
-  ['sunset cockpit',()=>{ go('landing',1); fly(3,{thr:.4,roll:.5,yaw:.5}); }],
-  ['landing',()=>{ sim.setTime(false); go('landing'); fly(4,{thr:.35,pitch:.2}); }],
-  ['landing, cockpit',()=>{ go('landing',1); fly(30,{thr:.3}); }],
-  ['ring course',()=>{ go('rings'); S.pos=[0,60,-700]; S.vel=[0,0,-45]; S.onGround=false; S.airTime=9; fly(2,{thr:1,roll:-1,flaps:1}); }],
-  ['ring course, later rings',()=>{ go('rings'); S.pos=[1500,280,-3300]; S.vel=[40,0,-5]; S.q=qEuler(1.4,0,0); S.onGround=false; S.airTime=9; S.ring=4; fly(1,{thr:.7}); }],
-  ['free flight, turning',()=>{ go('free'); fly(6,{thr:.9,roll:.8,pitch:.4}); }],
-  ['free flight, tower',()=>{ go('free',2); fly(1,{thr:.6}); }],
+  ['sunset takeoff',()=>{ sim.setTime(true); go('takeoff'); keep(22,{thr:1,pitch:.3}); }],
+  ['sunset cockpit',()=>{ go('landing',1); keep(3,{thr:.4,roll:.5,yaw:.5}); }],
+  ['landing',()=>{ sim.setTime(false); go('landing'); keep(4,{thr:.35,pitch:.2}); }],
+  ['landing, cockpit',()=>{ go('landing',1); keep(30,{thr:.3}); }],
+  ['ring course',()=>{ go('rings'); S.pos=[0,60,-700]; S.vel=[0,0,-45]; S.onGround=false; S.airTime=9; keep(2,{thr:1,roll:-1,flaps:1}); }],
+  ['ring course, later rings',()=>{ go('rings'); S.pos=[1500,280,-3300]; S.vel=[40,0,-5]; S.q=qEuler(1.4,0,0); S.onGround=false; S.airTime=9; (sim.game||S).ring=4; keep(1,{thr:.7}); }],
+  ['free flight, turning',()=>{ go('free'); keep(6,{thr:.9,roll:.8,pitch:.4}); }],
+  ['free flight, tower',()=>{ go('free',2); keep(1,{thr:.6}); }],
   ['parked planes',()=>{ go('takeoff'); S.pos=[95,13.6,60]; S.q=qEuler(1.4,0,0); cam.dir=attitude(S.q).f; }],
   ['hangars',()=>{ go('takeoff'); S.pos=[170,13.6,150]; S.q=qEuler(1.57,0,0); cam.dir=attitude(S.q).f; cam.lift=null; }],
-  ['east strip',()=>{ go('free'); S.pos=[4500,110,-3800]; S.vel=[40,-2,0]; S.q=qEuler(1.57,-.05,0); cam.dir=attitude(S.q).f; fly(1,{thr:.3,flaps:2}); }],
+  ['east strip',()=>{ go('free'); S.pos=[4500,110,-3800]; S.vel=[40,-2,0]; S.q=qEuler(1.57,-.05,0); cam.dir=attitude(S.q).f; keep(1,{thr:.3,flaps:2}); }],
   ['east strip, tower',()=>{ cam.mode=2; }],
-  ['stall warning',()=>{ go('free'); assist=false; fly(14,{thr:0,pitch:1}); assist=true; }],
+  ['stall warning',()=>{ go('free'); assist=false; keep(14,{thr:0,pitch:1}); assist=true; }],
   ...[.05,.5,2,8,40].map(t=>['crash on the ground, '+t+' s',t===.05?()=>{ go('crash'); hit(); sim.advance(.05); }:t=>{ sim.advance(t-window.was); },t]),
   ['crash, from the tower',()=>{ cam.mode=2; }],
   ...[.3,3].map(t=>['crash in the sea, '+t+' s',t===.3?()=>{ go('free'); S.pos=[0,9,-1700]; S.vel=[0,-12,-45]; S.q=qEuler(0,-.2,0); hit(); sim.advance(.3); }:t=>{ sim.advance(t-window.was); },t]),
   ...[.3,4].map(t=>['crash into a hangar, '+t+' s',t===.3?()=>{ go('free'); S.pos=[150,17,110]; S.vel=[45,0,0]; S.q=qEuler(1.57,0,0); hit(); sim.advance(.3); }:t=>{ sim.advance(t-window.was); },t]),
-  ['flying again after a crash',()=>{ go('takeoff'); fly(5,{thr:1}); }],
+  ['flying again after a crash',()=>{ go('takeoff'); keep(5,{thr:1}); }],
 ];
 const HELP=()=>{
+  window.setTimeout=()=>0;      // the results card must not pop up half way through
   window.go=(mode,view=0)=>{ reseed(); start(mode); paused=true; toastUntil=0; cam.mode=view; };
-  window.fly=(sec,c)=>{ Object.assign(S,{thr:c.thr??S.thr,flaps:c.flaps??S.flaps}); ctl.pitch=c.pitch||0; ctl.roll=c.roll||0; ctl.yaw=c.yaw||0; for(let i=0;i<sec*120;i++) step(1/120); S.flapAng=[0,15,30][S.flaps]*DEG; };
+  window.keep=(sec,c)=>{ Object.assign(S,{thr:c.thr??S.thr,flaps:c.flaps??S.flaps}); ctl.pitch=c.pitch||0; ctl.roll=c.roll||0; ctl.yaw=c.yaw||0; for(let i=0;i<sec*120;i++) step(1/120); S.flapAng=[0,15,30][S.flaps]*DEG; };
   window.hit=()=>{ for(let i=0;i<120*30&&!S.crashed;i++) step(1/120); if(!S.crashed) throw new Error('no crash'); };
 };
 async function shoot(file){
   const b=await open(path.resolve(file),{width:640,height:400,init:FREEZE}), out=[]; await b.page.evaluate('('+HELP+')()'); await b.page.evaluate(()=>{ resize(); });
   let was=0;
   for(const [name,fn,t] of SCENES){
-    const world=await b.page.evaluate(`window.was=${was}; (${fn})(${t||0}); for(let i=0;i<4;i++) frameOnce(); glc.toDataURL('image/png')`);
+    const world=await b.page.evaluate(`window.was=${was}; (${fn})(${t||0}); for(let i=0;i<4;i++) frameOnce(); glc.toDataURL('image/png')`).catch(e=>{ throw new Error(path.basename(path.dirname(path.resolve(file)))+', scene "'+name+'": '+e.message.split('\n')[0]); });
     was=t||0; const hud=(await b.page.screenshot()).toString('base64');
     out.push({name,world:world.split(',')[1],hud});
   }

@@ -120,21 +120,11 @@ function cloudSprites(t,eye){
 /* ================= the crash ================= */
 const rnd=(a=1,b=0)=>b+Math.random()*(a-b);
 const rndDir=()=>{ let v; do{ v=[rnd(1,-1),rnd(1,-1),rnd(1,-1)]; }while(len(v)>1||len(v)<.05); return norm(v); };
-const FX={
-  on:false,t:0,real:0,puffs:[],sparks:[],bodies:[],shards:[],fires:[],booms:[],
-  scorch:[0,0,0,0],dir:[1,0],ripple:[0,0,-1],water:false,impact:[0,0,0],shake:0,flash:0,charred:[],houses:[],
-  reset(){
-    this.on=false; this.t=this.real=0; this.puffs.length=this.sparks.length=this.bodies.length=this.shards.length=this.fires.length=this.booms.length=0;
-    this.scorch=[0,0,0,0]; this.ripple=[0,0,-1]; this.shake=0; this.flash=0;
-    for(const [ch,o] of this.charred){ ch.data[o+6]=0; ch.data[o+7]=0; gl.bindBuffer(gl.ARRAY_BUFFER,ch.buf); gl.bufferSubData(gl.ARRAY_BUFFER,o*4,ch.data,o,TREE_F); }
-    for(const [h,i] of this.houses){ h.data[i*16+15]=0; gl.bindBuffer(gl.ARRAY_BUFFER,h.ib); gl.bufferSubData(gl.ARRAY_BUFFER,i*64,h.data,i*16,16); }
-    this.charred.length=this.houses.length=0;
-  },
-  puff(o){ if(this.puffs.length>900) this.puffs.shift(); this.puffs.push(Object.assign({age:0,life:6,s0:1,s1:6,rot:rnd(6.28),vr:rnd(.25,-.25),a:.6,col:[.1,.095,.09],drag:.6,rise:1.5,wind:1,v:[0,0,0],variant:(Math.random()*4)|0,fadeIn:.25},o)); },
-  spark(p,v,life,heat){ if(this.sparks.length<900) this.sparks.push({p:[...p],v,life,age:0,heat}); },
-
-  crash({pos,q,vel,kind}){
-    this.on=true; this.t=this.real=0;
+// One crash site. The constructor is the moment of impact; fires, debris and the scorch mark live here, smoke and sparks in FX.
+class Wreck{
+  // model: what broke up. how: its break-up section in the plane file. kind: what it hit
+  constructor({model,how,pos,q,vel,kind}){
+    Object.assign(this,{model,how,t:0,real:0,bodies:[],shards:[],fires:[],booms:[],ripple:[0,0,-1],light:0,charred:[],houses:[]});
     const speed=len(vel), power=clamp(.62+speed/85,.75,1.35);
     const water=this.water=kind==='water';
     const gy=surfaceHeight(pos[0],pos[2]);
@@ -147,13 +137,12 @@ const FX={
     if(water) this.ripple=[hit[0],hit[2],0];
 
     // the airframe breaks into its parts
-    const surf={};
-    for(const name of Plane.names){
-      const part=Plane.parts[name], off=qRot(q,part.c);
+    for(const name of model.names){
+      const part=model.parts[name], off=qRot(q,part.c);
       const p=add(pos,off); p[1]=Math.max(p[1],surfaceHeight(p[0],p[2])+Math.min(part.e[1],.4)+.1);
       const out=norm(add(add(off,mul(rndDir(),1.4)),[0,.6,0]));
-      const heavy=name==='cabin'?0.35:name==='nose'?0.55:1;
-      let v=add(mul(vel,rnd(.42,.16)*(name==='cabin'?.6:1)), mul(out,rnd(15,5)*power*heavy));
+      const big=how.heavy[name], heavy=big?big.thrown:1;
+      let v=add(mul(vel,rnd(.42,.16)*(big?big.carried:1)), mul(out,rnd(15,5)*power*heavy));
       v[1]=Math.abs(v[1])*.6+rnd(9,3)*heavy;
       if(kind==='building'){ v[0]*=-.3; v[2]*=-.3; }
       if(water){ v=mul(v,.55); }
@@ -162,7 +151,7 @@ const FX={
       this.bodies.push({name,p,q:[...q],v,w:mul(rndDir(),rnd(9,2)*heavy/(1+Math.max(...e)*.35)),e,inertia,c:part.c,rest:0,asleep:false,char:rnd(.55,.2),sunk:0,clank:0});
     }
     // small fragments of skin and structure
-    const cols=[[.85,.86,.88],[.85,.86,.88],[.55,.03,.03],[.05,.07,.16],[.35,.36,.38],[.03,.03,.03]];
+    const cols=how.scraps;
     for(let i=0;i<170;i++){
       const d=rndDir(); d[1]=Math.abs(d[1]);
       const v=add(mul(d,rnd(26,4)*power), mul(vel,rnd(.45,.05)));
@@ -185,31 +174,31 @@ const FX={
     // black soot billowing around the fireball
     if(!water) for(let i=0;i<30;i++){
       const a=rnd(6.28), r=rnd(5,1.5);
-      this.puff({p:at(Math.cos(a)*r,Math.sin(a)*r,rnd(5,.8)),v:[Math.cos(a)*rnd(7,2)+vel[0]*.06,rnd(11,3),Math.sin(a)*rnd(7,2)+vel[2]*.06],
+      FX.puff({p:at(Math.cos(a)*r,Math.sin(a)*r,rnd(5,.8)),v:[Math.cos(a)*rnd(7,2)+vel[0]*.06,rnd(11,3),Math.sin(a)*rnd(7,2)+vel[2]*.06],
         life:rnd(9,5),s0:rnd(3,1.5),s1:rnd(12,7),a:rnd(.75,.5),col:[.028,.025,.023],drag:.85,rise:.7,wind:1,fadeIn:rnd(1.1,.35)});
     }
     // ground dust or spray thrown out in a ring
     for(let i=0;i<54;i++){
       const a=i/54*6.283+rnd(.2), sp=rnd(30,12)*power;
-      this.puff({p:at(Math.cos(a)*2,Math.sin(a)*2,.8),v:[Math.cos(a)*sp,rnd(3,.5),Math.sin(a)*sp],life:rnd(4.5,2),s0:water?1:2,s1:water?rnd(6,3):rnd(10,6),a:water?.24:.5,
+      FX.puff({p:at(Math.cos(a)*2,Math.sin(a)*2,.8),v:[Math.cos(a)*sp,rnd(3,.5),Math.sin(a)*sp],life:rnd(4.5,2),s0:water?1:2,s1:water?rnd(6,3):rnd(10,6),a:water?.24:.5,
         col:water?[.85,.89,.92]:[.30,.23,.15],drag:2.6,rise:-.2,wind:.4,fadeIn:.05,mist:water});
     }
     if(water){
       // a tall column and a low crown of thrown water, with soft mist hanging behind them
-      const drop=(o,v,life,w,al)=>this.puffs.push({drop:true,p:o,v,age:0,life,s0:w,s1:w,a:al,col:[1,1,1],drag:.3,rise:-9.8,wind:0,rot:0,vr:0,variant:0,fadeIn:0});
+      const drop=(o,v,life,w,al)=>FX.puffs.push({drop:true,p:o,v,age:0,life,s0:w,s1:w,a:al,col:[1,1,1],drag:.3,rise:-9.8,wind:0,rot:0,vr:0,variant:0,fadeIn:0});
       for(let i=0;i<380;i++){ const a=rnd(6.28), r=Math.pow(Math.random(),.6)*3, out=rnd(7)*r/3;
         drop(at(Math.cos(a)*r,Math.sin(a)*r,.3),[Math.cos(a)*out+vel[0]*rnd(.16),rnd(33,7)*power*(1-r/6),Math.sin(a)*out+vel[2]*rnd(.16)],rnd(3.6,1.4),rnd(.3,.09),rnd(.8,.35)); }
       for(let i=0;i<360;i++){ const a=rnd(6.28), sp=rnd(17,8)*power;
         drop(at(Math.cos(a)*2.6,Math.sin(a)*2.6,.25),[Math.cos(a)*sp+vel[0]*.08,rnd(13,5),Math.sin(a)*sp+vel[2]*.08],rnd(2,.8),rnd(.26,.08),rnd(.75,.3)); }
       for(let i=0;i<80;i++){ const a=rnd(6.28), r=rnd(3);
-        this.puff({mist:true,p:at(Math.cos(a)*r,Math.sin(a)*r,.5),v:[Math.cos(a)*rnd(7),rnd(21,2)*power,Math.sin(a)*rnd(7)],life:rnd(3.6,1.7),s0:1,s1:rnd(7,3),a:rnd(.3,.14),col:[.84,.89,.94],drag:.8,rise:-4,wind:.4,fadeIn:.08}); }
+        FX.puff({mist:true,p:at(Math.cos(a)*r,Math.sin(a)*r,.5),v:[Math.cos(a)*rnd(7),rnd(21,2)*power,Math.sin(a)*rnd(7)],life:rnd(3.6,1.7),s0:1,s1:rnd(7,3),a:rnd(.3,.14),col:[.84,.89,.94],drag:.8,rise:-4,wind:.4,fadeIn:.08}); }
     } else {
       for(let i=0;i<34;i++){ const d=rndDir(); d[1]=Math.abs(d[1]);
-        this.puff({p:at(rnd(2,-2),rnd(2,-2),.5),v:add(mul(d,rnd(20,6)),[dir[0]*speed*.12,6,dir[2]*speed*.12]),life:rnd(3,1.4),s0:.8,s1:rnd(5,2.5),a:.8,col:[.16,.11,.07],drag:1.6,rise:-5,wind:.3,fadeIn:.03}); }
+        FX.puff({p:at(rnd(2,-2),rnd(2,-2),.5),v:add(mul(d,rnd(20,6)),[dir[0]*speed*.12,6,dir[2]*speed*.12]),life:rnd(3,1.4),s0:.8,s1:rnd(5,2.5),a:.8,col:[.16,.11,.07],drag:1.6,rise:-5,wind:.3,fadeIn:.03}); }
     }
     // lasting fires
-    const hot=water?['wingL','wingR','cabin']:['cabin','nose','wingL','wingR','tail','fin'];
-    for(const b of this.bodies) if(hot.includes(b.name)) this.fires.push({body:b,size:b.name==='cabin'?3.4:b.name==='nose'?2.4:1.8,born:rnd(.6,.2),life:water?rnd(14,8):1e9,phase:rnd(24),smoke:b.name==='cabin'||b.name==='nose'?1:.45,acc:0});
+    const hot=water?how.burnsOnWater:Object.keys(how.burns);
+    for(const b of this.bodies) if(hot.includes(b.name)) this.fires.push({body:b,size:how.burns[b.name].size,born:rnd(.6,.2),life:water?rnd(14,8):1e9,phase:rnd(24),smoke:how.burns[b.name].smoke,acc:0});
     const spots=water?6:16;
     for(let i=0;i<spots;i++){
       const along=rnd(16,-4), side=rnd(1,-1)*(3+Math.max(along,0)*.35);
@@ -229,10 +218,11 @@ const FX={
     for(const s of solids) if(s.house!==null && Math.hypot(s.x-hit[0],s.z-hit[2])<18){
       const h=Scene.houses[s.house], i=s.idx; h.data[i*16+15]=.85; gl.bindBuffer(gl.ARRAY_BUFFER,h.ib); gl.bufferSubData(gl.ARRAY_BUFFER,i*64,h.data,i*16,16); this.houses.push([h,i]);
     }
-  },
+  }
+  spark(p,v,life,heat){ FX.spark(p,v,life,heat,this.water); }
 
-  update(dt,realDt){
-    if(!this.on){ this.drift(realDt); return; }
+  // blasts and fires, which feed smoke and sparks into FX
+  burn(dt,realDt){
     this.real+=realDt; this.t+=dt; const t=this.t;
     this.shake*=Math.exp(-realDt*2.1);
     if(this.ripple[2]>=0) this.ripple[2]+=dt;
@@ -257,7 +247,7 @@ const FX={
       f.acc+=dt*(moving?16:f.smoke*2.6);
       while(f.acc>1){ f.acc-=1;
         const trail=moving;
-        this.puff({p:add(f.p,[rnd(.5,-.5),trail?.3:f.size*1.1,rnd(.5,-.5)]),v:trail?mul(rndDir(),1.2):[rnd(.6,-.6),rnd(4.5,3),rnd(.6,-.6)],
+        FX.puff({p:add(f.p,[rnd(.5,-.5),trail?.3:f.size*1.1,rnd(.5,-.5)]),v:trail?mul(rndDir(),1.2):[rnd(.6,-.6),rnd(4.5,3),rnd(.6,-.6)],
           life:trail?rnd(3,1.8):rnd(15,9),s0:f.size*(trail?.6:.9),s1:f.size*(trail?2.6:6.5),a:(trail?.55:.62)*(f.smoke||.3+.3)*f.fade+.12,
           col:this.water?[.12,.12,.13]:[.055,.05,.048],drag:.25,rise:trail?.6:.55,wind:trail?.5:1,fadeIn:trail?.05:.9});
       }
@@ -265,16 +255,9 @@ const FX={
     }
     light+=Math.min(2.2,firePower*.11)*(.82+.18*Math.sin(t*17)+.1*Math.sin(t*41));
     this.light=light;
-
-    // particles
-    this.drift(dt);
-    for(const s of this.sparks){
-      s.age+=dt; s.v[1]-=9.8*dt; const k=Math.exp(-.45*dt); s.v[0]*=k; s.v[1]*=k; s.v[2]*=k;
-      for(let i=0;i<3;i++) s.p[i]+=s.v[i]*dt;
-      const g=surfaceHeight(s.p[0],s.p[2]);
-      if(s.p[1]<g){ if(this.water&&terrainHeight(s.p[0],s.p[2])<0){ s.age=s.life; } else { s.p[1]=g; s.v[1]=-s.v[1]*.35; s.v[0]*=.6; s.v[2]*=.6; } }
-    }
-    this.sparks=this.sparks.filter(s=>s.age<s.life);
+  }
+  // everything solid that is flying about
+  tumble(dt){
     const steps=Math.max(1,Math.ceil(dt/(1/120))), h=dt/steps;
     for(let i=0;i<steps;i++) for(const b of this.bodies) this.body(b,h);
     for(const b of this.bodies){ b.char=Math.min(1,b.char+dt*.28); b.clank-=dt; }
@@ -288,28 +271,7 @@ const FX={
       if(wet&&s.p[1]<0){ s.v=mul(s.v,Math.exp(-6*dt)); s.v[1]=Math.max(s.v[1],-.35); s.w=mul(s.w,.9); if(s.p[1]<-3) s.asleep=true; continue; }
       if(!wet&&s.p[1]<g){ s.p[1]=g; if(Math.abs(s.v[1])<2){ s.asleep=true; s.q=qAxis(0,1,0,rnd(6.28)); } else { s.v[1]=-s.v[1]*.32; s.v[0]*=.62; s.v[2]*=.62; s.w=mul(s.w,.6); } }
     }
-  },
-
-  // smoke, dust and spray
-  drift(dt){
-    const wind=[2.4,0,1.1];
-    for(const p of this.puffs){
-      p.age+=dt; const k=Math.exp(-p.drag*dt);
-      for(let i=0;i<3;i++) p.v[i]=wind[i]*p.wind+(p.v[i]-wind[i]*p.wind)*k;
-      p.v[1]+=p.rise*dt; if(p.rise>0) p.v[1]=Math.min(p.v[1],7);
-      for(let i=0;i<3;i++) p.p[i]+=p.v[i]*dt;
-      p.rot+=p.vr*dt;
-      const g=surfaceHeight(p.p[0],p.p[2]); if(p.p[1]<g+.2){ if(p.drop) p.age=p.life; else { p.p[1]=g+.2; p.v[1]=Math.abs(p.v[1])*.2; } }
-    }
-    this.puffs=this.puffs.filter(p=>p.age<p.life);
-  },
-  // a small splash for wheels meeting water at taxi speed
-  splash(x,z){
-    for(let i=0;i<60;i++){ const a=rnd(6.28), r=rnd(2.5), sp=rnd(4,1);
-      this.puffs.push({drop:true,p:[x+Math.cos(a)*r,.3,z+Math.sin(a)*r],v:[Math.cos(a)*sp,rnd(6,2),Math.sin(a)*sp],age:0,life:rnd(1.4,.6),s0:rnd(.14,.06),s1:.1,a:rnd(.7,.35),col:[1,1,1],drag:.3,rise:-9.8,wind:0,rot:0,vr:0,variant:0,fadeIn:0}); }
-    for(let i=0;i<10;i++){ const a=rnd(6.28);
-      this.puff({mist:true,p:[x+Math.cos(a)*2,.4,z+Math.sin(a)*2],v:[Math.cos(a)*2,rnd(3,1),Math.sin(a)*2],life:rnd(1.8,.9),s0:.6,s1:rnd(3,1.6),a:rnd(.3,.15),col:[.84,.89,.94],drag:.8,rise:-3,wind:.3,fadeIn:.08}); }
-  },
+  }
 
   // rigid box with contact at its eight corners
   body(b,dt){
@@ -334,7 +296,7 @@ const FX={
       if(st>.01){ const tg=mul(vt,-1/st), rt=cross(r,tg), jt=Math.min(st/(1+dot(rt,rt)/b.inertia), j*.62); imp=add(imp,mul(tg,jt)); }
       b.v=add(b.v,mul(imp,.55)); b.w=add(b.w,mul(cross(r,imp),.55/b.inertia));
       if(vn<-5&&b.clank<=0){ b.clank=.3; sound.clank(x,Math.min(1,-vn/15));
-        this.puff({p:[x[0],g+.3,x[2]],v:[rnd(2,-2),rnd(3,1),rnd(2,-2)],life:rnd(2.5,1),s0:.6,s1:rnd(4,2),a:.45,col:[.28,.22,.15],drag:1.8,rise:-.3,fadeIn:.04}); }
+        FX.puff({p:[x[0],g+.3,x[2]],v:[rnd(2,-2),rnd(3,1),rnd(2,-2)],life:rnd(2.5,1),s0:.6,s1:rnd(4,2),a:.45,col:[.28,.22,.15],drag:1.8,rise:-.3,fadeIn:.04}); }
     }
     if(pen>0){ b.p[1]+=Math.min(pen,.25); b.w=mul(b.w,Math.exp(-1.6*dt)); b.v=mul(b.v,Math.exp(-.7*dt)); }
     if(wet){
@@ -353,9 +315,9 @@ const FX={
     }
     if(touching && len(b.v)<.7 && len(b.w)<.9) b.rest+=dt; else b.rest=0;
     if(b.rest>.45) b.asleep=true;
-  },
+  }
 
-  sprites(t){
+  sprites(){
     for(const b of this.booms){
       if(!b.started) continue;
       const a=b.t, f=Math.min(63,a<.75?a*24:18+(a-.75)*12);
@@ -372,6 +334,59 @@ const FX={
       sprite(2,[f.p[0]+f.size*.28,f.p[1]-.3,f.p[2]-f.size*.15],w*.7,h*.66,0, .92,1,1,f.fade*.9, (fr+11)%24,1, f.phase>12?0:1);
       sprite(3,[f.p[0],f.p[1]+f.size*.6,f.p[2]],f.size*5,f.size*5,0, 1,.42,.08,.16*f.fade);
     }
+  }
+  // put back the trees and houses it blackened
+  clear(){
+    for(const [ch,o] of this.charred){ ch.data[o+6]=0; ch.data[o+7]=0; gl.bindBuffer(gl.ARRAY_BUFFER,ch.buf); gl.bufferSubData(gl.ARRAY_BUFFER,o*4,ch.data,o,TREE_F); }
+    for(const [h,i] of this.houses){ h.data[i*16+15]=0; gl.bindBuffer(gl.ARRAY_BUFFER,h.ib); gl.bufferSubData(gl.ARRAY_BUFFER,i*64,h.data,i*16,16); }
+  }
+}
+const FX={
+  wrecks:[],puffs:[],sparks:[],
+  reset(){ for(const w of this.wrecks) w.clear(); this.wrecks.length=this.puffs.length=this.sparks.length=0; },
+  puff(o){ if(this.puffs.length>900) this.puffs.shift(); this.puffs.push(Object.assign({age:0,life:6,s0:1,s1:6,rot:rnd(6.28),vr:rnd(.25,-.25),a:.6,col:[.1,.095,.09],drag:.6,rise:1.5,wind:1,v:[0,0,0],variant:(Math.random()*4)|0,fadeIn:.25},o)); },
+  spark(p,v,life,heat,wet){ if(this.sparks.length<900) this.sparks.push({p:[...p],v,life,age:0,heat,wet}); },      // wet: goes out when it meets the sea
+  // keep: a wreck that must stay, such as the player's own, when there are more than the shaders can show
+  crash(o,keep){
+    if(this.wrecks.length>=WRECKS){ const i=this.wrecks.findIndex(w=>w!==keep); this.wrecks[i].clear(); this.wrecks.splice(i,1); }
+    const w=new Wreck(o); this.wrecks.push(w); return w;
+  },
+  update(dt,realDt){
+    for(const w of this.wrecks) w.burn(dt,realDt);
+    this.drift(dt);
+    for(const s of this.sparks){
+      s.age+=dt; s.v[1]-=9.8*dt; const k=Math.exp(-.45*dt); s.v[0]*=k; s.v[1]*=k; s.v[2]*=k;
+      for(let i=0;i<3;i++) s.p[i]+=s.v[i]*dt;
+      const g=surfaceHeight(s.p[0],s.p[2]);
+      if(s.p[1]<g){ if(s.wet&&terrainHeight(s.p[0],s.p[2])<0){ s.age=s.life; } else { s.p[1]=g; s.v[1]=-s.v[1]*.35; s.v[0]*=.6; s.v[2]*=.6; } }
+    }
+    this.sparks=this.sparks.filter(s=>s.age<s.life);
+    for(const w of this.wrecks) w.tumble(dt);
+  },
+
+  // smoke, dust and spray
+  drift(dt){
+    const wind=[2.4,0,1.1];
+    for(const p of this.puffs){
+      p.age+=dt; const k=Math.exp(-p.drag*dt);
+      for(let i=0;i<3;i++) p.v[i]=wind[i]*p.wind+(p.v[i]-wind[i]*p.wind)*k;
+      p.v[1]+=p.rise*dt; if(p.rise>0) p.v[1]=Math.min(p.v[1],7);
+      for(let i=0;i<3;i++) p.p[i]+=p.v[i]*dt;
+      p.rot+=p.vr*dt;
+      const g=surfaceHeight(p.p[0],p.p[2]); if(p.p[1]<g+.2){ if(p.drop) p.age=p.life; else { p.p[1]=g+.2; p.v[1]=Math.abs(p.v[1])*.2; } }
+    }
+    this.puffs=this.puffs.filter(p=>p.age<p.life);
+  },
+  // a small splash for wheels meeting water at taxi speed
+  splash(x,z){
+    for(let i=0;i<60;i++){ const a=rnd(6.28), r=rnd(2.5), sp=rnd(4,1);
+      this.puffs.push({drop:true,p:[x+Math.cos(a)*r,.3,z+Math.sin(a)*r],v:[Math.cos(a)*sp,rnd(6,2),Math.sin(a)*sp],age:0,life:rnd(1.4,.6),s0:rnd(.14,.06),s1:.1,a:rnd(.7,.35),col:[1,1,1],drag:.3,rise:-9.8,wind:0,rot:0,vr:0,variant:0,fadeIn:0}); }
+    for(let i=0;i<10;i++){ const a=rnd(6.28);
+      this.puff({mist:true,p:[x+Math.cos(a)*2,.4,z+Math.sin(a)*2],v:[Math.cos(a)*2,rnd(3,1),Math.sin(a)*2],life:rnd(1.8,.9),s0:.6,s1:rnd(3,1.6),a:rnd(.3,.15),col:[.84,.89,.94],drag:.8,rise:-3,wind:.3,fadeIn:.08}); }
+  },
+
+  sprites(){
+    for(const w of this.wrecks) w.sprites();
     for(const p of this.puffs){
       const k=p.age/p.life;
       if(p.drop){ const v=len(p.v)||1; sprite(6,p.p,p.s0,Math.max(p.s0*1.6,v*.075),0,p.v[0]/v,p.v[1]/v,p.v[2]/v,p.a*(1-k*k)); continue; }
@@ -384,4 +399,7 @@ const FX={
     }
   }
 };
+// what the shaders need to know about the crash sites
+const marks={n:0,flash:new Float32Array(WRECKS*4),scorch:new Float32Array(WRECKS*4),dir:new Float32Array(WRECKS*2),ripple:new Float32Array(WRECKS*3),
+  refresh(){ this.n=FX.wrecks.length; FX.wrecks.forEach((w,i)=>{ const p=w.impact; this.flash.set([p[0],p[1]+4,p[2],Math.max(0,w.light)],i*4); this.scorch.set(w.scorch,i*4); this.dir.set(w.dir,i*2); this.ripple.set(w.ripple,i*3); }); } };
 function add4(a,b){ return [a[0]+b[0],a[1]+b[1],a[2]+b[2],a[3]+b[3]]; }

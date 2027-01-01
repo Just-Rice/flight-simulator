@@ -83,5 +83,5 @@ nav=wg*(ax>5.46)*(z<-.33)*(y>1.10); put([200,20,20],nav*(x<0),130); put([20,170,
 C*=(.42+.58*np.clip(ao*1.12,0,1)**1.1)[...,None]
 img=np.concatenate([C.clip(0,255),M[...,None].clip(0,255)],-1).astype(np.uint8)[::-1]
 Image.fromarray(img[...,:3]).save('art/plane_paint.png'); Image.fromarray(img[...,3]).save('assets/plane_mat.png')
-Image.fromarray(img,'RGBA').save('assets/plane_tex.webp',quality=84,alpha_quality=80,method=6,exact=True)
-import os; print(os.path.getsize('assets/plane_tex.webp')//1024,'KB')
+Image.fromarray(img,'RGBA').save('assets/aircraft/classic.webp',quality=84,alpha_quality=80,method=6,exact=True)
+import os; print(os.path.getsize('assets/aircraft/classic.webp')//1024,'KB')

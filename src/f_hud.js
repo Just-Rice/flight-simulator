@@ -24,7 +24,7 @@ function minimap(at,target){
     const a=ap.axis==='z'?map(ap.x,ap.z-ap.len/2):map(ap.x-ap.len/2,ap.z), b=ap.axis==='z'?map(ap.x,ap.z+ap.len/2):map(ap.x+ap.len/2,ap.z);
     g.strokeStyle='#fff'; g.lineWidth=5; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
   }
-  if(S.mode==='rings') RINGS.forEach((o,i)=>{ if(i<S.ring) return; const p=map(o.p[0],o.p[2]); g.fillStyle=i===S.ring?'#ffd23f':'#ff8a50'; g.beginPath(); g.arc(p[0],p[1],i===S.ring?5.5:3,0,7); g.fill(); });
+  if(game.mode==='rings') RINGS.forEach((o,i)=>{ if(i<game.ring) return; const p=map(o.p[0],o.p[2]); g.fillStyle=i===game.ring?'#ffd23f':'#ff8a50'; g.beginPath(); g.arc(p[0],p[1],i===game.ring?5.5:3,0,7); g.fill(); });
   if(target){    // dashed line to the current goal, pinned to the rim when far away
     const p=map(target[0],target[2]); let dx=p[0]-cx, dy=p[1]-cy; const d=Math.hypot(dx,dy), m=r-7; if(d>m){ dx*=m/d; dy*=m/d; }
     g.strokeStyle='#ffd23f'; g.lineWidth=2; g.setLineDash([5,4]); g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+dx,cy+dy); g.stroke(); g.setLineDash([]);
@@ -45,7 +45,7 @@ function approach(at){
     const rwHdg = ap.axis==='z' ? (end>0?0:Math.PI) : (end>0?Math.PI/2:-Math.PI/2);
     const dh=Math.atan2(Math.sin(at.hdg-rwHdg),Math.cos(at.hdg-rwHdg));
     if(dist>-60 && dist<5500 && Math.abs(u)<60+Math.max(dist,0)*.18 && Math.abs(dh)<50*DEG && S.pos[1]-ap.elev<600){
-      const ang=Math.atan2(S.pos[1]-P.gearH-ap.elev,Math.max(dist,1))/DEG;
+      const ang=Math.atan2(S.pos[1]-S.def.gearHeight-ap.elev,Math.max(dist,1))/DEG;
       return {ap, end, aim, ang, dist};
     }
   }
@@ -67,7 +67,7 @@ function tag(x,y,label,bg,fg){
 function gates(ap){
   const list=[], slope=Math.tan(3*DEG);
   for(let d=170;d<=Math.min(ap.dist-60,1900);d+=170){
-    const s=ap.aim+ap.end*d, y=ap.ap.elev+P.gearH+slope*d;
+    const s=ap.aim+ap.end*d, y=ap.ap.elev+S.def.gearHeight+slope*d;
     const c=[[-15,-8],[15,-8],[15,8],[-15,8]].map(([u,v])=>project(runwayPoint(ap.ap,s,u,y+v)));
     if(c.every(q=>q[2]>25)) list.push(c);
   }
@@ -92,26 +92,26 @@ function pointer(p,label){
 
 /* ---------- the one instruction shown at the top ---------- */
 function coaching(ias,agl,ap){
-  const t=document.body.classList.contains('touching');
+  const t=document.body.classList.contains('touching'), kn=S.def.speeds;
   const c=(title,msg,keys='')=>({title,msg,keys});
   if(S.landing && !S.landing.shown && S.onGround && S.thr<.8) return c('Touched down','Slow to a stop',t?'':hint(['S'],'power off')+hint(['Space'],'brake'));
   if(S.onGround){
-    const name=S.mode==='rings' && S.ring<RINGS.length?'Ring course':'Takeoff';
+    const name=game.mode==='rings' && game.ring<RINGS.length?'Ring course':'Takeoff';
     if(S.thr<.8) return c(name+' · step 1 of 3',t?'Slide POWER to the top':'Full power',t?'':hint(['W'],'hold'));
-    if(ias<60) return c(name+' · step 2 of 3','Stay on the runway',t?'':hint(['A','D'],'steer'));
+    if(ias<kn.liftOff) return c(name+' · step 2 of 3','Stay on the runway',t?'':hint(['A','D'],'steer'));
     return c(name+' · step 3 of 3',t?'Pull the stick down to lift off':'Lift off now',t?'':hint(['↓'],'pull up'));
   }
-  if(S.mode==='crash') return c('Crash test','Brace for impact');
-  const slow=ias<55, fast=ap && ap.dist<2500 && ias>85;
-  if(S.mode==='rings' && S.ring<RINGS.length) return c(`Ring ${S.ring+1} of ${RINGS.length} · ${fmt(S.ringStart==null?0:S.time-S.ringStart)}`,slow?'Too slow: add power':'Fly through the yellow ring',slow?hint(['W'],'more power'):FLY);
+  if(game.mode==='crash') return c('Crash test','Brace for impact');
+  const slow=ias<kn.addPower, fast=ap && ap.dist<2500 && ias>kn.approachFast;
+  if(game.mode==='rings' && game.ring<RINGS.length) return c(`Ring ${game.ring+1} of ${RINGS.length} · ${fmt(game.ringStart==null?0:S.time-game.ringStart)}`,slow?'Too slow: add power':'Fly through the yellow ring',slow?hint(['W'],'more power'):FLY);
   if(ap && agl<14 && ap.dist<500) return c('Touchdown',t?'Power off, pull gently':'Power off, ease the nose up',t?'':hint(['S'],'power off')+hint(['↓'],'gently'));
-  if(S.mode==='landing' || (ap && (S.mode!=='takeoff' || S.time>40))){
+  if(game.mode==='landing' || (ap && (game.mode!=='takeoff' || S.time>40))){
     if(ap) return c(`Landing · ${km(Math.max(ap.dist,0))} to go`, slow?'Too slow: add power':fast?'Too fast: less power':'Fly through the green gates', slow?hint(['W'],'more power'):fast?hint(['S'],'less power'):FLY);
     return c('Landing','Line up with the runway',FLY);
   }
-  if(S.mode==='rings') return c('Course complete · '+fmt(S.ringTime||0),'Now land back on a runway',FLY);
-  if(S.mode==='takeoff' && S.time<60 && agl<150) return c('Airborne','Climb gently, keep above 60 knots',FLY);
-  if(S.time<9) return c(S.mode==='free'?'Free flight':'Airborne','Explore the island',FLY);
+  if(game.mode==='rings') return c('Course complete · '+fmt(game.ringTime||0),'Now land back on a runway',FLY);
+  if(game.mode==='takeoff' && S.time<60 && agl<150) return c('Airborne','Climb gently, keep above '+kn.liftOff+' knots',FLY);
+  if(S.time<9) return c(game.mode==='free'?'Free flight':'Airborne','Explore the island',FLY);
   return null;
 }
 
@@ -125,24 +125,24 @@ function drawHud(){
   show('toast',toasting); if(toasting) put('toast',toastMsg);
   if(S.crashed) return;
   const at=attitude(S.q), V=len(S.vel), ias=V*KT;
-  const agl=Math.max(0,S.pos[1]-surfaceHeight(S.pos[0],S.pos[2])-P.gearH), vs=S.vel[1]*196.85;
+  const agl=Math.max(0,S.pos[1]-surfaceHeight(S.pos[0],S.pos[2])-S.def.gearHeight), vs=S.vel[1]*196.85;
   const ap=approach(at);
-  const landingNow=ap && (S.mode==='landing' || (S.mode==='rings'?S.ring>=RINGS.length:S.mode==='free'||S.time>40));
+  const landingNow=ap && (game.mode==='landing' || (game.mode==='rings'?game.ring>=RINGS.length:game.mode==='free'||S.time>40));
 
   // goal markers
   let target=null, label='';
-  if(S.mode==='rings' && S.ring<RINGS.length){
-    const g=RINGS[S.ring]; target=g.p; label='Ring '+km(len(sub(g.p,S.pos)));
+  if(game.mode==='rings' && game.ring<RINGS.length){
+    const g=RINGS[game.ring]; target=g.p; label='Ring '+km(len(sub(g.p,S.pos)));
     pointer([g.p[0],g.p[1]+g.R+4,g.p[2]],km(len(sub(g.p,S.pos))));
   } else {
-    let best=AIRPORTS[0]; for(const a of AIRPORTS) if(Math.hypot(a.x-S.pos[0],a.z-S.pos[2])<Math.hypot(best.x-S.pos[0],best.z-S.pos[2])) best=a;
-    const aimEnd=ap?ap.aim:null, port=ap?ap.ap:S.mode==='landing'?AIRPORTS[0]:best;
+    const best=nearestField(S.pos);
+    const aimEnd=ap?ap.aim:null, port=ap?ap.ap:game.mode==='landing'?fieldById(DATA.world.starts.landing.field):best;
     target=aimEnd!=null?runwayPoint(port,aimEnd,0,port.elev):[port.x,port.elev,port.z];
     const d=Math.hypot(target[0]-S.pos[0],target[2]-S.pos[2]);
-    label=(port===AIRPORTS[0]?'Home':'East')+' runway '+km(d);
+    label=port.label+' runway '+km(d);
     if(!S.onGround){
       if(landingNow){ gates(ap); if(d>350){ const q=project([target[0],port.elev,target[2]]); if(q[2]>0 && q[0]>60 && q[0]<W-60) tag(q[0],q[1]-Math.min(46,9000/d+14),'RUNWAY','#fff','#0c1b30'); } }
-      else if(S.mode==='landing' && d>350) pointer([target[0],port.elev+30,target[2]],'Runway');
+      else if(game.mode==='landing' && d>350) pointer([target[0],port.elev+30,target[2]],'Runway');
     }
   }
   minimap(at,target); put('mapLbl',label);
@@ -153,14 +153,14 @@ function drawHud(){
   if(msg){ put('coachTitle',msg.title); put('coachMsg',msg.msg); put('coachKeys',msg.keys,'innerHTML'); }
 
   // speed, with a plain verdict
-  const approaching=S.mode==='landing'||landingNow, hi=approaching?82:118;
+  const kn=S.def.speeds, [lo,top]=kn.scale, per=(top-lo)/100, approaching=game.mode==='landing'||landingNow, hi=approaching?kn.approach:kn.cruise, zone=S.plane+hi;
   put('spdVal',String(Math.round(ias)));
-  if(ui.zoneHi!==hi){ ui.zoneHi=hi; const edges=[30,52,58,hi,140]; for(let i=0;i<4;i++){ const e=$('z'+i); e.style.left=(edges[i]-30)/1.1+'%'; e.style.width=(edges[i+1]-edges[i])/1.1+'%'; } }
-  $('spdMark').style.left=clamp((ias-30)/1.1,0,100)+'%';
-  if(S.onGround) pill('spdState',S.thr>.8&&ias>=60?'Lift off!':'');
-  else if(ias<52) pill('spdState','Too slow','bad');
-  else if(ias<58) pill('spdState','Slow','warn');
-  else if(ias>hi+18) pill('spdState','Too fast','bad');
+  if(ui.zone!==zone){ ui.zone=zone; const edges=[lo,kn.stall,kn.slow,hi,top]; for(let i=0;i<4;i++){ const e=$('z'+i); e.style.left=(edges[i]-lo)/per+'%'; e.style.width=(edges[i+1]-edges[i])/per+'%'; } }
+  $('spdMark').style.left=clamp((ias-lo)/per,0,100)+'%';
+  if(S.onGround) pill('spdState',S.thr>.8&&ias>=kn.liftOff?'Lift off!':'');
+  else if(ias<kn.stall) pill('spdState','Too slow','bad');
+  else if(ias<kn.slow) pill('spdState','Slow','warn');
+  else if(ias>hi+kn.margin) pill('spdState','Too fast','bad');
   else if(ias>hi) pill('spdState','Fast','warn');
   else pill('spdState','Good');
 
@@ -173,7 +173,7 @@ function drawHud(){
   put('trend',S.onGround?'':vs>300?'▲ climbing':vs<-900?'▼ dropping fast':vs<-200?'▼ going down':'● level');
 
   // power and flaps
-  const pc=Math.round(S.thr*100), flaps=FLAPS[S.flaps].deg;
+  const pc=Math.round(S.thr*100), flaps=S.def.flaps[S.flaps].deg;
   put('powLbl',`Power ${pc}%`+(S.brake?' · brake on':'')+(assist?'':' · no assist'));
   put('flapLbl',`Flaps ${flaps}°  (F / V)`);
   $('powFill').style.width=pc+'%';
@@ -184,6 +184,6 @@ function drawHud(){
   let warn='';
   const sink=-S.vel[1];
   if(S.stall) warn=document.body.classList.contains('touching')?'STALL<small>Push the stick up</small>':'STALL<small>Press ↑ to lower the nose</small>';
-  else if(!S.onGround && S.mode!=='crash' && sink>5 && agl/sink<4.5 && !(ap && ap.dist<600 && sink<7)) warn='PULL UP';
+  else if(!S.onGround && game.mode!=='crash' && sink>5 && agl/sink<4.5 && !(ap && ap.dist<600 && sink<7)) warn='PULL UP';
   show('warn',!!warn); if(warn) put('warn',warn,'innerHTML');
 }

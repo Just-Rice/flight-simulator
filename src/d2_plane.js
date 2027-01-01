@@ -36,60 +36,70 @@ void main(){
 }`,['aPos','aNor','aUV']);
 const pPlaneDepth=program(PVS,'out vec4 o; void main(){ o=vec4(1.0); }',['aPos','aNor','aUV']);
 
-const Plane={parts:{},names:[]};
-function buildPlane(vtxBuf,idxBuf){
-  // vertex: int16 xyz (x5000), int16 part, int8 normal, uint16 uv
-  const n=PLANE_INFO.nv, i16=new Int16Array(vtxBuf), i8=new Int8Array(vtxBuf), u16=new Uint16Array(vtxBuf), idx=new Uint16Array(idxBuf);
-  const d=new Float32Array(n*8);
-  for(let i=0;i<n;i++){
-    const o=i*16, f=i*8;
-    d[f]=i16[o/2]/5000; d[f+1]=i16[o/2+1]/5000; d[f+2]=i16[o/2+2]/5000;
-    d[f+3]=i8[o+8]/127; d[f+4]=i8[o+9]/127; d[f+5]=i8[o+10]/127;
-    d[f+6]=u16[o/2+6]/65535; d[f+7]=1-u16[o/2+7]/65535;
-  }
-  const vb=buffer(d), ib=buffer(idx,gl.ELEMENT_ARRAY_BUFFER);
-  Plane.vao=vao([[vb,0,3,gl.FLOAT,false,32,0],[vb,1,3,gl.FLOAT,false,32,12],[vb,2,2,gl.FLOAT,false,32,24]],ib);
-  for(const [name,[start,count]] of Object.entries(PLANE_INFO.ranges)){
-    const lo=[1e9,1e9,1e9], hi=[-1e9,-1e9,-1e9];
-    for(let k=start;k<start+count;k++) for(let a=0;a<3;a++){ const v=d[idx[k]*8+a]; if(v<lo[a])lo[a]=v; if(v>hi[a])hi[a]=v; }
-    Plane.parts[name]={start,count,c:mul(add(lo,hi),.5),e:mul(sub(hi,lo),.5)};
-    Plane.names.push(name);
-  }
+// A model is one file of vertices and triangles at up to three levels of detail, one file about its parts, and its paint.
+const MODELS={};          // the ones that are ready to draw, by name
+const coming={};
+const loadModel=id=>coming[id]=coming[id]||(async()=>{
+  const at='assets/aircraft/'+id, [info,mesh,paint]=await Promise.all([readJson(at+'.json'),unz(at+'.bin.gz'),loadImg(at+'.webp')]);
+  return MODELS[id]=buildModel(info,mesh,texture(paint,{srgb:true,aniso:4}));
+})().catch(e=>{ delete coming[id]; throw e; });
+function buildModel(info,raw,tex){
+  const M={info,tex,parts:{},names:Object.keys(info.lods[0].ranges),size:info.size?Math.max(...info.size):10};
+  M.lods=info.lods.map((L,level)=>{
+    // vertex: int16 xyz (times the plane's own scale), int16 part, int8 normal, uint16 uv
+    const n=L.nv, i16=new Int16Array(raw,L.offset,n*8), i8=new Int8Array(raw,L.offset,n*16), u16=new Uint16Array(raw,L.offset,n*8), idx=new Uint16Array(raw,L.offset+n*16,L.nt*3);
+    const d=new Float32Array(n*8), per=1/info.scale;
+    for(let i=0;i<n;i++){
+      const o=i*16, f=i*8;
+      d[f]=i16[o/2]/per; d[f+1]=i16[o/2+1]/per; d[f+2]=i16[o/2+2]/per;
+      d[f+3]=i8[o+8]/127; d[f+4]=i8[o+9]/127; d[f+5]=i8[o+10]/127;
+      d[f+6]=u16[o/2+6]/65535; d[f+7]=1-u16[o/2+7]/65535;
+    }
+    const vb=buffer(d), ib=buffer(idx,gl.ELEMENT_ARRAY_BUFFER);
+    if(!level) for(const [name,[start,count]] of Object.entries(L.ranges)){
+      const lo=[1e9,1e9,1e9], hi=[-1e9,-1e9,-1e9];
+      for(let k=start;k<start+count;k++) for(let a=0;a<3;a++){ const v=d[idx[k]*8+a]; if(v<lo[a])lo[a]=v; if(v>hi[a])hi[a]=v; }
+      M.parts[name]=Object.assign({c:mul(add(lo,hi),.5),e:mul(sub(hi,lo),.5)},info.parts[name]);       // centre, half size, and how it moves
+    }
+    return {ranges:L.ranges,vao:vao([[vb,0,3,gl.FLOAT,false,32,0],[vb,1,3,gl.FLOAT,false,32,12],[vb,2,2,gl.FLOAT,false,32,24]],ib)};
+  });
+  for(const p of info.props) Object.assign(M.parts[p.part],{spin:p});
+  const named=list=>new Set(M.names.filter(n=>list.some(w=>w.endsWith('*')?n.startsWith(w.slice(0,-1)):n===w)));
+  M.spinning=new Set(info.props.map(p=>p.part)); M.hidden=named(info.hide); M.hiddenFast=new Set([...M.hidden,...M.spinning]);
+  return M;
 }
 const mT=(p)=>[1,0,0,0, 0,1,0,0, 0,0,1,0, p[0],p[1],p[2],1];
 function hinge(p0,p1,ang){ const a=norm(sub(p1,p0)); return mMul(mT(p0),mMul(mModel(qAxis(a[0],a[1],a[2],ang),[0,0,0]),mT(mul(p0,-1)))); }
-const HINGE={
-  ailL:[[-5.04,1.126,.229],[-2.94,1.067,.387]], ailR:[[2.94,1.067,.387],[5.04,1.126,.229]],
-  flapL:[[-2.9,1.066,.398],[-.66,1.004,.398]], flapR:[[.66,1.004,.398],[2.9,1.066,.398]],
-  elev:[[-1.7,.235,4.62],[1.7,.235,4.62]], rud:[[0,.24,4.37],[0,1.82,4.91]]
-};
-// left hinge axes are written so the axis always points +x
-const PROP_C=[0,-.08,-3.2];
-function surfaceMatrices(state){
+// where each moving part is, for a set of control positions such as {roll,pitch,yaw,flap}
+function surfaceMatrices(M,state){
   const m={};
-  m.ailL=hinge(HINGE.ailL[0],HINGE.ailL[1], state.roll*.34);
-  m.ailR=hinge(HINGE.ailR[0],HINGE.ailR[1],-state.roll*.34);
-  m.flapL=hinge(HINGE.flapL[0],HINGE.flapL[1],state.flap);
-  m.flapR=hinge(HINGE.flapR[0],HINGE.flapR[1],state.flap);
-  m.elev=hinge(HINGE.elev[0],HINGE.elev[1],-state.pitch*.38);
-  m.rud=hinge(HINGE.rud[0],HINGE.rud[1],state.yaw*.4);
+  for(const name of M.names){
+    const p=M.parts[name]; if(!p.control) continue;
+    const v=(state[p.control]||0)*p.gain;
+    m[name]=p.hinge?hinge(p.hinge[0],p.hinge[1],v):mT(mul(p.slide,v));
+  }
   return m;
 }
-function drawPart(prog,name,model){ const p=Plane.parts[name]; prog.m('uM',model); gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_SHORT,p.start*2); }
+const surfacesOf=a=>surfaceMatrices(a.model,{roll:a.ctl.roll,pitch:a.ctl.pitch,yaw:a.ctl.yaw,flap:a.flapAng});
+function drawPart(prog,lod,name,model){ const r=lod.ranges[name]; if(!r||!r[1]) return; prog.m('uM',model); gl.drawElements(gl.TRIANGLES,r[1],gl.UNSIGNED_SHORT,r[0]*2); }
+// how much of the screen's height a model fills decides how detailed it needs to be
+const onScreen=(size,dist,fov)=>size/(Math.max(dist,1)*2*Math.tan(fov/2));
+function lodFor(M,dist,fov){ const k=onScreen(M.size,dist,fov); return M.lods[Math.min(M.lods.length-1,k>.16?0:k>.05?1:2)]; }
+const TOO_SMALL=.0005;      // under half a pixel: not worth drawing. The tower camera zooms in, so distance alone says nothing
 // whole aircraft; skip = set of part names
-function drawAircraft(prog,model,surf,prop,skip){
-  gl.bindVertexArray(Plane.vao);
-  for(const name of Plane.names){
+function drawAircraft(prog,M,lod,model,surf,prop,skip){
+  gl.bindVertexArray(lod.vao);
+  for(const name of M.names){
     if(skip&&skip.has(name)) continue;
-    let m=model;
+    let m=model; const s=M.parts[name].spin;
     if(surf&&surf[name]) m=mMul(model,surf[name]);
-    if(name==='prop') m=mMul(model,hinge(PROP_C,add(PROP_C,[0,0,1]),prop));
-    drawPart(prog,name,m);
+    if(s) m=mMul(model,hinge(s.c,add(s.c,[0,0,1]),prop*s.turn));
+    drawPart(prog,lod,name,m);
   }
 }
 
 /* ================= cockpit interior ================= */
-const Cockpit={};
+const Cockpit={eye:[-.2,.74,.24]};        // the built-in cockpit, and where its pilot's eye is
 function buildCockpit(){
   const m=new Mesh(), dark=[.035,.038,.042], trim=[.10,.10,.11], seat=[.16,.12,.09];
   const bar=(a,b,w)=>{ const d=norm(sub(b,a)), s=norm(cross(d,[0,0,1])), t=cross(d,s);
@@ -113,14 +123,14 @@ function buildCockpit(){
   const d=new Float32Array(16); affine(d,0,0,0,0,0);
   Cockpit.frame=instanced(m,d,true);
   const c=Cockpit.canvas=document.createElement('canvas'); c.width=1024; c.height=352; Cockpit.g=c.getContext('2d');
-  drawGauges({ias:0,alt:0,vs:0,pitch:0,roll:0,hdg:0,rpm:0,flaps:0});
+  drawGauges({ias:0,alt:0,vs:0,pitch:0,roll:0,hdg:0,rpm:0,flaps:0},S.def.gauges);
   Cockpit.tex=texture(c,{srgb:true});
   const q=[[-.62,-.04,-.695,0,1],[.62,-.04,-.695,1,1],[.62,.385,-.695,1,0],[-.62,.385,-.695,0,0]];
   const v=[]; for(const i of [0,1,2,0,2,3]) v.push(...q[i]);
   const b=buffer(new Float32Array(v));
   Cockpit.panel=vao([[b,0,3,gl.FLOAT,false,20,0],[b,1,2,gl.FLOAT,false,20,12]]);
 }
-function drawGauges(s){
+function drawGauges(s,dials){
   const g=Cockpit.g; g.fillStyle='#1b1d21'; g.fillRect(0,0,1024,352);
   const dial=(x,y,label,draw)=>{
     g.save(); g.translate(x,y);
@@ -135,8 +145,9 @@ function drawGauges(s){
       if(labels&&labels[i]!==undefined) g.fillText(labels[i],Math.sin(a)*49,-Math.cos(a)*49); } };
   const needle=(a,len,w,col='#fff')=>{ g.strokeStyle=col; g.lineWidth=w; g.lineCap='round'; g.beginPath(); g.moveTo(-Math.sin(a)*12,Math.cos(a)*12); g.lineTo(Math.sin(a)*len,-Math.cos(a)*len); g.stroke(); g.fillStyle='#555'; g.beginPath(); g.arc(0,0,6,0,7); g.fill(); };
   dial(232,90,'AIRSPEED',()=>{
-    for(const [a,b,col] of [[45,85,'#eee'],[55,130,'#2ab34a'],[130,160,'#e8c21c']]){ g.strokeStyle=col; g.lineWidth=a===45?3:6; g.beginPath(); const r=a===45?60:66; g.arc(0,0,r,a/180*5.2-1.57,b/180*5.2-1.57); g.stroke(); }
-    ticks(9,0,5.2,['0','20','40','60','80','100','120','140','160','180']); needle(clamp(s.ias,0,180)/180*5.2,60,4); });
+    const top=dials.speed, n=top/20;
+    dials.arcs.forEach(([a,b,col],i)=>{ g.strokeStyle=col; g.lineWidth=i?6:3; g.beginPath(); g.arc(0,0,i?66:60,a/top*5.2-1.57,b/top*5.2-1.57); g.stroke(); });      // flaps, normal, caution
+    ticks(n,0,5.2,Array.from({length:n+1},(_,i)=>String(i*20))); needle(clamp(s.ias,0,top)/top*5.2,60,4); });
   dial(512,90,'',()=>{
     g.save(); g.beginPath(); g.arc(0,0,72,0,7); g.clip(); g.rotate(-s.roll); const off=s.pitch/DEG*2.4;
     g.fillStyle='#3d86d8'; g.fillRect(-120,-220+off,240,220); g.fillStyle='#8a5a32'; g.fillRect(-120,off,240,220);
@@ -147,7 +158,7 @@ function drawGauges(s){
   dial(512,262,'HEADING',()=>{ g.save(); g.rotate(-s.hdg); g.fillStyle='#e8e8e8'; g.font='bold 17px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
     for(let i=0;i<12;i++){ const a=i/12*6.2832; g.save(); g.rotate(a); g.fillText(['N','3','6','E','12','15','S','21','24','W','30','33'][i],0,-54); g.restore(); } g.restore();
     g.fillStyle='#ffd23f'; g.beginPath(); g.moveTo(0,-34); g.lineTo(9,8); g.lineTo(0,2); g.lineTo(-9,8); g.fill(); });
-  dial(792,262,'RPM x100',()=>{ ticks(7,-2.4,4.8,['0','5','10','15','20','25','30','35']); needle(-2.4+s.rpm/3500*4.8,60,4,'#ff8b5c'); });
+  dial(792,262,'RPM x100',()=>{ const n=dials.rpm/500; ticks(n,-2.4,4.8,Array.from({length:n+1},(_,i)=>String(i*5))); needle(-2.4+s.rpm/dials.rpm*4.8,60,4,'#ff8b5c'); });
   g.textAlign='center'; g.font='bold 20px sans-serif';
   g.fillStyle='#9aa0a8'; g.fillText('FLAPS',72,150); g.fillStyle='#8fd0ff'; g.font='bold 36px sans-serif'; g.fillText(s.flaps+'°',72,190);
   g.fillStyle='#25282e'; g.fillRect(900,40,96,272); g.fillStyle='#9aa0a8'; g.font='bold 14px sans-serif';

@@ -10,20 +10,20 @@ class Trainer(Craft):
         with bpy.data.libraries.load(ROOT+'/art/plane.blend') as (a, b): b.meshes = ['plane']
         me = b.meshes[0]; me.materials.clear(); ob = bpy.data.objects.new('trainer', me); sc.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
         co = np.empty(len(me.vertices)*3); me.vertices.foreach_get('co', co); self.V = [tuple(v) for v in co.reshape(-1, 3)]
-        fp = np.empty(len(me.polygons), int); me.attributes['part'].data.foreach_get('value', fp); R = json.load(open(ROOT+'/assets/plane.json'))['ranges']; me.calc_loop_triangles(); t = np.bincount([fp[q.polygon_index] for q in me.loop_triangles], minlength=len(self.names))
+        fp = np.empty(len(me.polygons), int); me.attributes['part'].data.foreach_get('value', fp); R = json.load(open(ROOT+'/assets/aircraft/classic.json'))['lods'][0]['ranges']; me.calc_loop_triangles(); t = np.bincount([fp[q.polygon_index] for q in me.loop_triangles], minlength=len(self.names))
         assert [R[n][1]//3 for n in self.names] == list(t), 'parts differ from the game model'
         self.F = [tuple(q.vertices) for q in me.polygons]; self.FP = fp.tolist()
         return ob
 def trainer():
-    c = Trainer('trainer', 'Trainer'); R = json.load(open(ROOT+'/assets/plane.json'))['ranges']
+    c = Trainer('trainer', 'Trainer'); R = json.load(open(ROOT+'/assets/aircraft/classic.json'))['lods'][0]['ranges']
     for n in sorted(R, key=lambda n: R[n][0]): c.pid(n)
     for n, a, b, k, g in (('ailL', [-5.04, 1.126, .229], [-2.94, 1.067, .387], 'roll', .34), ('ailR', [2.94, 1.067, .387], [5.04, 1.126, .229], 'roll', -.34), ('flapL', [-2.9, 1.066, .398], [-.66, 1.004, .398], 'flap', 1), ('flapR', [.66, 1.004, .398], [2.9, 1.066, .398], 'flap', 1), ('elev', [-1.7, .235, 4.62], [1.7, .235, 4.62], 'pitch', -.38), ('rud', [0, .24, 4.37], [0, 1.82, 4.91], 'yaw', .4)): c.moves(n, hinge=[a, b], control=k, gain=g)
     c.meta['props'].append(dict(part='prop', c=[0, -.08, -3.2], r=.98, blades=2, turn=1)); c.ground('gearN', (0, -1.42, -2.43), .18, steer=True); [c.ground('gear'+s, (sd*1.33, -1.4, .55), .2, True) for sd, s in ((-1, 'L'), (1, 'R'))]
     c.meta.update(eye=[-.2, .74, .24], hide=['cabin', 'tail', 'gear*', 'stab', 'elev', 'fin', 'rud'], points=[[0, 0, -3], [0, .3, 5], [-5.55, 1.1, 0], [5.55, 1.1, 0], [0, 1.9, 4.9]], lights=[dict(kind='nav', p=[-5.52, 1.17, -.4], c=[1, .05, .03]), dict(kind='nav', p=[5.52, 1.17, -.4], c=[.05, 1, .2])], specs=dict(mass=1100, maxMass=1110, S=16.2, span=11.1, power=134000, stall=48, cruise=122, vne=163, climb=730, ceiling=14000, flaps=[0, 10, 20, 30]))
     return c
 def trainer_paint(b, M, out, v):
-    if not v: shutil.copy(ROOT+'/assets/plane_tex.webp', out); return
-    src = np.array(Image.open(ROOT+'/assets/plane_tex.webp').convert('RGBA').resize((b['pos'].shape[1],)*2, Image.LANCZOS)).astype(float)[::-1]; p = Paint(b); ao = (.42+.58*np.clip(p.ao*1.12, 0, 1)**1.1)[..., None]; A = src[..., 3]; X, Y, Z = p.ax, p.y, p.z
+    if not v: shutil.copy(ROOT+'/assets/aircraft/classic.webp', out); return
+    src = np.array(Image.open(ROOT+'/assets/aircraft/classic.webp').convert('RGBA').resize((b['pos'].shape[1],)*2, Image.LANCZOS)).astype(float)[::-1]; p = Paint(b); ao = (.42+.58*np.clip(p.ao*1.12, 0, 1)**1.1)[..., None]; A = src[..., 3]; X, Y, Z = p.ax, p.y, p.z
     O, Bk = (236, 104, 26), (30, 31, 33); w = p.is_('wing?', 'ail?', 'flap?'); p.put(O, p.part >= 0); p.put(WHITE, w*p.aa(.55-np.abs(X-3.6))); p.put(Bk, w*p.aa(.05-np.abs(np.abs(X-3.6)-.60))); p.put(Bk, p.fus*(np.sin((Z+Y)*7) > 0)*p.aa(.34-np.abs(Z-2.9))); p.put(WHITE, p.is_('fin', 'rud')*p.aa(Y-1.35)); p.sides('DRONE', .1, 1.3, -.32, -.05, WHITE)
     for sx in (-1, 1): p.badge('diamond', (WHITE, Bk), p.x, Z, sx*4.75, -.05, .30, w*(np.abs(p.ny) > .3))
     k = np.clip((A-242)/8, 0, 1)[..., None]; C = src[..., :3]*(1-k)+p.C*ao*k; im = np.concatenate([C, A[..., None]], -1).clip(0, 255).astype(np.uint8)[::-1]; Image.fromarray(im, 'RGBA').resize((1024, 1024), Image.LANCZOS).save(out, quality=84, alpha_quality=80, method=6, exact=True); print('  ', os.path.basename(out), os.path.getsize(out)//1024, 'KB')

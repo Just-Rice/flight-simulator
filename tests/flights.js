@@ -16,7 +16,7 @@ const FLIGHTS=[
   { name:'stall with flaps and assist', mode:'free', seconds:40, from:{up:600}, fly:t=>({thr:0, flaps:2, pitch:1}) },
   { name:'loop and rolls', mode:'free', seconds:50, assist:false, from:{up:1500}, fly:t=>({thr:1, pitch:t<6?-.35:t<14?1:0, roll:t>20&&t<26?1:t>30&&t<36?-1:0}) },
   { name:'high altitude, full power', mode:'free', seconds:60, from:{up:5000}, fly:(t,S,h)=>({thr:1, pitch:h.holdPitch(6)}) },
-  { name:'ring course', mode:'rings', seconds:400, until:S=>S.ringTime!=null, fly:(t,S,h)=>S.onGround&&S.ring===0?{thr:1, flaps:1, yaw:h.keepCentre(), pitch:h.speed>29?.45:0}:h.rings() },
+  { name:'ring course', mode:'rings', seconds:400, until:(S,G)=>G.ringTime!=null, fly:(t,S,h)=>S.onGround&&h.game.ring===0?{thr:1, flaps:1, yaw:h.keepCentre(), pitch:h.speed>29?.45:0}:h.rings() },
   { name:'crash test', mode:'crash', seconds:12, fly:()=>({thr:1}) },
   { name:'dive into the ground', mode:'takeoff', seconds:60, fly:(t,S,h)=>({thr:1, flaps:1, pitch:S.onGround?(h.speed>29?.5:0):t<30?h.holdPitch(7):-.7}) },
   { name:'ditching in the sea', mode:'free', seconds:90, from:{pos:[0,120,-1700],hdg:0,speed:45}, fly:(t,S,h)=>({thr:.2, flaps:1, pitch:h.holdPitch(-2)}) },
@@ -37,18 +37,18 @@ function flyOne(f){
   let seed=12345; Math.random=()=>{ seed=(Math.imul(seed,1103515245)+12345)&0x7fffffff; return seed/0x7fffffff; };
   const {S:_,ctl,step,start,attitude,RINGS}=sim, rad=Math.PI/180, lim=(v,a=-1,b=1)=>Math.max(a,Math.min(b,v));
   start(f.mode); paused=true; assist=f.assist!==false;
-  const S=sim.S, log=[], said=[]; let lastToast=''; toastMsg='';
+  const S=sim.S, G=sim.game||S, log=[], said=[]; let lastToast=''; toastMsg='';
   if(f.from){ const o=f.from, a=(o.hdg||0)*rad; if(o.up) S.pos[1]+=o.up; if(o.pos){ S.pos=[...o.pos]; if(o.pos[1]===null) S.pos[1]=sim.terrainHeight(o.pos[0],o.pos[2])+1.6; S.q=qEuler(a,0,0); S.vel=[Math.sin(a)*o.speed,0,-Math.cos(a)*o.speed]; if(S.safe) S.safe={pos:[...S.pos],q:[...S.q]}; } }
   let peak=null;
-  const h={
+  const h={ game:G,
     get speed(){ return Math.hypot(...S.vel); }, get at(){ return attitude(S.q); },
     keepCentre:()=>lim(-(S.pos[0]*.02+h.at.hdg*2.5)),
     holdPitch:deg=>lim((deg*rad-h.at.pitch)*6-S.w[0]*1.5),
     bank:deg=>lim((deg*rad-h.at.roll)*1.5+S.w[2]*.4),
     climbTo(y){ const want=lim((y-S.pos[1])*.15,-7,5); return lim((want-S.vel[1])*.09-S.w[0]*1.2,-.6,.6); },
     steerTo(p,y){ const dx=p[0]-S.pos[0], dz=p[2]-S.pos[2], want=Math.atan2(dx,-dz), d=Math.atan2(Math.sin(want-h.at.hdg),Math.cos(want-h.at.hdg)); const bank=lim(d*1.6,-.75,.75); return {roll:lim((bank-h.at.roll)*2+S.w[2]*.5), pitch:h.climbTo(y)}; },
-    rings(){ if(S.ring>=RINGS.length) return {thr:.62,...h.steerTo([0,0,-4000],200)}; const r=RINGS[S.ring], next=RINGS[S.ring+1]||r; const d=Math.hypot(r.p[0]-S.pos[0],r.p[2]-S.pos[2]), k=Math.min(d*.4,200), side=(S.pos[0]-r.p[0])*r.n[0]+(S.pos[2]-r.p[2])*r.n[2];
-      if(side>5&&d>45) h.missed=S.ring; if(h.missed===S.ring){ if(side<-650) h.missed=-1; else return {thr:.62,...h.steerTo([r.p[0]-r.n[0]*900,0,r.p[2]-r.n[2]*900],r.p[1])}; }      // went past it: go round and try again
+    rings(){ if(G.ring>=RINGS.length) return {thr:.62,...h.steerTo([0,0,-4000],200)}; const r=RINGS[G.ring], next=RINGS[G.ring+1]||r; const d=Math.hypot(r.p[0]-S.pos[0],r.p[2]-S.pos[2]), k=Math.min(d*.4,200), side=(S.pos[0]-r.p[0])*r.n[0]+(S.pos[2]-r.p[2])*r.n[2];
+      if(side>5&&d>45) h.missed=G.ring; if(h.missed===G.ring){ if(side<-650) h.missed=-1; else return {thr:.62,...h.steerTo([r.p[0]-r.n[0]*900,0,r.p[2]-r.n[2]*900],r.p[1])}; }      // went past it: go round and try again
      
       return {thr:lim(.62+(48-h.speed)*.05,0,1), ...h.steerTo([r.p[0]-r.n[0]*k,0,r.p[2]-r.n[2]*k],r.p[1])}; },
     land:()=>h.approach(S.pos[2]-430,S.pos[0],12,0),
@@ -63,7 +63,7 @@ function flyOne(f){
     peak(){ if(!peak){ peak=[0,0,0]; for(let x=-9000;x<9000;x+=150) for(let z=-9000;z<9000;z+=150){ const y=sim.terrainHeight(x,z); if(y>peak[1]) peak=[x,y,z]; } } return peak; }
   };
   const r=v=>Math.round(v*1e6)/1e6;
-  const snap=t=>log.push([t,...S.pos.map(r),...S.vel.map(r),...S.q.map(r),+S.onGround,+S.crashed,+S.stall,S.ring]);
+  const snap=t=>log.push([t,...S.pos.map(r),...S.vel.map(r),...S.q.map(r),+S.onGround,+S.crashed,+S.stall,G.ring]);
   snap(0);
   const n=f.seconds*120; let end=0;
   for(let i=0;i<n;i++){
@@ -72,7 +72,7 @@ function flyOne(f){
     step(1/120);
     if(toastMsg&&toastMsg!==lastToast){ lastToast=toastMsg; said.push(r(t)+' '+toastMsg); }
     if((i+1)%120===0) snap((i+1)/120);
-    if(S.crashed||(S.landing&&S.landing.shown)||(f.until&&f.until(S))){ snap(r((i+1)/120)); end=1; break; }
+    if(S.crashed||(S.landing&&S.landing.shown)||(f.until&&f.until(S,G))){ snap(r((i+1)/120)); end=1; break; }
   }
   const done=S.crashed||(S.landing&&S.landing.shown), title=document.getElementById('rTitle').textContent, text=document.getElementById('rText').textContent;
   toastMsg=''; paused=true;

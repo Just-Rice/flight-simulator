@@ -144,7 +144,6 @@ rec=np.concatenate([np.round(co[lv[tl]]*5000),np.repeat(fp,3)[:,None],np.round(c
 u,inv=np.unique(rec,axis=0,return_inverse=True); inv=inv.reshape(-1,3); order=np.argsort(fp,kind='stable'); inv=inv[order]; fps=fp[order]
 buf=np.zeros(len(u),dtype=[('p','<i2',4),('n','i1',4),('t','<u2',2)]); buf['p']=u[:,:4]; buf['n']=u[:,4:8]; buf['t']=u[:,8:10]
 assert len(u)<65536
-buf.tofile('assets/plane.vtx'); inv.astype('<u2').tofile('assets/plane.idx')
 rng={n:[int((fps<i).sum()*3),int((fps==i).sum()*3)] for n,i in PART.items()}
-json.dump(dict(ranges=rng,nv=len(u),nt=nt),open('assets/plane.json','w')); print(len(u),'verts',nt,'tris')
+import classic; classic.write(buf.tobytes(),inv.astype('<u2').tobytes(),rng); print(len(u),'verts',nt,'tris')
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('art/plane.blend'))

@@ -1,18 +1,8 @@
-/* ================= assets ================= */
-const b64=s=>{ const bin=atob(s), a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return a; };
-async function unz(name){
-  if(typeof DecompressionStream==='undefined') throw new Error('This browser is too old. Update Safari, Chrome or Firefox and try again.');
-  return new Response(new Blob([b64(ASSETS[name])]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-}
-const loadImg=name=>new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>rej(new Error('Could not decode '+name)); im.src='data:image/webp;base64,'+ASSETS[name]; });
-
 /* ================= world definition ================= */
 const HALF=10000, N=512, CELL=2*HALF/N;
-const AIRPORTS=[
-  { name:'Home Field', x:0, z:0, elev:12, len:1400, w:36, axis:'z', nums:['36','18'], flatX:330, flatZ:860 },
-  { name:'East Strip', x:5200, z:-3800, elev:48, len:900, w:28, axis:'x', nums:['09','27'], flatX:560, flatZ:180 }
-];
-const RING_PTS=[[0,70,-1150],[0,160,-2200],[550,240,-3150],[1750,290,-3500],[2850,310,-2700],[3150,290,-1200],[2650,230,500],[1500,200,1900],[350,170,2900],[0,110,1900]];
+const AIRPORTS=DATA.world.airfields;          // the order means nothing: no airfield is special
+const fieldById=id=>AIRPORTS.find(f=>f.id===id);
+const nearestField=p=>AIRPORTS.reduce((best,f)=>Math.hypot(p[0]-f.x,p[2]-f.z)<Math.hypot(p[0]-best.x,p[2]-best.z)?f:best);
 const H=new Float32Array((N+1)*(N+1));
 function hash(ix,iz){
   let h=(Math.imul(ix,374761393)+Math.imul(iz,668265263)+1013904223)|0;
@@ -48,14 +38,16 @@ function clearOfAirports(x,z,pad){
     if(Math.abs(x-ap.x)<(ap.axis==='z'?150:ap.len/2+90)+pad && Math.abs(z-ap.z)<(ap.axis==='x'?150:ap.len/2+90)+pad) return false;
     const [along,lat]=approachInfo(ap,x,z);
     if(along>0 && along<2200 && lat<125+along*.08) return false;
+    for(const [x0,z0,x1,z1] of ap.clear||[]) if(x>ap.x+x0&&x<ap.x+x1&&z>ap.z+z0&&z<ap.z+z1) return false;
   }
-  return !(x>-30&&x<330&&Math.abs(z)<420);
+  return true;
 }
 const RINGS=[];
 function initRings(){
-  RING_PTS.forEach(p=>RINGS.push({p:[p[0],Math.max(p[1],surfaceHeight(p[0],p[2])+55),p[2]],R:38}));
+  const course=DATA.world.rings;
+  course.at.forEach(p=>RINGS.push({p:[p[0],Math.max(p[1],surfaceHeight(p[0],p[2])+55),p[2]],R:course.radius}));
   RINGS.forEach((r,i)=>{
-    const prev=i?RINGS[i-1].p:[0,20,0], next=i<RINGS.length-1?RINGS[i+1].p:[0,20,500];
+    const prev=i?RINGS[i-1].p:course.from, next=i<RINGS.length-1?RINGS[i+1].p:course.to;
     const d=sub(next,prev); d[1]=0; r.n=norm(d);
     r.q=qAxis(0,1,0,Math.atan2(r.n[0],r.n[2]));
   });
@@ -84,11 +76,11 @@ function buildTrees(forest,extra){
     }
   }
   for(let i=0;i<extra.length;i+=2) addTree(extra[i]/1.6,extra[i+1]/1.6,9000000+i);
-  // a few trees around the home field
-  for(let i=0;i<260;i++){
-    const side=hash(i,401)<.5?-1:1, x=side<0?-165-hash(i,403)*150:345+hash(i,403)*110, z=(hash(i,405)*2-1)*820;
-    if(Math.sin(z*.014+side)+Math.sin(z*.037)>.3) addTree(x,z,9500000+i);
-  }
+  // a few trees around an airfield
+  for(const ap of AIRPORTS){ const w=ap.woods; if(w) for(let i=0;i<w.count;i++){
+    const k=w.seed*40, side=hash(i,401+k)<.5?-1:1, x=side<0?-w.west[0]-hash(i,403+k)*w.west[1]:w.east[0]+hash(i,403+k)*w.east[1], z=(hash(i,405+k)*2-1)*w.along;
+    if(Math.sin(z*.014+side)+Math.sin(z*.037)>.3) addTree(ap.x+x,ap.z+z,9500000+w.seed*10000+i);
+  } }
   for(const ch of treeChunks){
     // shuffle so that drawing only the first half thins the forest evenly
     const n=ch.list.length/TREE_F, order=new Int32Array(n);
