@@ -26,7 +26,7 @@ function labels(){
   $('bTime').textContent='Time: '+(TIME===DAY?'Day':'Sunset');
   $('bMute').textContent=sound.muted?'Sound off':'Sound on';
 }
-function showBest(){ const t=saved.get('rings',{})[S.plane]; $('bestRings').textContent=t>0?' · best '+fmt(t):''; }
+function showBest(){ const t=saved.get('rings',{})[S.plane]; $('bestRings').textContent=t>0?'Best time '+fmt(t):'Race the clock'; }
 // the settings from last time; the tower view is for looking, so the game never starts in it
 function restore(){
   assist=saved.get('assist',true); sound.muted=saved.get('muted',false); if(saved.get('sunset',false)) setTime(GOLD);

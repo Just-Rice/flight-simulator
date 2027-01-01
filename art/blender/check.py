@@ -20,7 +20,7 @@ for f in sorted(glob.glob(ROOT+'/assets/aircraft/*.json')+glob.glob(ROOT+'/asset
     P = np.frombuffer(raw, '<i2', M['lods'][0]['nv']*8, 0).reshape(-1, 8)[:, :3]*M['scale']
     if not M.get('items') and np.abs(np.ptp(P, 0)-M['size']).max() > .02: say('size does not match the mesh')
     known = set(M['lods'][0]['ranges'])
-    for k in [*M['parts'], *M.get('optional', []), *(p['part'] for p in M['props']), *(w['part'] for w in M['wheels']), *(q for t in M.get('items', {}).values() for q in t['parts'])]:
+    for k in [*M['parts'], *M.get('optional', []), *(p['part'] for p in M['props']), *(w['part'] for w in M.get('wheels', [])), *(q for t in M.get('items', {}).values() for q in t['parts'])]:
         if k not in known: say(f'metadata names a missing part {k}')
     for k, q in M['parts'].items():
         if 'hinge' in q and np.linalg.norm(np.subtract(*q['hinge'])) < .01: say(f'{k} hinge has no length')
