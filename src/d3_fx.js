@@ -137,7 +137,7 @@ class Wreck{
     if(water) this.ripple=[hit[0],hit[2],0];
 
     // the airframe breaks into its parts
-    for(const name of model.names){
+    for(const name of model.names){ if(model.parts[name].with) continue;
       const part=model.parts[name], off=qRot(q,part.c);
       const p=add(pos,off); p[1]=Math.max(p[1],surfaceHeight(p[0],p[2])+Math.min(part.e[1],.4)+.1);
       const out=norm(add(add(off,mul(rndDir(),1.4)),[0,.6,0]));

@@ -45,13 +45,13 @@ def wing(part,sd,xs,c0,c1,tip=False):
     addg(rows,part)
 for sd,s in((-1,'L'),(1,'R')):
     X=np.concatenate([np.linspace(0.0 if sd>0 else .0,5.25,16),5.25+.27*np.sin(np.linspace(.2,1.5,7))])
-    # inboard + aileron bay stop at 72% chord, the tip runs full chord
-    wing('wing'+s,sd,np.linspace(0,5.06,16),0,.72)
+    # over the cabin and at the tip the wing runs full chord; ahead of the flap and aileron it stops at 72%
+    wing('wing'+s,sd,[0,.22,.44,.645],0,1); wing('wing'+s,sd,np.linspace(.64,5.08,15),0,.72)
     wing('wing'+s,sd,np.concatenate([[5.08],np.linspace(5.12,5.25,3),5.25+.268*np.sin(np.linspace(.2,1.5,7))]),0,1,True)
     wing('flap'+s,sd,np.linspace(.66,2.9,8),.728,1)
     wing('ail'+s,sd,np.linspace(2.94,5.04,8),.728,1)
     # strut
-    a=np.array([sd*.57,-.5,-.12]);b=np.array([sd*2.75,.985,-.12]); rows=[]
+    a=np.array([sd*.50,-.548,-.12]);b=np.array([sd*2.75,.985,-.12]); rows=[]
     for t in np.linspace(0,1,6):
         p=foil(0,1,.32,0,9); d=(b-a)/np.linalg.norm(b-a); nr=np.array([-d[1]*sd,d[0]*sd,0]); c=a+(b-a)*t
         rows.append(np.array([c+nr*q[1]*.2+np.array([0,0,(q[0]-.4)*.2]) for q in p]))
@@ -67,7 +67,7 @@ def surf(part,P0,P1,axis,c0,c1,th,n=7,round_=True):
     addg(rows,part)
 for sd in(-1,1):
     surf('stab',(3.95,4.98,sd*.03),(4.2,4.92,sd*1.78),'x',0,.58,.10)
-    surf('elev',(3.95,4.98,sd*.10),(4.2,4.92,sd*1.78),'x',.59,1,.10)
+    surf('elev',(3.985,4.971,sd*.26),(4.2,4.92,sd*1.78),'x',.59,1,.10)      # starts where the rudder can't reach it
 surf('fin',(3.35,5.02,.22),(4.42,5.22,1.82),'y',0,.60,.09)
 surf('rud',(3.35,5.02,.24),(4.42,5.22,1.82),'y',.61,1,.09)
 rows=[]  # dorsal fillet
@@ -93,8 +93,8 @@ def bar(part,a,b,r0,r1,n=10,fl=1.0):
     addg([np.array([p+u*math.cos(t)*r+w*math.sin(t)*r*fl for t in q]) for p,r in((a,r0),(a+(b-a)*.5,(r0+r1)/2),(b,r1))],part)
 pant=lambda z:1-.32*max(z,0)**1.6
 for sd,s in((-1,'L'),(1,'R')):
-    bar('gear'+s,(sd*.42,-.58,.36),(sd*1.24,-1.27,.44),.032,.022,8,3.0); wheel('gear'+s,(sd*1.27,-1.31,.44),.29,.17); ell('gear'+s,(sd*1.27,-1.24,.52),(.145,.21,.56),fz=pant,e=2.4)
-bar('gearN',(0,-.5,-2.12),(0,-1.2,-2.2),.045,.035); wheel('gearN',(0,-1.34,-2.2),.26,.14); ell('gearN',(0,-1.27,-2.13),(.125,.19,.48),fz=pant,e=2.4)
+    bar('gear'+s,(sd*.42,-.58,.36),(sd*1.24,-1.27,.44),.032,.022,8,3.0); wheel('gear'+s,(sd*1.27,-1.335,.46),.265,.16); ell('gear'+s,(sd*1.27,-1.235,.52),(.145,.235,.56),fz=pant,e=2.4)
+bar('gearN',(0,-.5,-2.12),(0,-1.2,-2.2),.045,.035); wheel('gearN',(0,-1.365,-2.18),.235,.13); ell('gearN',(0,-1.265,-2.13),(.125,.21,.48),fz=pant,e=2.4)
 # prop: spinner + two twisted blades around (0,-.08)
 PY=-.08
 rows=[]
@@ -108,8 +108,8 @@ for sg in(1,-1):
         zz=(p[:,0]-.4)*c; yy=p[:,1]*c; rows.append(np.stack([sg*(zz*math.cos(tw)-yy*math.sin(tw)),np.full(len(p),PY+sg*r),-3.2+zz*math.sin(tw)+yy*math.cos(tw)],1))
     addg(rows,'prop')
 # small fittings
-bar('nose',(.22,-.55,-2.3),(.27,-.78,-2.2),.035,.032); bar('cabin',(0,1.05,.35),(0,1.38,.62),.012,.006,6); bar('tail',(0,.75,1.45),(0,1.02,1.62),.010,.005,6)
-bar('wingL',(-3.2,.96,-.6),(-3.2,.9,-1.0),.012,.01,6); ell('fin',(0,1.86,4.86),(.03,.045,.05),8,6)
+bar('nose',(.22,-.55,-2.3),(.27,-.78,-2.2),.035,.032); bar('cabin',(0,1.05,.35),(0,1.38,.62),.012,.006,6); bar('tail',(0,.55,1.86),(0,.90,2.06),.010,.005,6)
+bar('wingL',(-3.2,1.05,-.56),(-3.2,.955,-.64),.013,.012,8); bar('wingL',(-3.2,.955,-.59),(-3.2,.915,-1.0),.012,.01,8); ell('fin',(0,1.86,4.86),(.03,.045,.05),8,6)
 for sd,s in((-1,'L'),(1,'R')): ell('wing'+s,(sd*5.50,1.135,-.42),(.05,.03,.09),8,6)
 for sd in(-1,1): bar('stab',(sd*.12,.235,4.05),(sd*.1,.235,4.06),.02,.02,5)
 # ================= Blender: mesh, normals, unwrap, bakes

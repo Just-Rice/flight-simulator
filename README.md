@@ -85,7 +85,7 @@ To run the plane scripts, from the repo root with Python 3.13:
     python3 art/paint_plane.py
     python3 art/shot_plane.py
 
-`plane.py` also writes `assets/plane_bake.npz` (151 MB), which `paint_plane.py` reads. It is too big to store here. `paint_plane.py` expects the DejaVu Sans font at its Linux location. The step that packs the tree renders into the game's `trees.webp` was not saved as a script.
+`plane.py` also writes `assets/plane_bake.npz` (151 MB), which `paint_plane.py` reads. It is too big to store here. `paint_plane.py` expects the DejaVu Sans font at its Linux location; set `FONT` to use another file. The step that packs the tree renders into the game's `trees.webp` was not saved as a script.
 
 ## License
 

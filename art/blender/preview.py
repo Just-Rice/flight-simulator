@@ -17,7 +17,7 @@ def scene(id, variant='', lod=0, gear=0., hide=()):
     if one: M['min'], M['max'] = M['items'][one]['min'], M['items'][one]['max']; M['size'] = [b-a for a, b in zip(M['min'], M['max'])]
     for name, (s, n) in L['ranges'].items():
         if one and name not in M['items'][one]['parts']: continue
-        if name in hide or (name in M.get('optional', []) and variant not in ('gunship', 'enemy')): continue
+        if name in hide or (name in M.get('optional', []) and variant not in M.get('armed', [])): continue
         if at and not one: P[np.unique(I[s:s+n]), 0] += at[name]
         keep.append(I[s:s+n]); d = M['parts'].get(name, {})
         if gear and d.get('control') == 'gear' and 'hinge' in d: k = np.unique(I[s:s+n]); h = np.array(d['hinge']); P[k] = rotate(P[k], h[0], h[1]-h[0], d['gain']*gear)

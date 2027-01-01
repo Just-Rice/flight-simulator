@@ -1,7 +1,7 @@
 import numpy as np, json
 from PIL import Image, ImageDraw, ImageFont
 from windows import *
-import sys; sys.path.insert(0,'.')
+import os, sys; sys.path.insert(0,'.')
 B=np.load('assets/plane_bake.npz'); pos,nor,part,ao=B['pos'],B['nor'],B['part'],B['ao']
 R=pos.shape[0]; x,y,z=pos[...,0],pos[...,1],pos[...,2]; ax=np.abs(x)
 P=['nose','cabin','tail','wingL','wingR','ailL','ailR','flapL','flapR','stab','elev','fin','rud','gearN','gearL','gearR','prop','strutL','strutR']; ID={n:i for i,n in enumerate(P)}
@@ -19,7 +19,7 @@ yc=-.16+.42*smf(-1.2,4.3,z)+.05*np.sin(np.clip((z+3)/4,0,1)*3.14); hw=.115-.055*
 put(RED,fus*aa(hw-np.abs(y-yc))); put(NAVY,fus*aa(.020-np.abs(y-(yc-hw-.052)))); put(NAVY,fus*aa(.010-np.abs(y-(yc+hw+.034))))
 put(NAVY,fus*aa((yc-hw-.30-.05*smf(-2,2,z))-y)*(1-smf(1.0,3.6,z)))
 # cowl: matte anti-glare panel, intakes, lamp
-put(np.array([38,40,44.]),is_('nose')*aa(.30-ax)*aa(y-.16)*aa(z+2.86)*(nor[...,1]>.5),215)
+put(np.array([38,40,44.]),fus*aa(.30-ax)*aa(y-.16)*aa(z+2.86)*aa(-1.13-z)*(nor[...,1]>.3),215)
 fr=is_('nose')&(z<-2.93)
 for sx in(-1,1): put(BLACK,fr*aa(1-np.hypot((x-sx*.235)/.105,(y+.02)/.075),.06),215)
 put(BLACK,fr*aa(1-np.hypot(x/.14,(y+.225)/.045),.06),215); put(np.array([235,240,245.]),fr*aa(1-np.hypot(x/.06,(y+.225)/.035),.06),130)
@@ -29,7 +29,7 @@ put(RED,is_('stab','elev')*aa(ax-1.32-(z-4.4)*.18)); put(NAVY,is_('stab','elev')
 ff=is_('fin','rud'); d=y-(.62+(z-4.3)*.42); put(RED,ff*aa(d)); put(NAVY,ff*aa(.025-np.abs(d+.06))); put(WHITE,ff*aa(.02-np.abs(d-.52)))
 put(METAL,(is_('wingL','wingR')&(ax>.7))*aa(.018-(z+.735-.10*np.clip((ax-2.8)/2.7,0,1))),190)   # polished leading edge
 # registration + fin emblem, drawn once and projected on both sides
-f=lambda s:ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf',s)
+f=lambda s:ImageFont.truetype(os.environ.get('FONT','/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf'),s)
 def decal(txt,z0,z1,y0,y1,col,mask,flip):
     W,H=1600,int(1600*(y1-y0)/(z1-z0)); im=Image.new('L',(W,H)); d=ImageDraw.Draw(im); s=H; 
     while d.textlength(txt,font=f(s))>W*.96: s-=4
@@ -64,22 +64,23 @@ frame=cab*aa(g+.028); put(np.array([206,208,212.]),frame*(1-aa(g))*(.9)); ln(g+.
 put(GLASS,cab*aa(g),130); put(np.array([44,60,70.]),cab*aa(g)*np.clip((y-.62)*1.6,0,.6)*(z>-.5))
 C*=(1-.5*(cab*np.clip(1-np.abs(g+.028)/.0045,0,1))[...,None])
 # --- gear, prop, struts
-def wheelc(cx,cy,cz,Rw,m):
-    r=np.hypot(y-cy,z-cz); w=m*(np.abs(ax-cx)<.095)*(r<Rw+.012); return r,w
-for cx,cy,cz,Rw,m in((1.27,-1.31,.44,.29,is_('gearL','gearR')),(0,-1.34,-2.2,.26,is_('gearN'))):
-    r,w=wheelc(cx,cy,cz,Rw,m); tyre=w*(r>.13)*(y<cy-.02); put(np.array([30,30,31.]),tyre,215); put(METAL*.8,w*(r<=.16)*(np.abs(ax-cx)>.055),190)
-    pant=m*(~(tyre>0)); hy=y-cy; put(RED,pant*aa(.018+.02*(z-cz)-np.abs(hy-.05-.12*(z-cz))))
+def wheelc(cx,cy,cz,Rw,Wd,m):
+    r=np.hypot(y-cy,z-cz); w=m*aa(Wd+.002-np.abs(ax-cx))*aa(Rw+.006-r); return r,w
+for cx,cy,cz,Rw,Wd,m in((1.27,-1.335,.46,.265,.08,is_('gearL','gearR')),(0,-1.365,-2.18,.235,.065,is_('gearN'))):
+    r,w=wheelc(cx,cy,cz,Rw,Wd,m); tyre=w*aa(r-.60*Rw); put(np.array([30,30,31.]),tyre,215); put(METAL*.8,w*aa(.60*Rw-r),190)
+    pant=m*(w<=0); hy=y-cy; put(RED,pant*aa(.018+.02*(z-cz)-np.abs(hy-.05-.12*(z-cz))))
 leg=is_('gearL','gearR')*(y>-1.05); put(WHITE*.95,leg)
 bl=is_('prop'); rr=np.hypot(x,y+.08); blade=bl*(rr>.17)*(z>-3.36); put(np.array([44,45,48.]),blade,215); put(np.array([232,186,38.]),blade*aa(rr-.86)*aa(.95-rr)); put(np.array([232,232,232.]),blade*aa(rr-.95)); put(RED,bl*(1-np.clip(blade,0,1)),255)
 # exhaust, soot, light wear, lamps
-ex=is_('nose')*(y<-.545)*(ax>.2)*(ax<.32)*(z>-2.35)*(z<-2.15); put(np.array([92,84,78.]),ex,190)
+ea,eb=np.array([.22,-.55,-2.3]),np.array([.27,-.78,-2.2]); el=np.linalg.norm(eb-ea); et=((pos-ea)@(eb-ea))/el; ed=np.linalg.norm(pos-ea-et[...,None]*(eb-ea)/el,axis=-1)
+ex=is_('nose')*(ed<.039)*(et>0)*(et<el+.02); put(np.array([92,84,78.]),ex,190); put(BLACK,ex*(et>el-.002)*aa(.026-ed),215)
 soot=fus*np.exp(-((x-.24)/.12)**2)*smf(-.38,-.62,y)*smf(-2.3,-2.0,z)*np.exp(-np.clip(z+2.2,0,None)/1.3); C*=(1-.55*soot[...,None])
 rng=np.random.default_rng(1)
 from scipy.ndimage import map_coordinates
-gr=rng.random((48,48,48)); nz3=lambda k:map_coordinates(gr,[(x*k)%47,(y*k)%47,(z*k)%47],order=1,mode='wrap')
+gr=rng.random((48,48,48)); nz3=lambda k:map_coordinates(gr,[x*k,y*k,z*k],order=1,mode='grid-wrap')
 grime=nz3(2.3)*.6+nz3(9)*.4; C*=(1-.10*np.clip((grime-.45)*2.4,0,1)*(M>240))[...,None]
 C*=(1-.12*np.clip(-nor[...,1],0,1)*np.clip(grime*1.6-.4,0,1))[...,None]
-nav=wg*(ax>5.46)*(z<-.33)*(y>1.10); put([200,20,20],nav*(x<0),130); put([20,170,70],nav*(x>0),130); put([190,20,16],is_('fin')*(y>1.825)*(z>4.8)*(z<4.92),130)
+nav=wg*aa(1.06-np.sqrt(((ax-5.5)/.05)**2+((y-1.135)/.03)**2+((z+.42)/.09)**2),.06); put([200,20,20],nav*(x<0),130); put([20,170,70],nav*(x>0),130); put([190,20,16],is_('fin')*(y>1.825)*(z>4.8)*(z<4.92),130)
 C*=(.42+.58*np.clip(ao*1.12,0,1)**1.1)[...,None]
 img=np.concatenate([C.clip(0,255),M[...,None].clip(0,255)],-1).astype(np.uint8)[::-1]
 Image.fromarray(img[...,:3]).save('art/plane_paint.png'); Image.fromarray(img[...,3]).save('assets/plane_mat.png')

@@ -63,6 +63,7 @@ function buildModel(info,raw,tex){
     }
     return {ranges:L.ranges,vao:vao([[vb,0,3,gl.FLOAT,false,32,0],[vb,1,3,gl.FLOAT,false,32,12],[vb,2,2,gl.FLOAT,false,32,24]],ib)};
   });
+  M.joined={}; for(const n of M.names) if(M.parts[n].with) (M.joined[M.parts[n].with]=M.joined[M.parts[n].with]||[]).push(n);      // parts that stay with another one in a crash
   for(const p of info.props) Object.assign(M.parts[p.part],{spin:p});
   const named=list=>new Set(M.names.filter(n=>list.some(w=>w.endsWith('*')?n.startsWith(w.slice(0,-1)):n===w)));
   M.spinning=new Set(info.props.map(p=>p.part)); M.hidden=named(info.hide); M.hiddenFast=new Set([...M.hidden,...M.spinning]);
@@ -82,6 +83,7 @@ function surfaceMatrices(M,state){
 }
 const surfacesOf=a=>surfaceMatrices(a.model,{roll:a.ctl.roll,pitch:a.ctl.pitch,yaw:a.ctl.yaw,flap:a.flapAng});
 function drawPart(prog,lod,name,model){ const r=lod.ranges[name]; if(!r||!r[1]) return; prog.m('uM',model); gl.drawElements(gl.TRIANGLES,r[1],gl.UNSIGNED_SHORT,r[0]*2); }
+function drawPiece(prog,M,lod,name,model){ drawPart(prog,lod,name,model); for(const n of M.joined[name]||[]) drawPart(prog,lod,n,model); }
 // how much of the screen's height a model fills decides how detailed it needs to be
 const onScreen=(size,dist,fov)=>size/(Math.max(dist,1)*2*Math.tan(fov/2));
 function lodFor(M,dist,fov){ const k=onScreen(M.size,dist,fov); return M.lods[Math.min(M.lods.length-1,k>.16?0:k>.05?1:2)]; }

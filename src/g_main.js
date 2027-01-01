@@ -195,7 +195,7 @@ const nearby=(a,focus)=>a===S||Math.hypot(a.pos[0]-focus[0],a.pos[2]-focus[2])<1
 function drawCasters(prog,propProg,treeProg,shadowVP,focus,surf,nShards){
   prog.use().m('uVP',shadowVP).f('uEye',0,0,0);
   for(const a of aircraft) if(!a.crashed&&nearby(a,focus)) drawAircraft(prog,a.model,a.model.lods[0],mModel(a.q,a.pos),surf.get(a),a.propAng,a.lost);
-  for(const w of FX.wrecks) if(Math.hypot(w.impact[0]-focus[0],w.impact[2]-focus[2])<120){ const lod=w.model.lods[0]; gl.bindVertexArray(lod.vao); for(const b of w.bodies) drawPart(prog,lod,b.name,bodyModel(b)); }
+  for(const w of FX.wrecks) if(Math.hypot(w.impact[0]-focus[0],w.impact[2]-focus[2])<120){ const lod=w.model.lods[0]; gl.bindVertexArray(lod.vao); for(const b of w.bodies) drawPiece(prog,w.model,lod,b.name,bodyModel(b)); }
   for(const k of parked) if(Math.hypot(k.p[0]-focus[0],k.p[2]-focus[2])<120) drawParked(prog,k);
   propProg.use().m('uVP',shadowVP);
   drawInst(Scene.fixtures);
@@ -308,7 +308,7 @@ function render(dt){
     const d=far2(w.impact), lod=lodFor(w.model,d-30,c.fov); if(onScreen(60,d,c.fov)<TOO_SMALL) continue;
     paintOf(w.model); gl.bindVertexArray(lod.vao);
     const heat=Math.max(.12,1-w.t/45);
-    for(const b of w.bodies){ pPlane.f('uChar',b.char).f('uHeat',heat); drawPart(pPlane,lod,b.name,bodyModel(b)); }
+    for(const b of w.bodies){ pPlane.f('uChar',b.char).f('uHeat',heat); drawPiece(pPlane,w.model,lod,b.name,bodyModel(b)); }
     pPlane.f('uChar',0).f('uHeat',0);
   }
   for(const a of flying){

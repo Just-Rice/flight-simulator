@@ -17,7 +17,7 @@ def build(kind, seed):
     rnd = lambda: V3((random.gauss(0, 1), random.gauss(0, 1), random.gauss(0, 1))).normalized()
     if kind == 'palm':
         P = [V3((-.07+.10*(t/10)**1.7, 0, .70*t/10)) for t in range(11)]
-        for i in range(10): limb(P[i], P[i+1], .024-.0011*i, .0215-.0011*i, vary((.20, .16, .115), .12)); limb(P[i+1]-V3((0, 0, .008)), P[i+1], .025-.0011*i, .024-.0011*i, (.13, .10, .07))
+        for i in range(10): k = U(.92, 1.08); limb(P[i], P[i+1], .024-.0011*i, .0215-.0011*i, (.20*k, .16*k, .115*k)); limb(P[i+1]-V3((0, 0, .008)), P[i+1], .025-.0011*i, .024-.0011*i, (.13, .10, .07))
         top = P[-1]
         for i in range(30):
             a = i*2.4+U(-.2, .2); el = U(-.25, 1.15); d = V3((math.cos(a), math.sin(a), 0)); L = U(.24, .30); col = vary((.085, .175, .045) if el > 0 else (.15, .15, .05), .2); q = top.copy(); dr = V3((d.x*math.cos(el), d.y*math.cos(el), math.sin(el)))
@@ -29,8 +29,8 @@ def build(kind, seed):
     elif kind == 'acacia':
         bark = (.15, .105, .07); limb((0, 0, 0), (.015, 0, .34), .026, .019, bark); cl = []
         for i in range(9):
-            a = i/9*6.283+U(-.2, .2); r = U(.10, .26); m = V3((.015+math.cos(a)*r*.45, math.sin(a)*r*.45, U(.48, .56))); e = V3((math.cos(a)*r, math.sin(a)*r, U(.66, .74))); limb((.015, 0, .33), m, .013, .008, bark, 6); limb(m, e, .008, .003, bark, 5)
-        for i in range(95): a = U(0, 6.283); r = .315*math.sqrt(U(0, 1)); cl.append(V3((math.cos(a)*r, math.sin(a)*r, .755+.085*(1-(r/.32)**2)+U(-.03, .03))))
+            a = i/9*6.283+U(-.2, .2); r = U(.08, .215); m = V3((.015+math.cos(a)*r*.45, math.sin(a)*r*.45, U(.48, .56))); e = V3((math.cos(a)*r, math.sin(a)*r, U(.765, .785)+.055*(1-(r/.26)**2))); limb((.015, 0, .33), m, .013, .008, bark, 6); limb(m, e, .008, .003, bark, 5)
+        for i in range(95): a = U(0, 6.283); r = .262*math.sqrt(U(0, 1)); cl.append(V3((math.cos(a)*r, math.sin(a)*r, .755+.085*(1-(r/.265)**2)+U(-.03, .03))))
         for c in cl:
             col = vary((.125, .16, .045), .28)
             for k in range(130): o = rnd(); o = V3((o.x*.05, o.y*.05, o.z*.026))*U(.5, 1.15); p = c+o; a = rnd(); b = a.orthogonal().normalized(); tri([p+a*.0105, p+b*.006, p-a*.0105, p-b*.006], vary(col, .2), (V3((o.x*8+c.x, o.y*8+c.y, .45+o.z*10))).normalized())
@@ -39,13 +39,14 @@ def build(kind, seed):
         def tube(P, r, col):
             for i in range(len(P)-1): a, b = V3(P[i]), V3(P[i+1]); e = (b-a).normalized()*r*.45; limb(a-e*(i > 0), b+e*(i < len(P)-2), r, r, col, 18, 1)
             d = (V3(P[-1])-V3(P[-2])).normalized(); q = V3(P[-1]); [limb(q+d*r*math.sin(a), q+d*r*math.sin(a+.4), r*math.cos(a), max(.001, r*math.cos(a+.4)), col, 18, 1) for a in (0, .4, .8, 1.17)]
-        tube([(0, 0, z) for z in (0, .25, .5, .75, .93)], .058, g)
-        for s, z0, x, z1, r, y in ((-1, .34, .18, .72, .038, -.02), (1, .46, .165, .84, .036, .02), (1, .30, .25, .56, .030, -.05)): tube([(s*.03, y*.3, z0), (s*x*.65, y, z0-.01), (s*x*.93, y, z0+.03), (s*x, y, z0+.09), (s*x, y, z1)], r, vary(g, .1))
-        for i in range(700): z = U(.03, .95); a = U(0, 6.283); p = V3((math.cos(a)*.061, math.sin(a)*.061, z)); tri([p+V3((0, 0, .004)), p+V3((.0025, 0, -.003)), p+V3((math.cos(a)*.010, math.sin(a)*.010, U(-.004, .006)))], (.36, .34, .22), V3((math.cos(a), math.sin(a), .1)))
+        tube([(0, 0, 0), (0, 0, .93)], .058, g); arms = []
+        for s, z0, x, z1, r, y in ((-1, .34, .18, .72, .038, -.02), (1, .46, .165, .84, .036, .02), (1, .30, .25, .56, .030, -.05)): tube([(s*.03, y*.3, z0), (s*x*.65, y, z0-.01), (s*x*.93, y, z0+.03), (s*x, y, z0+.09), (s*x, y, z1)], r, vary(g, .1)); arms.append((s*x, y, z0+.08, z1+r*.5, r, int(260*(z1-z0))))
+        for cx, cy, z0, z1, r, n in [(0, 0, .03, .95, .058, 700)]+arms:
+            for i in range(n): z = U(z0, z1); a = U(0, 6.283); p = V3((cx+math.cos(a)*r*.95, cy+math.sin(a)*r*.95, z)); tri([p+V3((0, 0, .004)), p+V3((.0025, 0, -.003)), p+V3((math.cos(a)*.013, math.sin(a)*.013, U(-.004, .006)))], (.36, .34, .22), V3((math.cos(a), math.sin(a), .1)))
     else:
         for i in range(26): a = U(0, 6.283); r = U(.05, .25); limb((0, 0, 0), (math.cos(a)*r, math.sin(a)*r, U(.12, .34)), .007, .002, (.12, .09, .06), 5)
         for i in range(62):
-            a = U(0, 6.283); r = .27*math.sqrt(U(0, 1)); c = V3((math.cos(a)*r, math.sin(a)*r, U(.06, .39)*(1-(r/.30)**2*.62))); col = vary((.115, .155, .060), .32)
+            a = U(0, 6.283); r = .255*math.sqrt(U(0, 1)); c = V3((math.cos(a)*r, math.sin(a)*r, U(.06, .39)*(1-(r/.285)**2*.62))); col = vary((.115, .155, .060), .32)
             for k in range(150): o = rnd(); p = c+o*.055*U(.5, 1.1); p.z = max(p.z, .002); a_ = rnd(); b = a_.orthogonal().normalized(); tri([p+a_*.0125, p+b*.007, p-a_*.0125, p-b*.007], vary(col, .2), (V3((c.x, c.y, c.z-.02)).normalized()*.6+o*.5+V3((0, 0, .25))).normalized())
     return V, F, C, N
 def mat(mode):
@@ -62,6 +63,6 @@ for i, kind in enumerate(KINDS):
 def fill(a):   # spread the edge colours into the empty area, so no dark fringe shows at a distance
     k = distance_transform_edt(a[..., 3] < 200, return_indices=True)[1]; b = a.copy(); b[..., :3] = a[k[0], k[1], :3]; return b
 c = np.concatenate([fill(np.array(Image.open(f'{OUT}/{k}_c.png'))) for k in KINDS], 1); n = np.concatenate([fill(np.array(Image.open(f'{OUT}/{k}_n.png'))) for k in KINDS], 1)
-Image.fromarray(c, 'RGBA').save(ROOT+'/assets/trees2.webp', quality=82, alpha_quality=90, method=6, exact=True); Image.fromarray(n[..., :3]).resize((512, 192), Image.BOX).save(ROOT+'/assets/trees2n.webp', quality=80, method=6)
+Image.fromarray(c, 'RGBA').save(ROOT+'/assets/trees2.webp', quality=82, alpha_quality=90, method=6, exact=True); Image.fromarray(n[..., :3]).save(ROOT+'/assets/trees2n.webp', quality=90, method=6)
 for i, o in enumerate(obs): o.hide_render = False; o.location.x = i*.8
 bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=ROOT+'/art/blend/plants.blend', compress=True); print('plants', [os.path.getsize(f'{ROOT}/assets/{f}')//1024 for f in ('trees2.webp', 'trees2n.webp')], 'KB')

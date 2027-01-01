@@ -16,9 +16,10 @@ async function planes(){
     o.boom=go('crash',20); o.pieces=S.wreck.bodies.length; sim.advance(2); frameOnce();
     o.gl=gl.getError(); o.inMenu=$('menu').textContent.includes('Bush'); o.kept=saved.get('plane','none');
     return o; });
-  check(r.plane==='bush'&&r.parts===21&&r.lods===3,'a second plane loads from its data file alone',JSON.stringify(r));
+  const file=JSON.parse(fs.readFileSync(path.join(ROOT,'assets/aircraft/bush.json'))), parts=Object.keys(file.lods[0].ranges), loose=parts.filter(n=>!(file.parts[n]||{}).with).length;      // parts that are joined to another one stay with it in a crash
+  check(r.plane==='bush'&&r.parts===parts.length&&r.lods===3,'a second plane loads from its data file alone',JSON.stringify(r));
   check(!r.take.crashed&&r.take.y>60,'it takes off and climbs',JSON.stringify(r.take)); check(!r.free.crashed&&r.free.v>25&&r.free.v<75,'it flies hands off',JSON.stringify(r.free));
-  check(r.near&&r.far,'it is drawn simpler when far away'); check(r.boom.crashed&&r.pieces===21,'it breaks into its own parts',JSON.stringify(r.boom));
+  check(r.near&&r.far,'it is drawn simpler when far away'); check(r.boom.crashed&&r.pieces===loose&&loose<parts.length,'it breaks into its own parts',JSON.stringify([r.pieces,loose,r.boom]));
   check(!r.gl,'no graphics error',r.gl); check(!r.inMenu&&r.kept==='none','it stays hidden: not in the menu, not remembered'); check(!b.errors.length,'no errors in the page',b.errors.join(' | ')); await b.close();
 }
 
