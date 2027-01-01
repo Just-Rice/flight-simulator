@@ -147,4 +147,4 @@ assert len(u)<65536
 buf.tofile('assets/plane.vtx'); inv.astype('<u2').tofile('assets/plane.idx')
 rng={n:[int((fps<i).sum()*3),int((fps==i).sum()*3)] for n,i in PART.items()}
 json.dump(dict(ranges=rng,nv=len(u),nt=nt),open('assets/plane.json','w')); print(len(u),'verts',nt,'tris')
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('assets/plane.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('art/plane.blend'))

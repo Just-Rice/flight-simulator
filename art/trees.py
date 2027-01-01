@@ -73,5 +73,5 @@ for i,kind in enumerate(['pine','fir','oak','birch']):
     na=me.attributes.new('nr','FLOAT_VECTOR','FACE'); na.data.foreach_set('vector',[x for n in N for x in (n.x*.5+.5,n.z*.5+.5,-n.y*.5+.5)])
     ob=bpy.data.objects.new(kind,me); sc.collection.objects.link(ob)
     for k in 'cn':
-        me.materials.clear(); me.materials.append(M[k]); sc.render.filepath=os.path.abspath(f'tr/{kind}_{k}.png'); bpy.ops.render.render(write_still=True)
+        me.materials.clear(); me.materials.append(M[k]); sc.render.filepath=os.path.abspath(f'art/renders/trees/{kind}_{k}.png'); bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(ob)

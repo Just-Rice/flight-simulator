@@ -1,0 +1,9 @@
+# files the art scripts make along the way
+assets/plane_bake.npz
+assets/plane_mat.png
+assets/terr.npz
+gas/
+expl/
+*_view.png
+*.blend1
+__pycache__/

@@ -35,7 +35,30 @@ The code is in `src/`, packed art and terrain are in `assets/`. Rebuild `index.h
     pip install numpy pillow
     python3 build.py
 
-`art/` holds the Blender and Python scripts that generated the art, kept for reference. They expect their original folder layout and intermediate files.
+## Blender files
+
+The plane and the trees were made in Blender, run from Python scripts through the `bpy` package. Terrain, ground textures, explosions and smoke are plain Python.
+
+| File | What it is |
+| --- | --- |
+| `art/plane.blend` | The aircraft model, saved with Blender 5.3. No paint is applied to it; the paint is `art/plane_paint.png`. |
+| `art/plane.py` | Builds the model and writes the game's mesh files |
+| `art/paint_plane.py`, `art/windows.py` | Paint the plane |
+| `art/shot_plane.py` | Renders the preview pictures |
+| `art/trees.py` | Renders the four trees |
+| `art/renders/` | The plane previews and tree renders |
+| `art/explosion.py` | An early Blender fire simulation that the game does not use |
+
+The other scripts in `art/` (`terrain.py`, `paint.py`, `gas.py`, `atlas.py`) do not use Blender.
+
+To run the plane scripts, from the repo root with Python 3.13:
+
+    pip install bpy==5.3.1 numpy scipy pillow
+    python3 art/plane.py
+    python3 art/paint_plane.py
+    python3 art/shot_plane.py
+
+`plane.py` also writes `assets/plane_bake.npz` (151 MB), which `paint_plane.py` reads. It is too big to store here. `paint_plane.py` expects the DejaVu Sans font at its Linux location. The step that packs the tree renders into the game's `trees.webp` was not saved as a script.
 
 ## License
 
