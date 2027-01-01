@@ -56,7 +56,7 @@ Good news: the flight model already runs on its own outside the browser, so it c
 - **Two builds from one source.** The website streams its data. A separate single-file download keeps the "open it offline" promise, and will be larger.
 - **Saved data:** settings, best times, last plane, with a version number so later updates don't wipe it.
 - **Automatic tests** for the flight model, the build, and a start-up check in a real browser.
-- **One home for the live game.** It is currently a copy in the portfolio repo, which has to be updated by hand.
+- **One home for the live game.** Done: the site is now published straight from this repo's `main`, at the same web address.
 
 **Done when** the game looks and flies the same as before, recorded test flights match the old version, and a dummy second plane loads from data alone.
 
@@ -406,7 +406,6 @@ Each has a default, so work can start without waiting.
 | Combat style | Propeller dogfights first, jets later | Phase 3 |
 | Combat tone | Invented sides, no blood, pilots bail out | Phase 3 |
 | Main device to design for | Phone and laptop equally | Phase 0 |
-| Where the live game is published | From this repo, same web address | Phase 0 |
 | Single-file download | Keep, as a second larger build | Phase 0 |
 | Real airliner names | Real type names with invented airlines and no maker's logos; check the makers' trademark rules before release | Phase 9 |
 
