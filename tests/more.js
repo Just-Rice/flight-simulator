@@ -46,6 +46,25 @@ async function several(){
   check(r.clean,'a new flight clears everything away'); check(!r.gl,'no graphics error',r.gl); check(!b.errors.length,'no errors in the page',b.errors.join(' | ')); await b.close();
 }
 
+async function gates(){
+  const b=await open(page), r=await b.page.evaluate(()=>{
+    const read=()=>{ frameOnce(); const w=glc.width, h=glc.height, d=new Uint8Array(w*h*4); gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,d); return d; }, differ=(a,b,i)=>Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>24;
+    const o={}; start('landing'); paused=true; S.pos=[10,70,1900]; cam.dir=attitude(S.q).f; for(let i=0;i<4;i++) frameOnce();
+    const look=()=>{ const on=read(), keep=game.mode; game.mode='none'; const off=read(), plane=S.model; aircraft.length=0; const empty=read(); aircraft.push(S); game.mode=keep; let seen=0, over=0, body=0;
+      for(let i=0;i<on.length;i+=4){ const mine=differ(off,empty,i); if(mine) body++; if(differ(on,off,i)){ seen++; if(mine) over++; } } return {seen,over,body}; };
+    o.chase=look(); o.gl=gl.getError(); return o; });
+  check(r.chase.seen>150&&r.chase.body>300,'the green landing gates are drawn',JSON.stringify(r)); check(r.chase.over<r.chase.seen*.06,'the plane stands in front of them',JSON.stringify(r)); check(!r.gl&&!b.errors.length,'no errors',[r.gl,...b.errors].join(' | ')); await b.close();
+}
+
+// From the Home Screen an iPhone starts the page a status bar too short, and grows it when the page asks for the whole screen
+async function homeScreen(){
+  const b=await open(page,{width:430,height:873}), p=b.page, asks=()=>p.evaluate(()=>[...document.styleSheets[0].cssRules].some(r=>/standalone/.test(r.conditionText)&&matchMedia(r.conditionText).matches&&[...r.cssRules].some(q=>/html/.test(q.selectorText)&&q.style.height==='100vh')));
+  const tab=await asks(); await p.evaluate(()=>document.documentElement.requestFullscreen()); const app=await asks(); await p.evaluate(()=>document.exitFullscreen());       // full screen counts the same, and a test browser can do that
+  check(!tab&&app,'from the Home Screen the page asks for the whole screen, in a tab it does not',JSON.stringify([tab,app]));
+  for(const [w,h] of [[430,932],[932,371],[932,430]]){ await p.setViewportSize({width:w,height:h}); await p.waitForFunction(h=>Hh===h,h,{timeout:20000,polling:50}); const r=await p.evaluate(()=>['gl','hud'].map(i=>{ const q=$(i).getBoundingClientRect(); return [q.left,q.top,q.right,q.bottom]; })); check(r.every(q=>q.join()===[0,0,w,h].join()),`when the page grows to ${w} x ${h} the game fills it`,JSON.stringify(r)); }
+  check(!b.errors.length,'no errors in the page',b.errors.join(' | ')); await b.close();
+}
+
 async function memory(){
   const b=await open(page), p=b.page;
   await p.click('#bAssist'); await p.click('#bTime'); await p.evaluate(()=>{ saved.set('rings',{classic:95.4}); toggleMute(); nextCam(); });
@@ -86,7 +105,7 @@ async function offline(){
 }
 
 (async()=>{
-  const t0=Date.now(), only=process.argv[2], all={'A second plane':planes,'Several aircraft':several,'Saved data':memory,'The download':download,'Without a connection':offline};
+  const t0=Date.now(), only=process.argv[2], all={'A second plane':planes,'Several aircraft':several,'Landing gates':gates,'Home Screen':homeScreen,'Saved data':memory,'The download':download,'Without a connection':offline};
   for(const [name,fn] of Object.entries(all)){ if(only&&fn.name!==only) continue; console.log(name); await fn().catch(e=>check(false,name,e.message.split('\n').slice(0,3).join(' '))); }
   console.log(bad?`${bad} failed`:'all passed',`in ${((Date.now()-t0)/1000).toFixed(0)} s`); process.exit(bad?1:0);
 })();

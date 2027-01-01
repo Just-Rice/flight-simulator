@@ -359,6 +359,8 @@ function render(dt){
     paintOf(a.model); drawAircraft(pPlane,a.model,lodFor(a.model,d,c.fov),mModel(a.q,a.pos),surf.get(a),a.propAng,skip(a));
   }
 
+  drawGates(at,vp);          // before the cockpit, which covers them like everything else outside
+
   const model=mModel(S.q,S.pos);
   if(inside){
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -451,6 +453,22 @@ function render(dt){
   gl.activeTexture(gl.TEXTURE0);
 }
 
+// the colour the scene needs so that it ends up as this one on the screen, after exposure and tone mapping
+function onScreenColour(rgb){
+  return rgb.map(v=>{ let lo=0, hi=1; for(let i=0;i<20;i++){ const m=(lo+hi)/2; if(m*.82+m*m*(3-2*m)*.18<v) lo=m; else hi=m; } const y=Math.pow(lo,2.2), a=2.51-2.43*y, b=.03-.59*y, c=-.14*y; return (-b+Math.sqrt(b*b-4*a*c))/(2*a)/TIME.exp; });
+}
+const gateBuf={};
+function drawGates(at,vp){
+  const ap=started&&!S.crashed&&!S.onGround&&(rules.help==='full'||rules.help==='tips')?landingAhead(at):null; if(!ap) return;
+  const data=gateLines(ap,vp,onScreenColour([.298,.878,.561]),onScreenColour([.02,.157,.078])); if(!data.length) return;
+  if(!gateBuf.b){ gateBuf.b=gl.createBuffer(); gateBuf.vao=vao([[gateBuf.b,0,4,gl.FLOAT,false,32,0],[gateBuf.b,1,4,gl.FLOAT,false,32,16]]); }
+  gl.bindVertexArray(gateBuf.vao); gl.bindBuffer(gl.ARRAY_BUFFER,gateBuf.b); gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+  pGate.use(); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.colorMask(true,true,true,false);
+  gl.drawArrays(gl.TRIANGLES,0,data.length/8);
+  gl.colorMask(false,false,false,false); gl.depthMask(true); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLES,0,data.length/8);      // and their distance, so clouds behind them stay behind
+  gl.colorMask(true,true,true,true); pPlane.use();          // whoever draws next expects the plane's program
+}
+const pGate=program(`in vec4 aPos,aCol; out vec4 vCol; void main(){ vCol=aCol; gl_Position=aPos; }`,`in vec4 vCol; out vec4 o; void main(){ o=vCol; }`,['aPos','aCol']);
 const pPanel=program(`in vec3 aPos; in vec2 aUV; uniform mat4 uVP; out vec2 vUV; void main(){ vUV=aUV; gl_Position=uVP*vec4(aPos,1.0); }`,
   COMMON+`in vec2 vUV; out vec4 o; uniform sampler2D uTex; void main(){ o=vec4(texture(uTex,vUV).rgb*(uAmbSky*0.9+uSunCol*0.3),1.0); }`,['aPos','aUV']);
 const pDisc=program(`uniform mat4 uVP; out vec2 vP; void main(){ vec2 q=vec2(gl_VertexID==1||gl_VertexID==2||gl_VertexID==4?1.0:-1.0, gl_VertexID==2||gl_VertexID==4||gl_VertexID==5?1.0:-1.0); vP=q; gl_Position=uVP*vec4(q*1.0,-0.02,1.0); }`,

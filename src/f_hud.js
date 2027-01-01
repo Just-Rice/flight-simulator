@@ -68,20 +68,32 @@ function tag(x,y,label,bg,fg){
   ctx.beginPath(); ctx.moveTo(x-7,y-10); ctx.lineTo(x+7,y-10); ctx.lineTo(x,y); ctx.fill();
   ctx.fillStyle=fg; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(label,x,y-22.5);
 }
-function gates(ap){
-  const list=[], slope=Math.tan(3*DEG);
+// The landing in progress, if the gates and the runway sign should show
+function landingAhead(at){
+  const ap=approach(at);
+  return ap && (game.mode==='landing' || (game.mode==='rings'?game.ring>=RINGS.length:game.mode==='free'||S.time>40)) ? ap : null;
+}
+// The green gates down to the runway, as flat triangles for the graphics card: part of the scene, so the plane and the hills can
+// stand in front of them, but with lines of the same width at any distance. Returns [x,y,z,w, r,g,b,a] for each corner, far gates first.
+function gateLines(ap,vp,bright,dark){
+  const list=[], slope=Math.tan(3*DEG), out=[];
   for(let d=170;d<=Math.min(ap.dist-60,1900);d+=170){
     const s=ap.aim+ap.end*d, y=ap.ap.elev+S.def.gearHeight+slope*d;
-    const c=[[-15,-8],[15,-8],[15,8],[-15,8]].map(([u,v])=>project(runwayPoint(ap.ap,s,u,y+v)));
-    if(c.every(q=>q[2]>25)) list.push(c);
+    const c=[[-15,-8],[15,-8],[15,8],[-15,8]].map(([u,v])=>{ const p=runwayPoint(ap.ap,s,u,y+v); return [0,1,2,3].map(r=>vp[r]*p[0]+vp[4+r]*p[1]+vp[8+r]*p[2]+vp[12+r]); });
+    if(c.every(q=>q[3]>25)) list.push(c);
   }
-  ctx.lineJoin='round';
+  // a frame of even width around four corners, joined without overlaps so it can be see-through
+  const frame=(c,width,col,a)=>{
+    const p=c.map(q=>[q[0]/q[3]*W/2,q[1]/q[3]*Hh/2]), side=p.map((q,k)=>{ const n=p[(k+1)%4], l=Math.hypot(n[0]-q[0],n[1]-q[1])||1; return [(n[1]-q[1])/l,(q[0]-n[0])/l]; });
+    const edge=p.map((q,k)=>{ const m=side[(k+3)%4], n=side[k], f=width/2/Math.max(.3,1+m[0]*n[0]+m[1]*n[1]), x=(m[0]+n[0])*f, y=(m[1]+n[1])*f, w=c[k][3];
+      return [1,-1].map(t=>[(q[0]+x*t)*2/W*w,(q[1]+y*t)*2/Hh*w,c[k][2],w,...col,a]); });
+    for(let k=0;k<4;k++){ const [A,B]=edge[k], [C,D]=edge[(k+1)%4]; out.push(...A,...B,...C,...C,...B,...D); }
+  };
   for(let i=list.length-1;i>=0;i--){
     const near=i===list.length-1, a=.35+.6*(i+1)/list.length;
-    ctx.beginPath(); list[i].forEach((q,k)=>k?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])); ctx.closePath();
-    ctx.strokeStyle=`rgba(5,40,20,${a*.55})`; ctx.lineWidth=near?7:5; ctx.stroke();
-    ctx.strokeStyle=`rgba(76,224,143,${a})`; ctx.lineWidth=near?4:2.4; ctx.stroke();
+    frame(list[i],near?7:5,dark,1-Math.pow(1-a*.55,2.2)); frame(list[i],near?4:2.4,bright,Math.pow(a,1.3));      // mixed before tone mapping, which takes a stronger dark and a weaker light
   }
+  return new Float32Array(out);
 }
 function pointer(p,label){
   const [sx,sy,w]=project(p);
@@ -133,7 +145,7 @@ function drawHud(){
   if(ui.help!==rules.help){ ui.help=rules.help; root.classList.toggle('quiet',!full); root.classList.toggle('bare',bare); root.classList.toggle('tips',rules.help==='tips'); }
   const agl=Math.max(0,S.pos[1]-surfaceHeight(S.pos[0],S.pos[2])-S.def.gearHeight), vs=S.vel[1]*196.85;
   const ap=approach(at);
-  const landingNow=ap && (game.mode==='landing' || (game.mode==='rings'?game.ring>=RINGS.length:game.mode==='free'||S.time>40));
+  const landingNow=landingAhead(at);
 
   // goal markers
   let target=null, label='';
@@ -147,7 +159,7 @@ function drawHud(){
     const d=Math.hypot(target[0]-S.pos[0],target[2]-S.pos[2]);
     label=port.label+' runway '+km(d);
     if(!S.onGround&&full){
-      if(landingNow){ gates(ap); if(d>350){ const q=project([target[0],port.elev,target[2]]); if(q[2]>0 && q[0]>60 && q[0]<W-60) tag(q[0],q[1]-Math.min(46,9000/d+14),'RUNWAY','#fff','#0c1b30'); } }
+      if(landingNow){ if(d>350){ const q=project([target[0],port.elev,target[2]]); if(q[2]>0 && q[0]>60 && q[0]<W-60) tag(q[0],q[1]-Math.min(46,9000/d+14),'RUNWAY','#fff','#0c1b30'); } }
       else if(game.mode==='landing' && d>350) pointer([target[0],port.elev+30,target[2]],'Runway');
     }
   }
