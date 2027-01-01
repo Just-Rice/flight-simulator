@@ -23,6 +23,19 @@
     "yaw": 1.3, "yawStability": 5.5, "yawDamping": 2.2,
     "stallNoseDrop": 6, "stallWobble": 5
   },
+  "shape": {
+    "empty": 1030, "fuel": 90, "burn": 0.3,
+    "inertia": [1900, 2700, 1350],
+    "wing": { "span": 11, "root": 1.63, "tip": 1.3, "at": [1.03, -0.13], "dihedral": 1.7, "incidence": 1.5, "washout": 3, "zeroLift": -2.6, "stall": 20, "tipStall": 0, "twist": -0.05, "drag": 0.0085, "strips": 6, "flap": [0.12, 0.53], "aileron": [0.54, 0.92], "aileronMost": 18 },
+    "tail": { "span": 3.5, "root": 1.1, "tip": 0.8, "at": [0.24, 4.4], "incidence": -1.5, "strips": 2, "up": 28, "down": 22, "share": 0.55 },
+    "fin": { "height": 1.6, "root": 1.35, "tip": 0.85, "at": [0.3, 4.3], "strips": 2, "rudder": 22, "share": 0.5 },
+    "body": { "drag": 0.34, "side": [[-2, 1.5], [0.2, 2.2], [2.8, 1.3]] },
+    "props": [{ "at": [0, -0.08, -3.2], "radius": 0.98, "power": 125000, "static": 3100, "rpm": 2500, "turn": 1 }],
+    "wheels": [{ "at": [0, -1.6, -2.4], "steer": 24 }, { "at": [-1.33, -1.6, 0.5], "brake": 1 }, { "at": [1.33, -1.6, 0.5], "brake": 1 }],
+    "hull": { "nose": [[0, -0.7, -3.1]], "tail": [[0, -0.35, 5]], "wing": [[-5.5, 1.1, 0], [5.5, 1.1, 0]], "belly": [[0, -0.85, 0]], "roof": [[0, 1.2, -0.3], [0, 1.85, 4.7]] },
+    "limits": { "speed": 163, "g": [-1.9, 3.8] }
+  },
+  "targets": { "stall": 52, "stallFlaps": 46, "climb": 730, "top": 126, "ceiling": 14000 },
   "ground": { "noseUpMost": 0.24, "noseDrop": 0.95, "steering": 0.75, "rolling": 0.02, "brakes": 0.45 },
   "landing": { "crashSink": 9, "hardSink": 5.5, "bounceSink": 2.2, "bounce": 0.22, "mostBank": 18, "leastPitch": -8, "mostPitch": 20 },
   "collision": { "drop": 0.8, "pad": 0.4, "nose": 3, "wing": [-4.8, -3.6, -2.4, -1.2, 1.2, 2.4, 3.6, 4.8], "tip": [5.4, 1.1] },

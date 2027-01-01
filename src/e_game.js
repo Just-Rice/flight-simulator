@@ -1,6 +1,6 @@
 /* ================= input ================= */
 const keys={};
-const touch={x:0,y:0,active:false,rud:0,brake:false};
+const touch={x:0,y:0,active:false,rud:0,brake:false,trim:0};
 const $=id=>document.getElementById(id);
 let paused=true, started=false;
 
@@ -64,6 +64,8 @@ drag($('thr'), e=>{ const r=$('thr').getBoundingClientRect(); if(!S.crashed) S.t
 function hold(id,on,off){ const el=$(id); drag(el,()=>{ el.classList.add('on'); on(); },()=>{ el.classList.remove('on'); off(); }); }
 hold('rudL',()=>touch.rud=-1,()=>touch.rud=0);
 hold('rudR',()=>touch.rud=1,()=>touch.rud=0);
+hold('trmU',()=>touch.trim=1,()=>touch.trim=0);
+hold('trmD',()=>touch.trim=-1,()=>touch.trim=0);
 hold('bBrake',()=>touch.brake=true,()=>touch.brake=false);
 tap('bFlapD',()=>setFlaps(1));
 tap('bFlapU',()=>setFlaps(-1));
@@ -76,7 +78,7 @@ function readControls(dt){
   const k=c=>keys[c]?1:0;
   let tp=k('ArrowDown')-k('ArrowUp'), tr=k('ArrowRight')-k('ArrowLeft'), ty=k('KeyD')-k('KeyA');
   let brake=!!(keys.KeyB||keys.Space||touch.brake);
-  let thr=k('KeyW')-k('KeyS');
+  let thr=k('KeyW')-k('KeyS'), trim=k('KeyT')-k('KeyG')+touch.trim;
   const expo=v=>Math.sign(v)*Math.pow(Math.abs(v),1.5);
   let direct=false;
   if(touch.active){ tp=expo(touch.y); tr=expo(touch.x); direct=true; }
@@ -92,11 +94,13 @@ function readControls(dt){
     if(std && dz(pad.axes[3])) thr=-dz(pad.axes[3]);
     if(std && pad.buttons[4]&&pad.buttons[4].pressed) ty=-1;
     if(std && pad.buttons[5]&&pad.buttons[5].pressed) ty=1;
+    if(std) trim+=(pad.buttons[13]&&pad.buttons[13].pressed?1:0)-(pad.buttons[12]&&pad.buttons[12].pressed?1:0);      // the cross: down is nose up, like the stick
     if(pad.buttons[0]&&pad.buttons[0].pressed) brake=true;
   }
   const move=(c,t)=>{ const rate=direct?12:(t===0||t*c<0?6:2.6); return c+clamp(t-c,-rate*dt,rate*dt); };
   ctl.pitch=move(ctl.pitch,tp); ctl.roll=move(ctl.roll,tr); ctl.yaw=move(ctl.yaw,ty);
   if(!S.crashed) S.thr=clamp(S.thr+thr*.55*dt,0,1);
+  if(trim&&modern(S)&&rules.handling==='real') S.trim=clamp(S.trim+clamp(trim,-1,1)*.14*dt,-.9,.9);
   S.brake=brake;
 }
 
@@ -131,9 +135,9 @@ const sound={
   update(){
     if(!this.ac) return;
     const t=this.ac.currentTime, V=len(S.vel||[0,0,0]), live=!paused&&!S.crashed;
-    const f=38+S.thr*62+V*.25;
+    const on=S.out?0:1, f=38*(.4+.6*on)+S.thr*62*on+V*.25;
     this.o1.frequency.setTargetAtTime(f,t,.1); this.o2.frequency.setTargetAtTime(f*.503,t,.1);
-    this.eg.gain.setTargetAtTime(live?.14+S.thr*.2:0,t,S.crashed?.02:.1);
+    this.eg.gain.setTargetAtTime(live?on?.14+S.thr*.2:.02:0,t,S.crashed?.02:on?.1:.5);
     this.wg.gain.setTargetAtTime(live?Math.min(.5,V*V/14000):0,t,.1);
     this.hg.gain.setTargetAtTime(live&&S.stall&&(S.time*5%1)<.55?.12:0,t,.01);
     const near=menuOpen?[]:FX.wrecks.filter(w=>w.fires.some(x=>x.fade>.1)).map(w=>this.dist(w.impact));      // the closest burning wreck

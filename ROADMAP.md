@@ -1,6 +1,6 @@
 # Expansion roadmap
 
-Status: draft plan. The 3D models for the planes, cockpits, scenery and plants are made (see `art/blender/README.md`), but the game doesn't use any of them yet.
+Status: phase 0 is live. Phase 1 is built and tested on the work branch. The 3D models for the planes, cockpits, scenery and plants are made (see `art/blender/README.md`), but the game doesn't use any of them yet.
 
 The goal is to grow the game from one plane on one island to a hangar of distinct aircraft over an archipelago 25 times the size, with a flight model that makes each plane feel different, difficulty settings for every skill level, and a combat mode. It should still run in a browser, work offline, and be flyable by a beginner in the first minute.
 
@@ -24,11 +24,11 @@ Every phase ends with a version worth releasing. Sizes are relative to each othe
 
 **Why this order.** Physics comes before planes because every plane has to be tuned against the flight model, and changing it later would mean tuning them all again. Combat comes before the big map because propeller dogfights fit inside today's island, so it can arrive sooner. The map comes before jets because a jet would cross today's 20 km island in about 80 seconds. Camera switching depends on nothing else, so it can ship first. The full UI redesign waits until there are planes and places to choose from; until then each phase adds only the screens it needs.
 
-## Where the game is today
+## Where the game started
 
-Measured from the current code and build:
+Measured before phase 0:
 
-| Area | Today | Why it matters |
+| Area | Before phase 0 | Why it matters |
 | --- | --- | --- |
 | Speed | Hands off, the plane settles at 87–88 knots at any power from 0 to 100% | There is no trim, so you can't set a cruise speed |
 | Altitude | Full power climbs 1,068 ft/min near 3,000 m and also above 9,000 m | Air never thins, so there is no ceiling |
@@ -46,7 +46,7 @@ Good news: the flight model already runs on its own outside the browser, so it c
 
 ## Phase 0: Foundations
 
-**Status:** built and tested on the work branch, not live yet. Frame rate on a real phone and laptop still has to be measured.
+**Status:** live. Frame rate on a real phone and laptop still has to be measured.
 
 **Goal:** make the rest possible without changing how the game plays.
 
@@ -103,6 +103,14 @@ Every new plane file already lists where its chase, cockpit, wing, tail and bell
 **Later phases add to this:** a target camera in phase 3, a photo mode and free camera in phase 5, and replay cameras in phase 8.
 
 ## Phase 1: Physics engine and difficulty
+
+**Status:** built and tested on the work branch, not live yet.
+
+- Today's plane stalls at 54 knots (target 52), climbs 771 ft/min (730), reaches 123 knots (126) and 15,100 ft (14,000). All are within 10%.
+- *Relaxed* and *Normal* keep the old flight model. The 24 recorded flights are identical on *Normal*.
+- *Standard* is used on *Hard*: it holds the nose where you leave it, keeps the rudder tidy and won't spin.
+- The bush plane is set up too, but stays hidden until phase 2. Two things are left to tune there: it spins to the left but not to the right, and it hops down the runway if you land it without a flare.
+- **Moved:** floats come with the floatplane in phase 7. Medals come with the challenges in phase 8; for now each difficulty has its own best ring time and best landing score.
 
 **Goal:** forces come from the shape of the plane, not hand-set totals.
 

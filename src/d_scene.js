@@ -316,7 +316,7 @@ const BUILD={
   },
   windsock(m,x,e,z){
     m.cyl(x,e,z,.14,.1,6.5,[.8,.8,.8],6); addSolid(x,z,0,.3,.3,e+6.5,null,0).what='pole';
-    for(let i=0;i<5;i++) m.cyl(x+i*.75,e+6.1-i*.09,z,.5-i*.06,.45-i*.06,.45,i%2?[.95,.95,.95]:[1,.35,.05],8);
+    Scene.socks.at.push([x,e+6.1,z]);       // the sock itself turns with the wind, so it is drawn on its own
   },
   hut(m,x,e,z){ m.box(x,e+2.5,z,22,5,14,[.82,.80,.74],WALL); m.box(x,e+5.4,z,24,.8,16,[.45,.25,.18]); addSolid(x,z,0,11,7,e+6,null,0); },
   lighthouse(m,x,y,z){
@@ -326,14 +326,23 @@ const BUILD={
   }
 };
 function buildFixtures(){
-  const m=new Mesh(); Scene.beams=[];
+  const m=new Mesh(); Scene.beams=[]; Scene.socks={at:[]};
   for(const f of AIRPORTS) for(const b of f.buildings||[]) BUILD[b.type](m,f.x+b.at[0],f.elev,f.z+b.at[1],b);
   for(const l of DATA.world.landmarks){
     let [x,z]=l.near; while(terrainHeight(x,z)<6 && Math.hypot(x,z)>100){ x*=.985; z*=.985; }      // on the coast: step inland until it is dry
     BUILD[l.type](m,x,terrainHeight(x,z),z,l);
   }
+  const sock=new Mesh(); for(let i=0;i<5;i++) sock.cyl(i*.75,-i*.09,0,.5-i*.06,.45-i*.06,.45,i%2?[.95,.95,.95]:[1,.35,.05],8);
+  Scene.socks.o=instanced(sock,new Float32Array(16*Scene.socks.at.length),true); turnSocks();
   const d=new Float32Array(16); affine(d,0,0,0,0,0);
   return instanced(m,d);
+}
+// windsocks point where the wind goes, and hang down when there is little of it
+function turnSocks(){
+  const K=Scene.socks, w=weather, a=w.on?w.from+Math.PI+.12*wave(1,w.t):Math.PI/2, droop=w.on?-1.2*Math.exp(-Math.max(0,w.speed*(1+.6*wave(0,w.t))-1)/3.2):0;
+  const x=[Math.sin(a)*Math.cos(droop),Math.sin(droop),-Math.cos(a)*Math.cos(droop)], z=[Math.cos(a),0,Math.sin(a)], y=cross(z,x);
+  K.at.forEach((p,i)=>K.o.data.set([x[0],y[0],z[0],p[0], x[1],y[1],z[1],p[1], x[2],y[2],z[2],p[2], 1,1,1,0],i*16));
+  gl.bindBuffer(gl.ARRAY_BUFFER,K.o.ib); gl.bufferSubData(gl.ARRAY_BUFFER,0,K.o.data);
 }
 
 function runwayCanvas(ap){

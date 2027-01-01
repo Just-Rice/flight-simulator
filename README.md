@@ -21,12 +21,26 @@ Needs a browser with WebGL2.
 | W / S | Power |
 | A / D | Rudder, steering |
 | F / V | Flaps |
+| T / G | Trim nose up / down (*Realistic* handling only) |
 | Space | Brake |
 | C | View |
 | R | Restart |
 | Esc | Pause |
 
 Phones and tablets get on-screen controls.
+
+## Difficulty
+
+Pick one in the menu, before or during a flight. Best times and landing scores are kept separately for each.
+
+| Level | Handling | What else changes | Score |
+| --- | --- | --- | --- |
+| Relaxed | Levels itself when you let go | Bounces off treetops, forgives hard landings, extra tips | ×0.5 |
+| Normal | Easy | Calm air, unlimited fuel, full help on screen | ×1 |
+| Hard | Standard: stalls, but won't spin | Wind, fuel burns, diving too fast breaks the wings, warnings only, a rare engine failure | ×1.5 |
+| Expert | Realistic: trim, spins, the propeller's pull to the left | Any wind, softer landings needed, no help on screen | ×2 |
+
+**Custom** sets each line by itself. It counts as the level of its easiest line.
 
 ## Editing
 
@@ -45,7 +59,9 @@ After a change, rebuild with:
 
 This writes the website (`index.html`, `sw.js`, `data/`) and the single-file download (`flight-simulator-offline.html`). The website page loads its files as it needs them, so open it through a web server, for example `python3 -m http.server`.
 
-**Adding a plane:** put its model in `assets/aircraft/` and a file in `planes/`. `"like": "classic"` copies another plane, so you only list what differs. While it says `"draft": true` players never see it, but you can fly it by adding `?plane=` and its file name to the address. `planes/bush.json` is an example; its numbers are rough.
+**Adding a plane:** put its model in `assets/aircraft/` and a file in `planes/`. `"like": "classic"` copies another plane, so you only list what differs. While it says `"draft": true` players never see it, but you can fly it by adding `?plane=` and its file name to the address. `planes/bush.json` is an example.
+
+Each plane file has two sets of flight numbers. `lift`, `drag` and `handling` are used on *Relaxed* and *Normal*. `shape` (wings, tail, propellers, wheels, weights, limits) is used on *Hard* and *Expert*, where the forces are worked out from it. `targets` lists the speeds the plane should reach, and the tests check that it does.
 
 ## Tests
 
@@ -54,6 +70,7 @@ This writes the website (`index.html`, `sw.js`, `data/`) and the single-file dow
 | Command | What it checks |
 | --- | --- |
 | `node tests/run.js` | The game starts, the keys work, and 24 recorded flights still end the same way |
+| `node tests/physics.js` | Both planes meet their target speeds, spins, landings, wind, fuel, damage and every difficulty level |
 | `node tests/more.js` | A second plane, several planes and crashes at once, saved settings, playing offline |
 | `node tests/pictures.js old.html new.html` | Two versions draw the same 28 scenes, pixel for pixel |
 | `python3 build.py --check` | The built files match the source |

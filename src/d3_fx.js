@@ -123,7 +123,7 @@ const rndDir=()=>{ let v; do{ v=[rnd(1,-1),rnd(1,-1),rnd(1,-1)]; }while(len(v)>1
 // One crash site. The constructor is the moment of impact; fires, debris and the scorch mark live here, smoke and sparks in FX.
 class Wreck{
   // model: what broke up. how: its break-up section in the plane file. kind: what it hit
-  constructor({model,how,pos,q,vel,kind}){
+  constructor({model,how,pos,q,vel,kind,lost}){
     Object.assign(this,{model,how,t:0,real:0,bodies:[],shards:[],fires:[],booms:[],ripple:[0,0,-1],light:0,charred:[],houses:[]});
     const speed=len(vel), power=clamp(.62+speed/85,.75,1.35);
     const water=this.water=kind==='water';
@@ -137,7 +137,7 @@ class Wreck{
     if(water) this.ripple=[hit[0],hit[2],0];
 
     // the airframe breaks into its parts
-    for(const name of model.names){ if(model.parts[name].with) continue;
+    for(const name of model.names){ if(model.parts[name].with||lost&&lost.has(name)) continue;
       const part=model.parts[name], off=qRot(q,part.c);
       const p=add(pos,off); p[1]=Math.max(p[1],surfaceHeight(p[0],p[2])+Math.min(part.e[1],.4)+.1);
       const out=norm(add(add(off,mul(rndDir(),1.4)),[0,.6,0]));
@@ -342,8 +342,15 @@ class Wreck{
   }
 }
 const FX={
-  wrecks:[],puffs:[],sparks:[],
-  reset(){ for(const w of this.wrecks) w.clear(); this.wrecks.length=this.puffs.length=this.sparks.length=0; },
+  wrecks:[],puffs:[],sparks:[],loose:[],
+  // parts that came off in the air: they fall by themselves until they lie still
+  shed(a,names){
+    for(const name of names){ const part=a.model.parts[name]; if(!part||part.with) continue;
+      const e=part.e.map(v=>Math.max(v,.08));
+      this.loose.push({model:a.model,name,p:add(a.pos,qRot(a.q,part.c)),q:[...a.q],v:add(mul(a.vel,rnd(.85,.7)),qRot(a.q,[0,rnd(7,3),0])),w:mul(rndDir(),rnd(6,2)),e,inertia:(e[0]*e[0]+e[1]*e[1]+e[2]*e[2])/3+.05,c:part.c,rest:0,asleep:false,char:0,sunk:0,clank:0}); }
+    for(let i=0;i<14;i++) this.puff({p:add(a.pos,qRot(a.q,[rnd(2,-2),1,rnd(1,-1)])),v:mul(a.vel,rnd(.6,.3)),life:rnd(1.2,.5),s0:.3,s1:rnd(2,1),a:.35,col:[.7,.7,.72],drag:1.5,rise:0,fadeIn:.02});
+  },
+  reset(){ for(const w of this.wrecks) w.clear(); this.loose.length=this.wrecks.length=this.puffs.length=this.sparks.length=0; },
   puff(o){ if(this.puffs.length>900) this.puffs.shift(); this.puffs.push(Object.assign({age:0,life:6,s0:1,s1:6,rot:rnd(6.28),vr:rnd(.25,-.25),a:.6,col:[.1,.095,.09],drag:.6,rise:1.5,wind:1,v:[0,0,0],variant:(Math.random()*4)|0,fadeIn:.25},o)); },
   spark(p,v,life,heat,wet){ if(this.sparks.length<900) this.sparks.push({p:[...p],v,life,age:0,heat,wet}); },      // wet: goes out when it meets the sea
   // keep: a wreck that must stay, such as the player's own, when there are more than the shaders can show
@@ -362,11 +369,13 @@ const FX={
     }
     this.sparks=this.sparks.filter(s=>s.age<s.life);
     for(const w of this.wrecks) w.tumble(dt);
+    if(this.loose.length){ const n=Math.max(1,Math.ceil(dt*120)), h=dt/n, slow=Math.exp(-.5*dt);      // light and flat, so the air holds them back
+      for(const b of this.loose) if(!b.asleep){ for(let i=0;i<n;i++) Wreck.prototype.body(b,h); b.v=mul(b.v,slow); b.clank-=dt; } }
   },
 
   // smoke, dust and spray
   drift(dt){
-    const wind=[2.4,0,1.1];
+    const wind=weather.on?[-Math.sin(weather.from)*weather.speed,0,Math.cos(weather.from)*weather.speed]:[2.4,0,1.1];
     for(const p of this.puffs){
       p.age+=dt; const k=Math.exp(-p.drag*dt);
       for(let i=0;i<3;i++) p.v[i]=wind[i]*p.wind+(p.v[i]-wind[i]*p.wind)*k;

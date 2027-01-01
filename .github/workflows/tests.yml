@@ -22,5 +22,7 @@ jobs:
         run: node tests/run.js
       - name: The single-file download flies the same
         run: node tests/run.js --page flight-simulator-offline.html
+      - name: Physics and difficulty
+        run: node tests/physics.js
       - name: Second plane, several aircraft, saved data, offline
         run: node tests/more.js

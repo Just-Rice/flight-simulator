@@ -81,7 +81,7 @@ function surfaceMatrices(M,state){
   }
   return m;
 }
-const surfacesOf=a=>surfaceMatrices(a.model,{roll:a.ctl.roll,pitch:a.ctl.pitch,yaw:a.ctl.yaw,flap:a.flapAng});
+const surfacesOf=a=>{ const c=a.air; return surfaceMatrices(a.model,c&&modern(a)?{roll:c.ail,pitch:c.elev,yaw:c.rud,flap:a.flapAng}:{roll:a.ctl.roll,pitch:a.ctl.pitch,yaw:a.ctl.yaw,flap:a.flapAng}); };
 function drawPart(prog,lod,name,model){ const r=lod.ranges[name]; if(!r||!r[1]) return; prog.m('uM',model); gl.drawElements(gl.TRIANGLES,r[1],gl.UNSIGNED_SHORT,r[0]*2); }
 function drawPiece(prog,M,lod,name,model){ drawPart(prog,lod,name,model); for(const n of M.joined[name]||[]) drawPart(prog,lod,n,model); }
 // how much of the screen's height a model fills decides how detailed it needs to be

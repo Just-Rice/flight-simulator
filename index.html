@@ -20,7 +20,7 @@ canvas#gl,canvas#hud{position:fixed;left:0;top:0;width:100%;height:100%;display:
 #hud{pointer-events:none}
 button{font:inherit;color:#fff;border:1px solid var(--line);background:var(--panel);border-radius:12px;cursor:pointer;touch-action:none}
 button.on{background:rgba(70,170,255,.88)}
-.hidden{display:none!important}
+.hidden,[hidden]{display:none!important}
 #err{padding:30px;font-size:16px}
 
 /* ---------- top buttons ---------- */
@@ -37,6 +37,11 @@ button.on{background:rgba(70,170,255,.88)}
 #coachKeys:empty{display:none}
 #coachKeys span{display:inline-flex;align-items:center;gap:5px}
 kbd{display:inline-flex;align-items:center;justify-content:center;min-width:31px;height:29px;padding:0 8px;border-radius:7px;background:#fff;color:#0c1b30;font:800 15px -apple-system,"Segoe UI",sans-serif;box-shadow:0 3px 0 #93a7c2}
+#coachTip{margin-top:7px;font-size:15px;line-height:1.3;color:#ffe08a}#coachTip:empty{display:none}
+#sys{position:absolute;right:0;top:calc(100% + 25px);font-size:14px;font-weight:700;color:#d6e6f8;text-shadow:0 1px 4px #000,0 0 3px #000;white-space:nowrap;text-align:right;line-height:1.35}
+#sys b{color:var(--warn)}
+#ui.quiet .pill,#ui.quiet #coach{display:none}
+#ui.bare #coachTip,#ui.bare #map,#ui.bare #mapLbl,#ui.bare .zone,#ui.bare #trend{display:none}#ui.bare #sys{top:0;right:0}
 #toast{position:absolute;left:50%;transform:translateX(-50%);top:calc(150px + var(--st));padding:8px 18px;border-radius:22px;background:#fff;color:#0c1b30;font-size:16px;font-weight:800;line-height:1.3;width:max-content;max-width:94vw;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 #warn{position:absolute;left:50%;top:max(31%,235px);transform:translate(-50%,-50%);text-align:center;padding:10px 26px 12px;border-radius:14px;background:#d92d20;border:2px solid #fff;font-size:34px;font-weight:900;letter-spacing:.04em;white-space:nowrap;box-shadow:0 8px 30px rgba(0,0,0,.4);animation:pulse .6s ease-in-out infinite alternate}
 #warn small{display:block;font-size:15px;font-weight:700;letter-spacing:0}
@@ -106,6 +111,9 @@ body.touching .touch{display:block}
 .rud{position:fixed;bottom:calc(186px + var(--sb));width:78px;height:42px;font-size:13px;font-weight:800;z-index:2}
 #rudL{left:calc(14px + var(--sl))}
 #rudR{left:calc(100px + var(--sl))}
+.trm{display:none;position:fixed;bottom:calc(234px + var(--sb));width:78px;height:38px;font-size:13px;font-weight:800;z-index:2}
+body.trims .trm{display:block}
+#trmU{left:calc(14px + var(--sl))}#trmD{left:calc(100px + var(--sl))}
 body.touching #pow{display:none}
 body.touching #coachKeys{display:none}
 @media (orientation:portrait){
@@ -115,6 +123,10 @@ body.touching #coachKeys{display:none}
   body.touching #map{width:100px;height:100px}
   body.touching .gauge{width:146px;bottom:calc(240px + var(--sb));padding:9px 12px 10px}
   body.touching #spd{left:10px}body.touching #hgt{right:10px}
+  body.touching.trims .gauge{bottom:calc(282px + var(--sb))}
+  body.touching #coachTip{font-size:13.5px;margin-top:4px}
+  body.touching #ui.tips #mapWrap{top:calc(190px + var(--st))}
+  body.touching #ui:not(.bare) #sys{right:calc(100% + 9px);top:4px}
   body.touching .big{font-size:36px}body.touching .zone,body.touching #trend,body.touching .gauge .pill{display:none}
   body.touching #toast{top:calc(176px + var(--st));max-width:calc(100vw - 130px);left:10px;transform:none;font-size:14px}
   body.touching #warn{top:42%;left:calc(50% - 75px);font-size:26px}    /* centred in the space left of the map */
@@ -127,6 +139,9 @@ body.touching #coachKeys{display:none}
   body.touching #coachMsg{font-size:18px}body.touching .lbl{font-size:11px}
   body.touching #mapWrap{top:calc(10px + var(--st));width:96px}body.touching #map{width:96px;height:96px}
   body.touching #mapLbl{font-size:13px}
+  body.touching #coachTip{font-size:13px;margin-top:3px;line-height:1.2}
+  body.touching #sys{position:fixed;right:auto;left:calc(15px + var(--sl));top:calc(61px + var(--st));text-align:left;font-size:13px;line-height:1.3}
+  body.touching #ui.bare #sys{top:calc(61px + var(--st));right:auto}
   body.touching .gauge{width:150px;bottom:calc(10px + var(--sb));padding:7px 11px 8px}
   body.touching #spd{left:calc(190px + var(--sl))}
   body.touching #hgt{right:calc(188px + var(--sr))}
@@ -150,9 +165,10 @@ body.touching #coachKeys{display:none}
 @media (orientation:portrait) and (max-width:600px), (orientation:landscape) and (max-height:560px){
   body.touching .gauge .unit{flex-basis:100%;line-height:1.15}
 }
+@media (orientation:portrait) and (max-height:700px){ body.touching.trims #mapLbl{display:none} body.touching #coachTip{display:none} body.touching #ui.tips #mapWrap{top:calc(150px + var(--st))} }
 @media (max-width:359px){
   #stick{width:136px;height:136px}#stick .l,#stick .r{top:56px}
-  .rud{width:66px;bottom:calc(158px + var(--sb))}#rudR{left:calc(86px + var(--sl))}
+  .rud{width:66px;bottom:calc(158px + var(--sb))}#rudR{left:calc(86px + var(--sl))}.trm{width:66px;bottom:calc(206px + var(--sb))}#trmD{left:calc(86px + var(--sl))}
   .act,#flapNow{width:68px;right:calc(92px + var(--sr))}
   body.touching #warn{left:calc(50% - 56px);top:45%;font-size:21px;padding:8px 12px}
   body.touching #warn small{font-size:12px}
@@ -191,6 +207,15 @@ p{font-size:16px;line-height:1.45;color:#cbdcf0;margin-bottom:14px}
 .how.tc{display:none}
 body.touching .how.kb{display:none}
 body.touching .how.tc{display:block;line-height:1.55;font-weight:500}
+.levels{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+.levels button{padding:10px 2px;font-size:14px;font-weight:700;background:rgba(255,255,255,.07)}
+.levels button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#04203a}
+#levelNote{font-size:14px;line-height:1.35;margin:7px 0 13px}
+.rows{display:grid;gap:9px;margin:4px 0 12px}
+.rows label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:16px;font-weight:600;color:#d6e6f8}
+.rows select{font:inherit;font-weight:700;color:#fff;background:#1d3350;border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:200px;max-width:52%;touch-action:manipulation}
+#rEasier{margin-bottom:8px}
+#rScore{font-weight:800;color:var(--good);margin-top:-6px}
 .opts{display:flex;gap:8px;margin-top:17px}
 .opts button{flex:1;padding:10px 4px;font-size:14px;font-weight:700}
 .wide{width:100%;padding:13px;font-size:17px;font-weight:800;margin-bottom:10px}
@@ -199,12 +224,19 @@ body.touching .how.tc{display:block;line-height:1.55;font-weight:500}
 #load .card{text-align:center}
 body.menuopen .touch,body.menuopen #top,body.menuopen #ui,body.crashed .touch{display:none}
 @media (min-width:1000px){ #menu{justify-content:flex-start;padding-left:36px} #menu .card{margin:auto 0} }
-@media (max-width:520px){ h1{font-size:27px} .card{padding:16px} .modes b{font-size:16px} .modes button{padding:9px 10px;gap:8px;font-size:12px} .modes svg{width:26px;height:26px} }
+@media (max-width:520px){ .levels button{font-size:12.5px}.levels{gap:4px} h1{font-size:27px} .card{padding:16px} .modes b{font-size:16px} .modes button{padding:9px 10px;gap:8px;font-size:12px} .modes svg{width:26px;height:26px} }
 @media (max-height:600px){
   h1{font-size:22px;margin-bottom:8px}.card{padding:12px 16px}.modes{gap:7px;margin-bottom:8px}.modes button{padding:6px 10px}.modes b{font-size:15px}.modes svg{width:24px;height:24px}
   #menu .how,#menu .lbl{font-size:12px}#menu .how{gap:6px 12px;margin-top:5px}#menu kbd{height:22px;min-width:24px;font-size:12px}.opts{margin-top:9px}.opts button{padding:7px 4px}
+  .levels{margin-top:4px}.levels button{padding:6px 2px;font-size:13px}#levelNote{font-size:12.5px;min-height:0;margin:5px 0 8px}.rows{gap:5px}.rows label{font-size:14px}.rows select{padding:5px 8px}
   .overlay{padding-top:calc(8px + var(--st));padding-bottom:calc(8px + var(--sb))}
   #menu.paused h1{display:none}#menu .wide{padding:8px;margin-bottom:8px}
+}
+@media (max-height:600px) and (min-width:600px){    /* phones on their side: wider and lower, so it fits without scrolling */
+  #menu .card,#custom .card{width:min(700px,100%)}
+  .modes{grid-template-columns:repeat(3,1fr)}.modes .span{grid-column:span 2}
+  .rows{grid-template-columns:1fr 1fr;gap:8px 22px}.rows select{width:142px;max-width:none}.rows label{font-size:13.5px;gap:6px}
+  #custom h2{font-size:22px}#custom p{font-size:14px;margin-bottom:9px}#custom .wide{margin:0;padding:10px}
 }
 #result .card{width:min(470px,100%)}
 #result.low{align-items:flex-end;pointer-events:none}
@@ -220,10 +252,10 @@ body.menuopen .touch,body.menuopen #top,body.menuopen #ui,body.crashed .touch{di
 <canvas id="hud"></canvas>
 
 <div id="ui">
-  <div id="coach" class="card2"><div class="lbl" id="coachTitle"></div><div id="coachMsg"></div><div id="coachKeys"></div></div>
+  <div id="coach" class="card2"><div class="lbl" id="coachTitle"></div><div id="coachMsg"></div><div id="coachKeys"></div><div id="coachTip"></div></div>
   <div id="toast" class="hidden"></div>
   <div id="warn" class="hidden"></div>
-  <div id="mapWrap"><canvas id="map"></canvas><div id="mapLbl"></div></div>
+  <div id="mapWrap"><canvas id="map"></canvas><div id="mapLbl"></div><div id="sys"></div></div>
   <div id="spd" class="card2 gauge"><div class="hd"><span class="lbl">Speed</span><span class="pill off" id="spdState"></span></div>
     <div class="val"><span class="big" id="spdVal">0</span><span class="unit">knots</span></div>
     <div class="zone"><div><i id="z0" style="background:var(--bad)"></i><i id="z1" style="background:var(--warn)"></i><i id="z2" style="background:var(--good)"></i><i id="z3" style="background:var(--warn)"></i></div><b id="spdMark"></b></div></div>
@@ -244,6 +276,8 @@ body.menuopen .touch,body.menuopen #top,body.menuopen #ui,body.crashed .touch{di
   <div id="stick"><span class="t">▲<br>NOSE DOWN</span><span class="l">◀</span><span class="r">▶</span><span class="b">NOSE UP<br>▼</span><div id="knob"></div></div>
   <button class="rud" id="rudL">◀ RUD</button>
   <button class="rud" id="rudR">RUD ▶</button>
+  <button class="trm" id="trmU">TRIM ▲</button>
+  <button class="trm" id="trmD">TRIM ▼</button>
   <div id="thr"><div id="thrFill"></div><span class="t">POWER</span><span id="thrLbl">0%</span></div>
   <button class="act" id="bBrake">BRAKE</button>
   <button class="act" id="bFlapD">FLAPS +</button>
@@ -263,10 +297,13 @@ body.menuopen .touch,body.menuopen #top,body.menuopen #ui,body.crashed .touch{di
       <button data-mode="free"><svg viewBox="0 0 24 24"><path d="M3 12l18-8-6 17-3-7z"/></svg><span><b>Free flight</b>Explore the island</span></button>
       <button data-mode="crash" class="span"><svg viewBox="0 0 24 24"><path d="M12 2l2.5 6 6-2-3 6 5 3-6.500 1 1 6-5-4-5 4 1-6-6.500-1 5-3-3-6 6 2z"/></svg><span><b>Crash test</b>Straight to the explosion</span></button>
     </div>
+    <div class="lbl">Difficulty</div>
+    <div class="levels" id="levels"><button data-level="relaxed">Relaxed</button><button data-level="normal">Normal</button><button data-level="hard">Hard</button><button data-level="expert">Expert</button><button data-level="custom">Custom</button></div>
+    <p id="levelNote"></p>
     <div class="lbl">How to fly</div>
     <div class="how kb">
       <span><kbd>↓</kbd><kbd>↑</kbd>nose up / down</span><span><kbd>←</kbd><kbd>→</kbd>turn</span><span><kbd>W</kbd><kbd>S</kbd>power</span>
-      <span><kbd>A</kbd><kbd>D</kbd>rudder, steering</span><span><kbd>F</kbd><kbd>V</kbd>flaps</span><span><kbd>Space</kbd>brake</span><span><kbd>C</kbd>view</span><span><kbd>R</kbd>restart</span><span><kbd>Esc</kbd>pause</span>
+      <span><kbd>A</kbd><kbd>D</kbd>rudder, steering</span><span><kbd>F</kbd><kbd>V</kbd>flaps</span><span><kbd>Space</kbd>brake</span><span id="howTrim" hidden><kbd>T</kbd><kbd>G</kbd>trim nose up / down</span><span><kbd>C</kbd>view</span><span><kbd>R</kbd>restart</span><span><kbd>Esc</kbd>pause</span>
     </div>
     <div class="how tc">Pull the stick <b>down</b> to climb, push it up to go down. Slide <b>POWER</b> for throttle. RUD steers on the ground.</div>
     <div class="opts"><button id="bAssist">Flight assist: ON</button><button id="bTime">Time: Day</button></div>
@@ -275,17 +312,27 @@ body.menuopen .touch,body.menuopen #top,body.menuopen #ui,body.crashed .touch{di
   </div>
 </div>
 
+<div class="overlay hidden" id="custom">
+  <div class="card">
+    <h2>Custom difficulty</h2>
+    <div class="rows" id="rows"></div>
+    <p id="customNote"></p>
+    <button class="wide go" id="cDone">Done</button>
+  </div>
+</div>
 <div class="overlay hidden" id="result">
   <div class="card">
     <h2 id="rTitle"></h2>
     <p id="rText"></p>
+    <p id="rScore" hidden></p>
+    <button class="wide" id="rEasier" hidden></button>
     <button class="wide go" id="rAgain">Fly again</button>
     <button class="wide" id="rCont">Keep flying</button>
     <button class="wide" id="rMenu">Menu</button>
   </div>
 </div>
 <script>
-const DATA={"first":"classic","planes":{"bush":{"name":"Bush plane","model":"bush","mass":900,"wingArea":16.9,"gearHeight":1.72,"lift":{"atZero":0.38,"perRadian":5,"stallAngle":0.31,"warnAngle":0.265,"lowAngle":-0.25,"stallDrop":4.5,"stallFloor":0.55,"lowRise":3,"lowFloor":-0.6,"groundBoost":0.07,"groundHeight":9},"drag":{"atZero":0.042,"induced":0.053,"slip":0.35,"stalled":0.9,"broadside":0.6,"sideForce":0.6},"engine":{"thrust":3600,"power":90000,"rpm":{"idle":700,"power":2000,"speed":6}},"flaps":[{"deg":0,"lift":0,"drag":0},{"deg":20,"lift":0.35,"drag":0.025},{"deg":40,"lift":0.65,"drag":0.07}],"handling":{"speed":42,"most":2.2,"leastDamping":0.3,"pitch":4.4,"pitchStability":14,"trimAngle":0.045,"pitchDamping":5,"roll":4.8,"rollFromSlip":0.9,"rollDamping":4,"yaw":1.3,"yawStability":5.5,"yawDamping":2.2,"stallNoseDrop":6,"stallWobble":5},"ground":{"noseUpMost":0.24,"noseDrop":0.95,"steering":0.75,"rolling":0.02,"brakes":0.45},"landing":{"crashSink":9,"hardSink":5.5,"bounceSink":2.2,"bounce":0.22,"mostBank":18,"leastPitch":-8,"mostPitch":20},"collision":{"drop":0.8,"pad":0.4,"nose":2.6,"wing":[-4.8,-3.6,-2.4,-1.2,1.2,2.4,3.6,4.8],"tip":[5.3,1.2]},"parked":{"wing":[5.6,1],"body":[0.8,3.8],"bodyBack":1.2,"height":1.35},"speeds":{"scale":[20,130],"stall":38,"slow":44,"liftOff":45,"addPower":42,"approach":65,"approachFast":68,"cruise":100,"margin":18},"gauges":{"speed":160,"rpm":3500,"arcs":[[34,70,"#eee"],[40,105,"#2ab34a"],[105,133,"#e8c21c"]]},"starts":{"approach":{"speed":26,"pitch":-0.012,"power":0.3,"flaps":2},"cruise":{"speed":44,"pitch":0.035,"power":0.62,"flaps":0},"dive":{"speed":50,"pitch":-0.4,"power":1,"flaps":0,"stick":-0.5}},"chase":{"back":14.3,"backTall":18,"up":2.2},"wreck":{"core":"cabin","heavy":{"cabin":{"thrown":0.35,"carried":0.6},"nose":{"thrown":0.55,"carried":1}},"burns":{"cabin":{"size":3.4,"smoke":1},"nose":{"size":2.4,"smoke":1},"wingL":{"size":1.8,"smoke":0.45},"wingR":{"size":1.8,"smoke":0.45},"tail":{"size":1.8,"smoke":0.45},"fin":{"size":1.8,"smoke":0.45}},"burnsOnWater":["wingL","wingR","cabin"],"scraps":[[0.75,0.5,0.04],[0.75,0.5,0.04],[0.05,0.05,0.06],[0.35,0.36,0.38],[0.03,0.03,0.03]]},"draft":true},"classic":{"name":"Trainer","model":"classic","mass":1100,"wingArea":16.2,"gearHeight":1.6,"lift":{"atZero":0.3,"perRadian":5,"stallAngle":0.28,"warnAngle":0.235,"lowAngle":-0.25,"stallDrop":4.5,"stallFloor":0.55,"lowRise":3,"lowFloor":-0.6,"groundBoost":0.07,"groundHeight":9},"drag":{"atZero":0.032,"induced":0.053,"slip":0.35,"stalled":0.9,"broadside":0.6,"sideForce":0.6},"engine":{"thrust":3200,"power":100000,"rpm":{"idle":700,"power":2000,"speed":6}},"flaps":[{"deg":0,"lift":0,"drag":0},{"deg":15,"lift":0.25,"drag":0.018},{"deg":30,"lift":0.5,"drag":0.05}],"handling":{"speed":50,"most":2.2,"leastDamping":0.3,"pitch":4.2,"pitchStability":14,"trimAngle":0.045,"pitchDamping":5,"roll":4.8,"rollFromSlip":0.9,"rollDamping":4,"yaw":1.3,"yawStability":5.5,"yawDamping":2.2,"stallNoseDrop":6,"stallWobble":5},"ground":{"noseUpMost":0.24,"noseDrop":0.95,"steering":0.75,"rolling":0.02,"brakes":0.45},"landing":{"crashSink":9,"hardSink":5.5,"bounceSink":2.2,"bounce":0.22,"mostBank":18,"leastPitch":-8,"mostPitch":20},"collision":{"drop":0.8,"pad":0.4,"nose":3,"wing":[-4.8,-3.6,-2.4,-1.2,1.2,2.4,3.6,4.8],"tip":[5.4,1.1]},"parked":{"wing":[5.6,1],"body":[0.8,3.8],"bodyBack":1.2,"height":1.35},"speeds":{"scale":[30,140],"stall":52,"slow":58,"liftOff":60,"addPower":55,"approach":82,"approachFast":85,"cruise":118,"margin":18},"gauges":{"speed":180,"rpm":3500,"arcs":[[45,85,"#eee"],[55,130,"#2ab34a"],[130,160,"#e8c21c"]]},"starts":{"approach":{"speed":33,"pitch":-0.012,"power":0.28,"flaps":2},"cruise":{"speed":52,"pitch":0.035,"power":0.62,"flaps":0},"dive":{"speed":56,"pitch":-0.4,"power":1,"flaps":0,"stick":-0.12}},"chase":{"back":14.5,"backTall":18,"up":2.2},"wreck":{"core":"cabin","heavy":{"cabin":{"thrown":0.35,"carried":0.6},"nose":{"thrown":0.55,"carried":1}},"burns":{"cabin":{"size":3.4,"smoke":1},"nose":{"size":2.4,"smoke":1},"wingL":{"size":1.8,"smoke":0.45},"wingR":{"size":1.8,"smoke":0.45},"tail":{"size":1.8,"smoke":0.45},"fin":{"size":1.8,"smoke":0.45}},"burnsOnWater":["wingL","wingR","cabin"],"scraps":[[0.85,0.86,0.88],[0.85,0.86,0.88],[0.55,0.03,0.03],[0.05,0.07,0.16],[0.35,0.36,0.38],[0.03,0.03,0.03]]}}},"world":{"airfields":[{"id":"home","name":"Home Field","label":"Home","x":0,"z":0,"elev":12,"len":1400,"w":36,"axis":"z","nums":["36","18"],"towerView":[175,34,-40],"clear":[[-30,-420,330,420]],"woods":{"seed":0,"count":260,"west":[165,150],"east":[345,110],"along":820},"apron":[[76,-135,188,268,0.035],[22,-70,76,-50,0.04],[22,210,76,230,0.04]],"lines":[[22,-60.25,100,-59.75],[22,219.75,100,220.25],[99.75,-60,100.25,220],[100,-2,122,-1.5],[100,53,122,53.5],[100,108,122,108.5],[100,163,122,163.5],[100,218,122,218.5]],"buildings":[{"type":"hangar","at":[222,110],"size":[32,30],"wall":[0.8,0.83,0.86],"roof":[0.55,0.62,0.72]},{"type":"hangar","at":[222,155],"size":[32,30],"wall":[0.86,0.84,0.78],"roof":[0.5,0.55,0.58]},{"type":"hangar","at":[222,200],"size":[32,30],"wall":[0.74,0.79,0.84],"roof":[0.64,0.22,0.18]},{"type":"tower","at":[175,-40]},{"type":"terminal","at":[150,-120]},{"type":"tank","at":[190,250]},{"type":"tank","at":[190,262]},{"type":"truck","at":[112,190]},{"type":"windsock","at":[-55,420]}],"parked":[{"plane":"classic","at":[117,26],"heading":-1.45,"paint":[0.02,0.1,0.38,1]},{"plane":"classic","at":[117,81],"heading":-1.7,"paint":[0.02,0.28,0.12,1]},{"plane":"classic","at":[118,136],"heading":-1.5,"paint":[0.8,0.38,0.01,1]}]},{"id":"east","name":"East Strip","label":"East","x":5200,"z":-3800,"elev":48,"len":900,"w":28,"axis":"x","nums":["09","27"],"towerView":[-60,30,90],"buildings":[{"type":"hut","at":[-120,82]}]}],"landmarks":[{"type":"lighthouse","near":[-4300,4300]}],"starts":{"takeoff":{"field":"home","at":[0,660],"heading":0},"rings":{"field":"home","at":[0,660],"heading":0},"landing":{"field":"home","at":[0,3000],"heading":0,"glide":2600,"as":"approach"},"free":{"at":[-1500,2900],"heading":38,"above":260,"atLeast":380,"as":"cruise"},"crash":{"field":"home","at":[-95,1120],"heading":0,"height":125,"as":"dive"}},"rings":{"radius":38,"from":[0,20,0],"to":[0,20,500],"at":[[0,70,-1150],[0,160,-2200],[550,240,-3150],[1750,290,-3500],[2850,310,-2700],[3150,290,-1200],[2650,230,500],[1500,200,1900],[350,170,2900],[0,110,1900]]}}};
+const DATA={"first":"classic","planes":{"bush":{"name":"Bush plane","model":"bush","mass":900,"wingArea":16.9,"gearHeight":1.72,"lift":{"atZero":0.38,"perRadian":5,"stallAngle":0.31,"warnAngle":0.265,"lowAngle":-0.25,"stallDrop":4.5,"stallFloor":0.55,"lowRise":3,"lowFloor":-0.6,"groundBoost":0.07,"groundHeight":9},"drag":{"atZero":0.042,"induced":0.053,"slip":0.35,"stalled":0.9,"broadside":0.6,"sideForce":0.6},"engine":{"thrust":3600,"power":90000,"rpm":{"idle":700,"power":2000,"speed":6}},"flaps":[{"deg":0,"lift":0,"drag":0},{"deg":20,"lift":0.35,"drag":0.025},{"deg":40,"lift":0.65,"drag":0.07}],"handling":{"speed":42,"most":2.2,"leastDamping":0.3,"pitch":4.4,"pitchStability":14,"trimAngle":0.045,"pitchDamping":5,"roll":4.8,"rollFromSlip":0.9,"rollDamping":4,"yaw":1.3,"yawStability":5.5,"yawDamping":2.2,"stallNoseDrop":6,"stallWobble":5},"shape":{"empty":820,"fuel":80,"burn":0.3,"inertia":[1450,2150,1150],"wing":{"span":10.9,"root":1.6,"tip":1.5,"at":[1.15,-0.12],"dihedral":1,"incidence":1.5,"washout":2,"zeroLift":-3.4,"stall":23,"tipStall":0,"twist":-0.05,"drag":0.0105,"strips":6,"flap":[0.1,0.56],"aileron":[0.56,0.95],"aileronMost":18,"eff":0.56},"tail":{"span":3.1,"root":1.15,"tip":0.8,"at":[0.24,4],"incidence":-1.5,"strips":2,"up":34,"down":22,"share":0.55},"fin":{"height":1.35,"root":1.25,"tip":0.75,"at":[0.2,3.9],"strips":2,"rudder":25,"share":0.5},"body":{"drag":0.6,"side":[[-1.8,1.3],[0.2,2],[2.6,1.2]]},"props":[{"at":[0,-0.07,-2.72],"radius":1.06,"power":142000,"static":4300,"rpm":2500,"turn":1}],"wheels":[{"at":[-1.12,-1.72,-0.62],"brake":0.6,"sag":0.1},{"at":[1.12,-1.72,-0.62],"brake":0.6,"sag":0.1},{"at":[0,-0.57,4.44],"steer":22,"sag":0.05}],"hull":{"nose":[[0,-1.1,-2.72]],"tail":[],"wing":[[-5.45,1.1,0],[5.45,1.1,0]],"belly":[[0,-0.75,0]],"roof":[[0,1.4,-0.3],[0,1.5,4.3]]},"limits":{"speed":133,"g":[-1.9,3.8]}},"targets":{"stall":42,"stallFlaps":36,"climb":1300,"top":112,"ceiling":17000},"ground":{"noseUpMost":0.24,"noseDrop":0.95,"steering":0.75,"rolling":0.02,"brakes":0.45},"landing":{"crashSink":9,"hardSink":5.5,"bounceSink":2.2,"bounce":0.22,"mostBank":18,"leastPitch":-8,"mostPitch":20},"collision":{"drop":0.8,"pad":0.4,"nose":2.6,"wing":[-4.8,-3.6,-2.4,-1.2,1.2,2.4,3.6,4.8],"tip":[5.3,1.2]},"parked":{"wing":[5.6,1],"body":[0.8,3.8],"bodyBack":1.2,"height":1.35},"speeds":{"scale":[20,130],"stall":38,"slow":44,"liftOff":45,"addPower":42,"approach":65,"approachFast":68,"cruise":100,"margin":18},"gauges":{"speed":160,"rpm":3500,"arcs":[[34,70,"#eee"],[40,105,"#2ab34a"],[105,133,"#e8c21c"]]},"starts":{"approach":{"speed":26,"pitch":-0.012,"power":0.3,"flaps":2},"cruise":{"speed":44,"pitch":0.035,"power":0.62,"flaps":0},"dive":{"speed":50,"pitch":-0.4,"power":1,"flaps":0,"stick":-0.5}},"chase":{"back":14.3,"backTall":18,"up":2.2},"wreck":{"core":"cabin","heavy":{"cabin":{"thrown":0.35,"carried":0.6},"nose":{"thrown":0.55,"carried":1}},"burns":{"cabin":{"size":3.4,"smoke":1},"nose":{"size":2.4,"smoke":1},"wingL":{"size":1.8,"smoke":0.45},"wingR":{"size":1.8,"smoke":0.45},"tail":{"size":1.8,"smoke":0.45},"fin":{"size":1.8,"smoke":0.45}},"burnsOnWater":["wingL","wingR","cabin"],"scraps":[[0.75,0.5,0.04],[0.75,0.5,0.04],[0.05,0.05,0.06],[0.35,0.36,0.38],[0.03,0.03,0.03]]},"draft":true},"classic":{"name":"Trainer","model":"classic","mass":1100,"wingArea":16.2,"gearHeight":1.6,"lift":{"atZero":0.3,"perRadian":5,"stallAngle":0.28,"warnAngle":0.235,"lowAngle":-0.25,"stallDrop":4.5,"stallFloor":0.55,"lowRise":3,"lowFloor":-0.6,"groundBoost":0.07,"groundHeight":9},"drag":{"atZero":0.032,"induced":0.053,"slip":0.35,"stalled":0.9,"broadside":0.6,"sideForce":0.6},"engine":{"thrust":3200,"power":100000,"rpm":{"idle":700,"power":2000,"speed":6}},"flaps":[{"deg":0,"lift":0,"drag":0},{"deg":15,"lift":0.25,"drag":0.018},{"deg":30,"lift":0.5,"drag":0.05}],"handling":{"speed":50,"most":2.2,"leastDamping":0.3,"pitch":4.2,"pitchStability":14,"trimAngle":0.045,"pitchDamping":5,"roll":4.8,"rollFromSlip":0.9,"rollDamping":4,"yaw":1.3,"yawStability":5.5,"yawDamping":2.2,"stallNoseDrop":6,"stallWobble":5},"shape":{"empty":1030,"fuel":90,"burn":0.3,"inertia":[1900,2700,1350],"wing":{"span":11,"root":1.63,"tip":1.3,"at":[1.03,-0.13],"dihedral":1.7,"incidence":1.5,"washout":3,"zeroLift":-2.6,"stall":20,"tipStall":0,"twist":-0.05,"drag":0.0085,"strips":6,"flap":[0.12,0.53],"aileron":[0.54,0.92],"aileronMost":18},"tail":{"span":3.5,"root":1.1,"tip":0.8,"at":[0.24,4.4],"incidence":-1.5,"strips":2,"up":28,"down":22,"share":0.55},"fin":{"height":1.6,"root":1.35,"tip":0.85,"at":[0.3,4.3],"strips":2,"rudder":22,"share":0.5},"body":{"drag":0.34,"side":[[-2,1.5],[0.2,2.2],[2.8,1.3]]},"props":[{"at":[0,-0.08,-3.2],"radius":0.98,"power":125000,"static":3100,"rpm":2500,"turn":1}],"wheels":[{"at":[0,-1.6,-2.4],"steer":24},{"at":[-1.33,-1.6,0.5],"brake":1},{"at":[1.33,-1.6,0.5],"brake":1}],"hull":{"nose":[[0,-0.7,-3.1]],"tail":[[0,-0.35,5]],"wing":[[-5.5,1.1,0],[5.5,1.1,0]],"belly":[[0,-0.85,0]],"roof":[[0,1.2,-0.3],[0,1.85,4.7]]},"limits":{"speed":163,"g":[-1.9,3.8]}},"targets":{"stall":52,"stallFlaps":46,"climb":730,"top":126,"ceiling":14000},"ground":{"noseUpMost":0.24,"noseDrop":0.95,"steering":0.75,"rolling":0.02,"brakes":0.45},"landing":{"crashSink":9,"hardSink":5.5,"bounceSink":2.2,"bounce":0.22,"mostBank":18,"leastPitch":-8,"mostPitch":20},"collision":{"drop":0.8,"pad":0.4,"nose":3,"wing":[-4.8,-3.6,-2.4,-1.2,1.2,2.4,3.6,4.8],"tip":[5.4,1.1]},"parked":{"wing":[5.6,1],"body":[0.8,3.8],"bodyBack":1.2,"height":1.35},"speeds":{"scale":[30,140],"stall":52,"slow":58,"liftOff":60,"addPower":55,"approach":82,"approachFast":85,"cruise":118,"margin":18},"gauges":{"speed":180,"rpm":3500,"arcs":[[45,85,"#eee"],[55,130,"#2ab34a"],[130,160,"#e8c21c"]]},"starts":{"approach":{"speed":33,"pitch":-0.012,"power":0.28,"flaps":2},"cruise":{"speed":52,"pitch":0.035,"power":0.62,"flaps":0},"dive":{"speed":56,"pitch":-0.4,"power":1,"flaps":0,"stick":-0.12}},"chase":{"back":14.5,"backTall":18,"up":2.2},"wreck":{"core":"cabin","heavy":{"cabin":{"thrown":0.35,"carried":0.6},"nose":{"thrown":0.55,"carried":1}},"burns":{"cabin":{"size":3.4,"smoke":1},"nose":{"size":2.4,"smoke":1},"wingL":{"size":1.8,"smoke":0.45},"wingR":{"size":1.8,"smoke":0.45},"tail":{"size":1.8,"smoke":0.45},"fin":{"size":1.8,"smoke":0.45}},"burnsOnWater":["wingL","wingR","cabin"],"scraps":[[0.85,0.86,0.88],[0.85,0.86,0.88],[0.55,0.03,0.03],[0.05,0.07,0.16],[0.35,0.36,0.38],[0.03,0.03,0.03]]}}},"world":{"airfields":[{"id":"home","name":"Home Field","label":"Home","x":0,"z":0,"elev":12,"len":1400,"w":36,"axis":"z","nums":["36","18"],"towerView":[175,34,-40],"clear":[[-30,-420,330,420]],"woods":{"seed":0,"count":260,"west":[165,150],"east":[345,110],"along":820},"apron":[[76,-135,188,268,0.035],[22,-70,76,-50,0.04],[22,210,76,230,0.04]],"lines":[[22,-60.25,100,-59.75],[22,219.75,100,220.25],[99.75,-60,100.25,220],[100,-2,122,-1.5],[100,53,122,53.5],[100,108,122,108.5],[100,163,122,163.5],[100,218,122,218.5]],"buildings":[{"type":"hangar","at":[222,110],"size":[32,30],"wall":[0.8,0.83,0.86],"roof":[0.55,0.62,0.72]},{"type":"hangar","at":[222,155],"size":[32,30],"wall":[0.86,0.84,0.78],"roof":[0.5,0.55,0.58]},{"type":"hangar","at":[222,200],"size":[32,30],"wall":[0.74,0.79,0.84],"roof":[0.64,0.22,0.18]},{"type":"tower","at":[175,-40]},{"type":"terminal","at":[150,-120]},{"type":"tank","at":[190,250]},{"type":"tank","at":[190,262]},{"type":"truck","at":[112,190]},{"type":"windsock","at":[-55,420]}],"parked":[{"plane":"classic","at":[117,26],"heading":-1.45,"paint":[0.02,0.1,0.38,1]},{"plane":"classic","at":[117,81],"heading":-1.7,"paint":[0.02,0.28,0.12,1]},{"plane":"classic","at":[118,136],"heading":-1.5,"paint":[0.8,0.38,0.01,1]}]},{"id":"east","name":"East Strip","label":"East","x":5200,"z":-3800,"elev":48,"len":900,"w":28,"axis":"x","nums":["09","27"],"towerView":[-60,30,90],"buildings":[{"type":"hut","at":[-120,82]}]}],"landmarks":[{"type":"lighthouse","near":[-4300,4300]}],"starts":{"takeoff":{"field":"home","at":[0,660],"heading":0},"rings":{"field":"home","at":[0,660],"heading":0},"landing":{"field":"home","at":[0,3000],"heading":0,"glide":2600,"as":"approach"},"free":{"at":[-1500,2900],"heading":38,"above":260,"atLeast":380,"as":"cruise"},"crash":{"field":"home","at":[-95,1120],"heading":0,"height":125,"as":"dive"}},"rings":{"radius":38,"from":[0,20,0],"to":[0,20,500],"at":[[0,70,-1150],[0,160,-2200],[550,240,-3150],[1750,290,-3500],[2850,310,-2700],[3150,290,-1200],[2650,230,500],[1500,200,1900],[350,170,2900],[0,110,1900]]}}};
 const FILES={"assets/ground.webp":["kmYLJY4sl0cjBx38YnTTrfvDEODz73BBpchJ1r1+Rj4=",448476],"assets/normal.webp":["2lJM/I5fV54GKEXjL82y/Meg8Sa+aZBgF7h7wn/Qn8I=",83146],"assets/light.webp":["3vHlbgN0n/6xSI0dZGPMupz8jQefQSjN+tBPnqpV4cs=",66024],"assets/trees.webp":["YMQ9ggNk36JDv23wLM4pin2v25T31sdm48MvDCwrn90=",84700],"assets/treesn.webp":["oSt+60nW+qPyjZEC/rToiUxMqqQiCeweJd1OQBN8Dnw=",15540],"assets/boomA.webp":["pv8RIVLb1fn0vZOClNMNgwipaBAaPyGO9H/PJiHOb5A=",182250],"assets/boomB.webp":["8yNSlMVy/HTCi/oID0XKL+xIWluKXMyqEDUoYc2g9ks=",165518],"assets/boomC.webp":["S/iVA9IwQSL2eC6toNRUh4vKdiQTmOD3aBUG2XQmntM=",76366],"assets/fire.webp":["0937Y8jJbU1KpPVHXx1eeMA4meU4exKhhkqhkTsBnz8=",29180],"assets/puff.webp":["0JBlaeIeTa+8HMrOWtKdpFrU9Fd3lBxA6GQeEO5/ND0=",18796],"assets/puffa.webp":["TDx5/CrQ+wLDMeUaEa52tKTJjKuubogvo6uRHp6fU0w=",3454],"data/height.gz":["54uoG9Cob8ifYZduQaVKGhrIB7wGbTRzaZRXcXau3hA=",225377],"data/forest.gz":["DW/sGWPjoQ+Jzv9MoDzz0h+7GpN5mTWq4zH9g/ohhqw=",20569],"data/extra.gz":["8hRaACIUzPR7UhHE/obSBTHRMErAOlMkUZ/6x9Xwd2E=",15745],"data/houses.gz":["ddjT9Z0aKthtkl9obDFRoZhnwNTgUoH7EfimNoeUJ+M=",4420],"assets/aircraft/classic.json":["1E98O5mWWqUrf6sXvB51AjEsCr2DZVZOB64nqLDyEnw=",1532],"assets/aircraft/classic.bin.gz":["MXXW/UayHTlJbHdaW5rrtc1p7Dw0lOHgBftylk4stNs=",309908],"assets/aircraft/classic.webp":["1tEVCB4+pou+5tqB7oRI2fKoyzHqECjoBEDCIjgHtmI=",349220],"assets/aircraft/bush.json":["X75h9eh4qAcwIF9iB7jIDLFVQ4w5Kt5KfWM+bIvaAyw=",3555],"assets/aircraft/bush.bin.gz":["HBFxHkume5Dj3o5i+7wk3gjvsovujm3gKIU1+SSMoZs=",238941],"assets/aircraft/bush.webp":["IMUmxBcAgTOD4rYkMf4Whpf0Ywl4T2bVi76V34Tt6Ms=",288028]};
 </script>
 <script>
@@ -393,6 +440,57 @@ const saved={
   }
 };
 saved.load();
+
+/* ================= difficulty =================
+   One choice sets every line below; Custom changes them one at a time. `by` holds the value for Relaxed, Normal, Hard and Expert.
+   Everything that obeys a rule reads it from `rules` when it needs it, so a change takes effect at once, even in the middle of a flight. */
+const LEVELS=['relaxed','normal','hard','expert'], NORMAL=1;
+const LEVEL_NAMES={relaxed:'Relaxed',normal:'Normal',hard:'Hard',expert:'Expert',custom:'Custom'};
+const SCORE=[.5,1,1.5,2];
+const LINES={
+  handling:{name:'Handling', by:['level','easy','standard','real'], say:{level:'Easy, levels itself',easy:'Easy',standard:'Standard',real:'Realistic'}},
+  landing:{name:'Hardest landing', by:[1400,1080,800,600], say:{1400:'1,400 ft/min',1080:'1,080 ft/min',800:'800 ft/min',600:'600 ft/min'}},
+  trees:{name:'Clipping a tree', by:['bounce','crash','crash','crash'], say:{bounce:'Bounce off',crash:'Crash'}},
+  help:{name:'On-screen help', by:['tips','full','warnings','none'], say:{tips:'Full, with tips',full:'Full',warnings:'Warnings only',none:'None'}},
+  strain:{name:'Too fast or too hard', by:['off','warn','damage','damage'], say:{off:'Ignored',warn:'Warning only',damage:'Breaks the plane'}},
+  fuel:{name:'Fuel', by:['free','free','burns','burns'], say:{free:'Unlimited',burns:'Burns'}},
+  wind:{name:'Wind and gusts', by:['none','none','moderate','weather'], say:{none:'None',moderate:'Moderate',weather:'Anything'}},
+  failures:{name:'Engine failures', by:['never','never','rare','possible'], say:{never:'Never',rare:'Rare',possible:'Possible'}}
+};
+const rules={};
+let level='normal';
+const rulesFor=i=>Object.fromEntries(Object.entries(LINES).map(([k,l])=>[k,l.by[i]]));
+// The level a set of rules counts as: the easiest line decides, so a best time always means the same thing
+const rankOf=r=>Math.min(...Object.entries(LINES).map(([k,l])=>l.by.lastIndexOf(r[k])));
+function setLevel(name,own){
+  level=LEVELS.includes(name)||name==='custom'?name:'normal';
+  const base=rulesFor(level==='custom'?NORMAL:LEVELS.indexOf(level));
+  if(level==='custom') for(const k in LINES) if(own&&LINES[k].by.includes(own[k])) base[k]=own[k];
+  Object.assign(rules,base);
+}
+function setRule(k,v){
+  const own=Object.assign({},rules,{[k]:v}), i=LEVELS.findIndex((_,i)=>Object.entries(rulesFor(i)).every(([q,w])=>own[q]===w));
+  setLevel(i<0?'custom':LEVELS[i],own);           // back to a named level when the lines match one
+}
+setLevel('normal');
+
+/* ---------- wind ---------- */
+// Steady wind that grows with height, and gusts: a few slow waves added together, different for every flight.
+const weather={on:false, from:0, speed:0, gust:0, t:0, waves:[]};
+// into: the way the flight starts, so the wind is ahead of it or across it and never pushes from behind
+function newWeather(into){
+  const r=Math.random, k=rules.wind; weather.on=k!=='none'; weather.t=0; if(!weather.on) return;
+  weather.from=(into+(r()-.5)*(k==='moderate'?100:160)*DEG+4*Math.PI)%(2*Math.PI); weather.speed=(k==='moderate'?6+r()*6:4+r()*18)/KT; weather.gust=(k==='moderate'?.18:.16+r()*.22);
+  weather.waves=[0,1,2,3].map(()=>[.19,.43,.97].map(f=>[f*(.8+r()*.4)*2*Math.PI*.35, r()*6.283, .5/(1+f)]));       // three waves each for along, across, up and roll
+}
+const wave=(i,t)=>weather.waves[i].reduce((v,[f,p,a])=>v+Math.sin(f*t+p)*a,0);
+// the wind at a point, and how hard it rolls a plane there. high: above the ground
+function windAt(a,high){
+  if(!weather.on){ a.wind=null; a.swirl=0; return; }
+  const w=weather, t=w.t+(a.pos[0]+a.pos[2])*.004, grow=Math.pow(clamp(high,2,600)/10,.14), near=smooth(0,25,high);          // gusts do not blow up or down through the ground
+  const v=w.speed*grow*(1+w.gust*1.6*wave(0,t)), across=w.speed*w.gust*1.3*wave(1,t), up=w.speed*w.gust*1.1*wave(2,t)*near, s=Math.sin(w.from), c=Math.cos(w.from);
+  a.wind=[-s*v+c*across, up, c*v+s*across]; a.swirl=w.speed*w.gust*.035*wave(3,t)*(.3+.7*near);
+}
 
 /* ================= world definition ================= */
 const HALF=10000, N=512, CELL=2*HALF/N;
@@ -1012,7 +1110,7 @@ const BUILD={
   },
   windsock(m,x,e,z){
     m.cyl(x,e,z,.14,.1,6.5,[.8,.8,.8],6); addSolid(x,z,0,.3,.3,e+6.5,null,0).what='pole';
-    for(let i=0;i<5;i++) m.cyl(x+i*.75,e+6.1-i*.09,z,.5-i*.06,.45-i*.06,.45,i%2?[.95,.95,.95]:[1,.35,.05],8);
+    Scene.socks.at.push([x,e+6.1,z]);       // the sock itself turns with the wind, so it is drawn on its own
   },
   hut(m,x,e,z){ m.box(x,e+2.5,z,22,5,14,[.82,.80,.74],WALL); m.box(x,e+5.4,z,24,.8,16,[.45,.25,.18]); addSolid(x,z,0,11,7,e+6,null,0); },
   lighthouse(m,x,y,z){
@@ -1022,14 +1120,23 @@ const BUILD={
   }
 };
 function buildFixtures(){
-  const m=new Mesh(); Scene.beams=[];
+  const m=new Mesh(); Scene.beams=[]; Scene.socks={at:[]};
   for(const f of AIRPORTS) for(const b of f.buildings||[]) BUILD[b.type](m,f.x+b.at[0],f.elev,f.z+b.at[1],b);
   for(const l of DATA.world.landmarks){
     let [x,z]=l.near; while(terrainHeight(x,z)<6 && Math.hypot(x,z)>100){ x*=.985; z*=.985; }      // on the coast: step inland until it is dry
     BUILD[l.type](m,x,terrainHeight(x,z),z,l);
   }
+  const sock=new Mesh(); for(let i=0;i<5;i++) sock.cyl(i*.75,-i*.09,0,.5-i*.06,.45-i*.06,.45,i%2?[.95,.95,.95]:[1,.35,.05],8);
+  Scene.socks.o=instanced(sock,new Float32Array(16*Scene.socks.at.length),true); turnSocks();
   const d=new Float32Array(16); affine(d,0,0,0,0,0);
   return instanced(m,d);
+}
+// windsocks point where the wind goes, and hang down when there is little of it
+function turnSocks(){
+  const K=Scene.socks, w=weather, a=w.on?w.from+Math.PI+.12*wave(1,w.t):Math.PI/2, droop=w.on?-1.2*Math.exp(-Math.max(0,w.speed*(1+.6*wave(0,w.t))-1)/3.2):0;
+  const x=[Math.sin(a)*Math.cos(droop),Math.sin(droop),-Math.cos(a)*Math.cos(droop)], z=[Math.cos(a),0,Math.sin(a)], y=cross(z,x);
+  K.at.forEach((p,i)=>K.o.data.set([x[0],y[0],z[0],p[0], x[1],y[1],z[1],p[1], x[2],y[2],z[2],p[2], 1,1,1,0],i*16));
+  gl.bindBuffer(gl.ARRAY_BUFFER,K.o.ib); gl.bufferSubData(gl.ARRAY_BUFFER,0,K.o.data);
 }
 
 function runwayCanvas(ap){
@@ -1233,7 +1340,7 @@ function surfaceMatrices(M,state){
   }
   return m;
 }
-const surfacesOf=a=>surfaceMatrices(a.model,{roll:a.ctl.roll,pitch:a.ctl.pitch,yaw:a.ctl.yaw,flap:a.flapAng});
+const surfacesOf=a=>{ const c=a.air; return surfaceMatrices(a.model,c&&modern(a)?{roll:c.ail,pitch:c.elev,yaw:c.rud,flap:a.flapAng}:{roll:a.ctl.roll,pitch:a.ctl.pitch,yaw:a.ctl.yaw,flap:a.flapAng}); };
 function drawPart(prog,lod,name,model){ const r=lod.ranges[name]; if(!r||!r[1]) return; prog.m('uM',model); gl.drawElements(gl.TRIANGLES,r[1],gl.UNSIGNED_SHORT,r[0]*2); }
 function drawPiece(prog,M,lod,name,model){ drawPart(prog,lod,name,model); for(const n of M.joined[name]||[]) drawPart(prog,lod,n,model); }
 // how much of the screen's height a model fills decides how detailed it needs to be
@@ -1444,7 +1551,7 @@ const rndDir=()=>{ let v; do{ v=[rnd(1,-1),rnd(1,-1),rnd(1,-1)]; }while(len(v)>1
 // One crash site. The constructor is the moment of impact; fires, debris and the scorch mark live here, smoke and sparks in FX.
 class Wreck{
   // model: what broke up. how: its break-up section in the plane file. kind: what it hit
-  constructor({model,how,pos,q,vel,kind}){
+  constructor({model,how,pos,q,vel,kind,lost}){
     Object.assign(this,{model,how,t:0,real:0,bodies:[],shards:[],fires:[],booms:[],ripple:[0,0,-1],light:0,charred:[],houses:[]});
     const speed=len(vel), power=clamp(.62+speed/85,.75,1.35);
     const water=this.water=kind==='water';
@@ -1458,7 +1565,7 @@ class Wreck{
     if(water) this.ripple=[hit[0],hit[2],0];
 
     // the airframe breaks into its parts
-    for(const name of model.names){ if(model.parts[name].with) continue;
+    for(const name of model.names){ if(model.parts[name].with||lost&&lost.has(name)) continue;
       const part=model.parts[name], off=qRot(q,part.c);
       const p=add(pos,off); p[1]=Math.max(p[1],surfaceHeight(p[0],p[2])+Math.min(part.e[1],.4)+.1);
       const out=norm(add(add(off,mul(rndDir(),1.4)),[0,.6,0]));
@@ -1663,8 +1770,15 @@ class Wreck{
   }
 }
 const FX={
-  wrecks:[],puffs:[],sparks:[],
-  reset(){ for(const w of this.wrecks) w.clear(); this.wrecks.length=this.puffs.length=this.sparks.length=0; },
+  wrecks:[],puffs:[],sparks:[],loose:[],
+  // parts that came off in the air: they fall by themselves until they lie still
+  shed(a,names){
+    for(const name of names){ const part=a.model.parts[name]; if(!part||part.with) continue;
+      const e=part.e.map(v=>Math.max(v,.08));
+      this.loose.push({model:a.model,name,p:add(a.pos,qRot(a.q,part.c)),q:[...a.q],v:add(mul(a.vel,rnd(.85,.7)),qRot(a.q,[0,rnd(7,3),0])),w:mul(rndDir(),rnd(6,2)),e,inertia:(e[0]*e[0]+e[1]*e[1]+e[2]*e[2])/3+.05,c:part.c,rest:0,asleep:false,char:0,sunk:0,clank:0}); }
+    for(let i=0;i<14;i++) this.puff({p:add(a.pos,qRot(a.q,[rnd(2,-2),1,rnd(1,-1)])),v:mul(a.vel,rnd(.6,.3)),life:rnd(1.2,.5),s0:.3,s1:rnd(2,1),a:.35,col:[.7,.7,.72],drag:1.5,rise:0,fadeIn:.02});
+  },
+  reset(){ for(const w of this.wrecks) w.clear(); this.loose.length=this.wrecks.length=this.puffs.length=this.sparks.length=0; },
   puff(o){ if(this.puffs.length>900) this.puffs.shift(); this.puffs.push(Object.assign({age:0,life:6,s0:1,s1:6,rot:rnd(6.28),vr:rnd(.25,-.25),a:.6,col:[.1,.095,.09],drag:.6,rise:1.5,wind:1,v:[0,0,0],variant:(Math.random()*4)|0,fadeIn:.25},o)); },
   spark(p,v,life,heat,wet){ if(this.sparks.length<900) this.sparks.push({p:[...p],v,life,age:0,heat,wet}); },      // wet: goes out when it meets the sea
   // keep: a wreck that must stay, such as the player's own, when there are more than the shaders can show
@@ -1683,11 +1797,13 @@ const FX={
     }
     this.sparks=this.sparks.filter(s=>s.age<s.life);
     for(const w of this.wrecks) w.tumble(dt);
+    if(this.loose.length){ const n=Math.max(1,Math.ceil(dt*120)), h=dt/n, slow=Math.exp(-.5*dt);      // light and flat, so the air holds them back
+      for(const b of this.loose) if(!b.asleep){ for(let i=0;i<n;i++) Wreck.prototype.body(b,h); b.v=mul(b.v,slow); b.clank-=dt; } }
   },
 
   // smoke, dust and spray
   drift(dt){
-    const wind=[2.4,0,1.1];
+    const wind=weather.on?[-Math.sin(weather.from)*weather.speed,0,Math.cos(weather.from)*weather.speed]:[2.4,0,1.1];
     for(const p of this.puffs){
       p.age+=dt; const k=Math.exp(-p.drag*dt);
       for(let i=0;i<3;i++) p.v[i]=wind[i]*p.wind+(p.v[i]-wind[i]*p.wind)*k;
@@ -1733,14 +1849,16 @@ function newAircraft(id){ const a={ctl:{pitch:0,roll:0,yaw:0}}; become(a,id); re
 function become(a,id){ a.plane=id; a.def=PLANES[id]; a.model=MODELS[a.def.model]; return a; }
 function refresh(a){
   Object.assign(a,{pos:[0,0,0], q:[0,0,0,1], vel:[0,0,0], w:[0,0,0], thr:0, flaps:0, brake:false, onGround:false, crashed:false, stall:false, airTime:0, accY:0,
-    landing:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, propAng:a.propAng||0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null});
+    landing:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, propAng:a.propAng||0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null,
+    trim:0, hold:null, fuel:fuelOf(a.def), out:'', dead:null, strain:0, over:'', wind:null, swirl:0, margin:1, wing:null, broken:false});
   a.ctl.pitch=a.ctl.roll=a.ctl.yaw=0;
   return a;
 }
+const fuelOf=d=>d.shape?d.shape.fuel:0;
 const S=newAircraft(DATA.first);     // the player's own
 const ctl=S.ctl;                     // smoothed control surfaces
 const aircraft=[S];                  // everything that flies
-const game={mode:'takeoff', ring:0, ringStart:null, ringTime:null, prevSide:null};
+const game={mode:'takeoff', ring:0, ringStart:null, ringTime:null, prevSide:null, rank:NORMAL, failAt:0};
 let assist=true;
 
 // put an aircraft at one of the places in the world file
@@ -1753,13 +1871,15 @@ function place(a,st){
   const gamma = st.glide ? -3*DEG : st.as==='dive' ? pitch : 0;
   a.vel=[Math.sin(hdg)*Math.cos(gamma)*speed, Math.sin(gamma)*speed, -Math.cos(hdg)*Math.cos(gamma)*speed];
   a.onGround=!speed; a.airTime=a.onGround?0:10; a.flown=!a.onGround;
+  if(modern(a)) ready(a,gamma);
+  if(weather.on&&speed){ windAt(a,a.pos[1]-surfaceHeight(x,z)); a.vel=add(a.vel,a.wind); }      // the start speed is through the air
   if(a.onGround) a.safe={pos:[...a.pos],q:[...a.q]};
   return a;
 }
 function reset(mode){
-  Object.assign(game,{mode, ring:0, ringStart:null, ringTime:null, prevSide:null});
+  Object.assign(game,{mode, ring:0, ringStart:null, ringTime:null, prevSide:null, rank:rankOf(rules)});
   FX.reset(); aircraft.length=1; document.body.classList.remove('crashed');
-  place(S,DATA.world.starts[mode]);
+  newWeather(DATA.world.starts[mode].heading*DEG); place(S,DATA.world.starts[mode]); setFailure();
   cam.dir=attitude(S.q).f; cam.up=[0,1,0]; cam.lift=null;
 }
 
@@ -1781,32 +1901,37 @@ function bump(a,what){
   a.w=[0,0,0]; a.thr=0; a.onGround=true; a.airTime=0; a.accY=0;
 }
 
+let crashes=0;                 // in a row, without a landing in between
 function crash(a,why,kind){
   if(a.crashed) return;
   a.crashed=true;
   const vel=[...a.vel], pos=[...a.pos];
   if(!kind) kind=terrainHeight(pos[0],pos[2])<0?'water':'ground';
-  a.wreck=FX.crash({model:a.model,how:a.def.wreck,pos,q:[...a.q],vel,kind},S.wreck);
+  a.wreck=FX.crash({model:a.model,how:a.def.wreck,pos,q:[...a.q],vel,kind,lost:a.lost},S.wreck);
   a.vel=[0,0,0]; a.w=[0,0,0]; a.thr=0;
   if(a===S){ document.body.classList.add('crashed'); startCrashCam(vel); }
   sound.boom(a.wreck.impact,1,kind==='water');
   if(a!==S) return;
   if(game.mode==='crash') why='Impact at '+Math.round(len(vel)*KT)+' knots. That one was on purpose.';
+  crashes+=game.mode==='crash'?0:1;
   showResult('Crashed', why, false);
 }
 
 // one tick of the whole world
 function step(dt){
   const flying=!S.crashed;
-  for(const a of aircraft) fly(a,dt);
+  weather.t+=dt;
+  for(const a of aircraft){ if(!a.crashed){ windAt(a,a.pos[1]-surfaceHeight(a.pos[0],a.pos[2])); engines(a,dt); } fly(a,dt); }
   if(flying && game.mode==='rings') rings();
 }
+// Easy handling: one set of totals for the whole plane. The other levels work it out from the plane's shape, in e1_physics.js
 function fly(a,dt){
   if(a.crashed) return;
+  if(modern(a)) return flyReal(a,dt);
   const d=a.def, L=d.lift, D=d.drag, E=d.engine, C=d.handling, G=d.ground, ctl=a.ctl;
   a.time+=dt;
-  const at=attitude(a.q), V=len(a.vel);
-  const vb=qRot(qConj(a.q),a.vel);
+  const va=a.wind?sub(a.vel,a.wind):a.vel, at=attitude(a.q), V=len(va);          // what counts is the speed through the air
+  const vb=qRot(qConj(a.q),va);
   const alpha = V>2 ? Math.atan2(-vb[1],-vb[2]) : at.pitch;
   const beta = V>2 ? Math.asin(clamp(vb[0]/V,-1,1)) : 0;
   a.alpha=alpha; a.slip=beta;
@@ -1830,7 +1955,7 @@ function fly(a,dt){
     F=add(mul(ld,lift), mul(vd,-qS*cd));
     F[0]-=qS*D.sideForce*beta;
   }
-  F[2]-=a.thr*Math.min(E.thrust,E.power/Math.max(V,1));
+  if(!a.out) F[2]-=a.thr*Math.min(E.thrust,E.power/Math.max(V,1));
   const Fw=qRot(a.q,F);
   a.gload=lift/weight;
   Fw[1]-=weight;
@@ -1840,11 +1965,16 @@ function fly(a,dt){
   // --- control inputs (with optional assist)
   let de=ctl.pitch, da=ctl.roll, dr=ctl.yaw;
   if(a.holdStick && Math.abs(de)<.05) de=a.holdStick;
-  if((a===S?assist:a.assist) && !a.onGround){
+  const level=a===S&&rules.handling==='level';
+  if((level||(a===S?assist:a.assist)) && !a.onGround){
     const bank=at.roll;
     if(Math.abs(da)<.05) da=clamp(-bank*1.1+a.w[2]*.25,-.45,.45);
     else if(Math.abs(bank)>50*DEG && da*bank>0) da*=clamp(1-(Math.abs(bank)-50*DEG)/(12*DEG),0,1) || -.1;
     if(Math.abs(bank)<65*DEG) de=clamp(de+.45*(1/Math.cos(bank)-1),-1,1);
+  }
+  if(level && !a.onGround){          // Relaxed: let go and it flies level by itself, and it will not be pulled into a stall
+    if(Math.abs(ctl.pitch)<.05 && !a.holdStick) de=clamp(de+(-a.vel[1]*.07-at.pitch*.35)-a.w[0]*.8,-.5,.5);
+    de+=clamp((-.6-at.pitch)*4,0,1.2)-clamp((at.pitch-.35)*4,0,1.6)-clamp((alpha-(L.warnAngle-.06))*9,0,1.4);
   }
   const vr=V/C.speed, eta=Math.min(vr*vr,C.most), damp=Math.max(vr,C.leastDamping);
   const pitchAcc = eta*(C.pitch*de - C.pitchStability*clamp(alpha-C.trimAngle,-.5,.5)) - C.pitchDamping*damp*a.w[0];
@@ -1857,7 +1987,7 @@ function fly(a,dt){
     if(e.p>G.noseUpMost){ e.p=G.noseUpMost; a.w[0]=Math.min(0,a.w[0]); }
     e.r*=Math.exp(-7*dt);
     const steer=clamp(ctl.yaw+ctl.roll,-1,1);
-    const turn=steer*(G.steering*clamp(Math.max(V/5, a.thr>.05?.45:0),0,1)/(1+V/14));   // with some power on, it can pivot from a standstill
+    const turn=steer*(G.steering*clamp(Math.max(V/5, a.thr>.05&&!a.out?.45:0),0,1)/(1+V/14));   // with some power on, it can pivot from a standstill
     e.h+=turn*dt; a.w[1]=-turn; a.w[2]=0;
     a.q=qEuler(e.h,e.p,e.r);
   } else {
@@ -1891,6 +2021,7 @@ function fly(a,dt){
   if(a.airTime>.6) a.safe=null;          // properly airborne, so that spot is old news
   if(!a.crashed && a.onGround && terrainHeight(a.pos[0],a.pos[2])>=.1 && slopeAt(a.pos[0],a.pos[2])<=.45) a.safe={pos:[...a.pos],q:[...a.q]};
   a.stall = !a.onGround && alpha>L.warnAngle && V>5;
+  if(!a.crashed) strain(a,V,a.gload,a.gload,dt);
 }
 
 function contact(a,dt){
@@ -1905,7 +2036,7 @@ function contact(a,dt){
     if(terr<.5 && !slowOnGround(a)) return crash(a,'You hit the water.','water');
     if(!a.onGround && a.airTime>.4){
       if(vs<-T.crashSink) return crash(a,'You dived into the ground.');
-      if(vs<-T.hardSink) return crash(a,'You touched down at '+Math.round(-vs*196.85)+' feet per minute, too hard for the gear.');
+      if(vs<-hardest(a)) return crash(a,'You touched down at '+Math.round(-vs*196.85)+' feet per minute, too hard for the gear.');
       if(Math.abs(at.roll)>T.mostBank*DEG) return crash(a,'A wingtip hit the ground. Level the wings before touchdown.');
       if(at.pitch<T.leastPitch*DEG) return crash(a,'You hit nose first.');
       if(at.pitch>T.mostPitch*DEG) return crash(a,'The tail hit the ground.');
@@ -1926,9 +2057,13 @@ function contact(a,dt){
       if(a.airTime>2 && a.pos[1]-floor>8) a.flown=true;
     }
   }
+  stopped(a,a.pos[1]-floor);
+}
+const hardest=a=>a.def.landing.hardSink*(a===S?rules.landing/LINES.landing.by[NORMAL]:1);
+function stopped(a,high){
   const l=a.landing;
   if(l && a.onGround && !l.shown && len(a.vel)<2){ l.shown=true; if(a===S) landed(l); }
-  if(l && !a.onGround && a.pos[1]-floor>15) a.landing=null;   // took off again
+  if(l && !a.onGround && high>15) a.landing=null;   // took off again
 }
 function touchdown(a,vs,rw){
   const off = rw ? Math.abs(rw.axis==='z'?a.pos[0]-rw.x:a.pos[2]-rw.z) : 0;
@@ -1937,11 +2072,20 @@ function touchdown(a,vs,rw){
   if(a===S) sound.chirp();
 }
 function landed(l){
+  crashes=0;
   const title = !l.rw ? 'Down off the runway' : l.fpm<120?'Butter landing':l.fpm<300?'Smooth landing':l.fpm<600?'Firm landing':'Hard landing';
   let text='Touchdown at '+l.fpm+' ft/min'+(l.rw?', '+l.off.toFixed(1)+' m from the centreline of '+l.rw.name+'.':'.');
   if(game.ringTime!=null) text+=' Ring course time: '+fmt(game.ringTime)+'.';
-  showResult(title,text,true);
+  // softness and the centreline make the score, the difficulty multiplies it
+  const pts=Math.round((700*clamp(1-(l.fpm-60)/1020,0,1)*(l.rw?1:.5)+(l.rw?300*clamp(1-l.off/12,0,1):0))*SCORE[game.rank]), old=bests('landings',game.rank)[S.plane]||0;
+  if(pts>old) saveBest('landings',game.rank,pts);
+  const x=SCORE[game.rank]; showResult(title,text,true,'Score '+pts+(x===1?'':' (\u00d7'+x+' for '+LEVEL_NAMES[LEVELS[game.rank]]+')')+(pts>old?old?' \u00b7 your best yet':'':' \u00b7 best '+old));
+  if(rules.fuel==='burns'&&l.rw&&S.def.shape){ S.fuel=ration(S); if(S.out==='fuel') S.out=''; }      // filled up again after a landing on a runway
 }
+// best times and scores are kept apart for each difficulty; Normal keeps the names they always had
+const bestKey=(kind,rank)=>rank===NORMAL?kind:kind+'-'+LEVELS[rank];
+const bests=(kind,rank)=>saved.get(bestKey(kind,rank),{});
+const saveBest=(kind,rank,v)=>saved.set(bestKey(kind,rank),Object.assign({},bests(kind,rank),{[S.plane]:v}));
 function collide(a){
   const [x,y,z]=a.pos, K=a.def.collision;
   const fwd=attitude(a.q).f, right=qRot(a.q,[1,0,0]);
@@ -1951,7 +2095,7 @@ function collide(a){
     if(s){ const what=s.what||'building'; return slowOnGround(a) ? bump(a,what) : crash(a,'You hit '+HIT[what]+'.','building'); }
   }
   // a banked wing can reach the ground while the wheels are still clear of it
-  if(!a.onGround && a.airTime>.4){
+  if(!a.onGround && a.airTime>.4 && !modern(a)){
     const up=qRot(a.q,[0,1,0]);
     for(const side of [K.tip[0],-K.tip[0]]){
       const t=add(add(a.pos,mul(right,side)),mul(up,K.tip[1]));
@@ -1959,7 +2103,13 @@ function collide(a){
     }
   }
   if(y-surfaceHeight(x,z)<26 && treesNear(x,z,9,(ch,i,o,d)=>d<ch.data[o+3]*.2+1.4 && y-1.2<ch.data[o+1]+ch.data[o+3]*.93))
-    return slowOnGround(a) && y-surfaceHeight(x,z)<a.def.gearHeight+1.5 ? bump(a,'tree') : crash(a,'You clipped a tree.','tree');
+    return slowOnGround(a) && y-surfaceHeight(x,z)<a.def.gearHeight+1.5 ? bump(a,'tree') : a===S&&rules.trees==='bounce' ? brush(a) : crash(a,'You clipped a tree.','tree');
+}
+// Relaxed: the treetop pushes the plane up and away
+function brush(a){
+  if(a.time-a.lastBump<1.2) return;
+  a.lastBump=a.time; a.vel=mul(a.vel,.94); a.vel[1]=Math.max(a.vel[1],0)+5.5; a.pos[1]+=.3; a.onGround=false;
+  sound.clank(a.pos,.5); toast('Brushed a tree \u00b7 climb');
 }
 function rings(){
   const g=game;
@@ -1970,7 +2120,7 @@ function rings(){
     g.ring++; g.prevSide=null; sound.ding();
     if(g.ring===RINGS.length){
       g.ringTime=S.time-g.ringStart; toast('Course complete · '+fmt(g.ringTime)+' · now land');
-      const best=saved.get('rings',{}); if(!(best[S.plane]<=g.ringTime)){ saved.set('rings',Object.assign({},best,{[S.plane]:Math.round(g.ringTime*100)/100})); showBest(); }
+      if(!(bests('rings',g.rank)[S.plane]<=g.ringTime)){ saveBest('rings',g.rank,Math.round(g.ringTime*100)/100); showBest(); }
     }
     else toast('Ring '+g.ring+' of '+RINGS.length);
     return;
@@ -1980,9 +2130,306 @@ function rings(){
 const fmt=t=>{ const d=Math.round(t*10); return Math.floor(d/600)+':'+(d%600/10).toFixed(1).padStart(4,'0'); };   // round first, so it never reads 0:60.0
 
 
+/* ================= flight from the shape of the plane =================
+   Used by the Standard and Realistic handling levels. Nothing here is a hand-set total: the wings, tail and fin are cut
+   into strips, each strip meets the air at its own speed and angle, and the forces add up. So a wing can stall on one side,
+   an aileron drags its wing back, and a spin starts and stops the way it does in a real plane.
+   Axes as everywhere: x right, y up, z back, metres, from the centre of gravity. */
+const SEA=1.225;
+const airAt=h=>SEA*Math.pow(Math.max(.1,1-2.2558e-5*h),4.2559);              // how thick the air is at a height
+const ELEMENT=(part,kind,r,c,n,area,chord,ar,more,eff=.72)=>Object.assign({part,kind,r,c,n,area,chord,slope:5.9/(1+5.9/(Math.PI*.85*ar)),drop:1/(Math.PI*eff*ar),
+  zero:0,up:.27,down:-.24,cd:.0085,cm:0,roll:0,flap:0,pitch:0,yaw:0},more);
+
+// cuts a plane's wing, tail and fin into strips. Done once for each plane.
+function shapeOf(def){
+  if(def.built) return def.built;
+  const s=def.shape, el=[], w=s.wing, t=s.tail, f=s.fin, rad=DEG, side=(k,part)=>part+(k<0?'L':'R');
+  // a strip's directions: c points from its back edge to its front edge, n out of its upper side
+  const lay=(k,dihedral,incidence)=>{ const c=[0,Math.sin(incidence),-Math.cos(incidence)], d=k*dihedral; const n0=[0,Math.cos(incidence),Math.sin(incidence)]; return [c,[-Math.sin(d)*n0[1],Math.cos(d)*n0[1],n0[2]]]; };
+  const wingArea=w.span*(w.root+w.tip)/2, ar=w.span*w.span/wingArea;
+  for(const k of [-1,1]) for(let i=0;i<w.strips;i++){
+    const u=(i+.5)/w.strips, chord=w.root+(w.tip-w.root)*u, x=u*w.span/2, [c,n]=lay(k,w.dihedral*rad,(w.incidence-w.washout*u)*rad);
+    const over=(r,a=i/w.strips,b=(i+1)/w.strips)=>r?clamp((Math.min(b,r[1])-Math.max(a,r[0]))/(b-a),0,1):0;       // how much of this strip has a flap or aileron
+    el.push(ELEMENT(side(k,'wing'),0,[k*x,w.at[0]+x*Math.sin(w.dihedral*rad),w.at[1]+(w.sweep||0)*u],c,n,chord*w.span/2/w.strips,chord,ar,
+      {zero:w.zeroLift*rad,up:w.stall*rad-(w.tipStall||0)*u*rad,down:-w.stall*.85*rad,cd:w.drag,cm:w.twist,roll:k*over(w.aileron)*w.aileronMost*rad*.5,flap:over(w.flap),k,u},w.eff));
+  }
+  const tailAr=t.span*2/(t.root+t.tip), twoStabs=!!t.split;
+  for(const k of [-1,1]) for(let i=0;i<t.strips;i++){ const u=(i+.5)/t.strips, chord=t.root+(t.tip-t.root)*u, [c,n]=lay(k,0,t.incidence*rad);
+    el.push(ELEMENT(twoStabs?side(k,'stab'):'stab',1,[k*u*t.span/2,t.at[0],t.at[1]],c,n,chord*t.span/2/t.strips,chord,tailAr,{up:.33,down:-.33,pitch:t.share,k,u})); }
+  const finAr=f.height*2/(f.root+f.tip)*1.55;             // the tail below it acts as an end plate
+  for(let i=0;i<f.strips;i++){ const u=(i+.5)/f.strips, chord=f.root+(f.tip-f.root)*u;
+    el.push(ELEMENT('fin',2,[0,f.at[0]+u*f.height,f.at[1]+(f.sweep||0)*u],[0,0,-1],[1,0,0],chord*f.height/f.strips,chord,finAr,{up:.35,down:-.35,yaw:f.share*f.rudder*rad,u})); }
+  const flapped=el.reduce((v,e)=>v+e.area*e.flap,0)/wingArea||1;         // the plane file gives a flap's effect on the whole wing; here it acts only where the flap is
+  for(const e of el) e.flap/=flapped;
+  const wash=2/(Math.PI*ar)*(t.wash??1);
+  return Object.defineProperty(def,'built',{value:{el,wash,ar,wingArea,n:el.length,span:w.span,pull:t.up*rad,push:t.down*rad},enumerable:false}).built;
+}
+
+const AERO={F:[0,0,0],M:[0,0,0],lift:0,cl:0,margin:1,thrust:0,load:[0,0]};
+/* The air's push on the plane, in its own axes. c holds the state:
+   v the plane's speed through the air and w its turn rates (both in its own axes), elev/ail/rud the surfaces (-1 to 1),
+   flap {lift, drag}, thr and alive for the engines, rho, height above the ground, quirks (0 to 1: propeller effects and wing drop), lost parts. */
+function aero(def,c,out=AERO){
+  const B=shapeOf(def), s=def.shape, el=B.el, [vx,vy,vz]=c.v, [wx,wy,wz]=c.w, rho=c.rho, F=out.F, M=out.M;
+  let fx=0,fy=0,fz=0,mx=0,my=0,mz=0;
+  const speed=Math.hypot(vx,vy,vz), ahead=-vz;
+  const push=(x,y,z,X,Y,Z)=>{ fx+=X; fy+=Y; fz+=Z; mx+=y*Z-z*Y; my+=z*X-x*Z; mz+=x*Y-y*X; };
+  // --- propellers first: the wings and tail sit in the air they throw back
+  const P=s.props, blow=c.blow||(c.blow=[]); let thrust=0;
+  for(let i=0;i<P.length;i++){
+    const p=P[i], disc=Math.PI*p.radius*p.radius, on=(c.alive?c.alive[i]!==0:1), sigma=rho/SEA, power=on?c.thr*p.power*Math.max(0,1.132*sigma-.132):0, V=Math.max(ahead,0);
+    let vi=8, T=0;
+    if(power>0){ for(let k=0;k<7;k++){ T=power*.80/(V+vi); vi=(vi+Math.sqrt(V*V/4+T/(2*rho*disc))-V/2)/2; } const most=p.static*Math.pow(c.thr,.75)*sigma; T=1/Math.pow(Math.pow(T,-4)+Math.pow(most,-4),.25); }
+    vi=Math.sqrt(V*V/4+T/(2*rho*disc))-V/2;
+    T-=.5*rho*V*V*disc*(p.idle??.045)*(1-Math.min(1,c.thr*2)*(on?1:0));                                            // turned by the air, it holds the plane back
+    push(...p.at,0,0,-T); thrust+=T;
+    const q=p.turn*c.quirks, torque=power/(p.rpm*.1047*(.55+.45*Math.min(1,V/45)));
+    mz+=q*torque; my+=q*T*p.radius*.55*(speed>3?-vy/speed:0);                                                     // torque rolls it, and the blade going down pulls harder
+    const b=blow[i]||(blow[i]={}); b.v=vi*1.85; b.r=p.radius*.92; b.x=p.at[0]; b.y=p.at[1]; b.z=p.at[2]; b.turn=q*torque*.5/Math.max(rho*disc*(V+vi)*.7*p.radius,1)/p.radius;
+  }
+  // --- wings, then tail and fin in the wings' wake
+  const near=clamp(c.height/B.span,0,2), ground=near<1.5?(16*near)*(16*near)/(1+(16*near)*(16*near)):1;           // close to the ground the wings drag less
+  const lost=c.lost, air=.5*rho, pitch=c.elev*(c.elev>0?B.pull:B.push);
+  let cl0=0, area0=0, deep=0, shade=1, wings=true, margin=9, left=0, right=0, lift=0;
+  for(let i=0;i<B.n;i++){
+    const e=el[i], r=e.r, x=r[0], y=r[1], z=r[2]; if(wings&&e.kind){ wings=false; cl0/=area0||1; shade=1-.7*deep/(area0||1); }        // all the wing strips come first
+    if(lost&&lost.size&&lost.has(e.part)) continue;
+    // the air coming at this strip
+    let ax=-(vx+wy*z-wz*y), ay=-(vy+wz*x-wx*z), az=-(vz+wx*y-wy*x);
+    for(let k=0;k<P.length;k++){ const b=blow[k], dx=x-b.x, dy=y-b.y, d=Math.hypot(dx,dy*.8); if(z>b.z&&d<b.r*1.25&&b.v>.1){ const in_=clamp((b.r*1.25-d)/(b.r*.5),0,1); az+=b.v*in_; ax+=b.turn*dy*in_; ay-=b.turn*dx*in_; } }
+    if(e.kind===1) ay-=B.wash*cl0*Math.abs(vz)*(.35+.65*ground);                                                          // the wings push the air down on its way to the tail
+    const cc=e.c, n=e.n, along=-(ax*cc[0]+ay*cc[1]+az*cc[2]), up=ax*n[0]+ay*n[1]+az*n[2], V2=along*along+up*up; if(V2<.04) continue;
+    const V=Math.sqrt(V2), q=air*V2*e.area*(e.kind?e.kind===1?shade:.5+.5*shade:1);           // behind a stalled wing the tail gets little air
+    let a=Math.atan2(up,along), more=0, cd=e.cd, top=e.up, low=e.down;
+    if(e.kind===0){
+      const ail=e.roll*c.ail*-1; more+=e.slope*ail; cd+=.05*ail*ail+.012*Math.abs(ail);
+      if(e.flap){ more+=c.flap.lift*e.flap; cd+=c.flap.drag*e.flap; top-=.045*c.flap.lift*e.flap; }
+      a+=c.quirks*.004*e.k*-1;                      // no two wings are quite the same
+    } else if(e.kind===1){ const d=pitch; more-=e.slope*e.pitch*d; cd+=.06*d*d; }
+    else { const d=c.rud*e.yaw; more-=e.slope*d; cd+=.12*d*d; }
+    // smooth flow up to the stalling angle, a flat plate beyond it
+    const s1=Math.exp(Math.min(40,-46*(a-top))), s2=Math.exp(Math.min(40,46*(a-low))), stalled=Math.min(1,1/(1+s1)+1/(1+s2)), sa=Math.sin(a), ca=Math.cos(a);
+    let cl=(1-stalled)*(e.slope*(a-e.zero)+more)+stalled*(.72*2*sa*ca*(Math.abs(a)>1.57?.8:1)+more*.35);
+    cd+=(1-stalled)*e.drop*ground*cl*cl+stalled*(1.25*sa*sa+.02);
+    if(e.kind===0){ margin=Math.min(margin,top-a); if(e.u<.75){ cl0+=cl*e.area; area0+=e.area; deep+=e.area*smooth(0,.12,a-top); } const N=q*(cl*ca+cd*sa); if(x<0) left+=N; else right+=N; lift+=N; }
+    // lift across the air, drag along it
+    const L=q*cl/V, D=q*cd/V, X=L*(n[0]*along+cc[0]*up)+D*ax, Y=L*(n[1]*along+cc[1]*up)+D*ay, Z=L*(n[2]*along+cc[2]*up)+D*az;
+    fx+=X; fy+=Y; fz+=Z; mx+=y*Z-z*Y+q*e.chord*(e.cm-(e.flap?c.flap.lift*e.flap*.25:0))*(1-stalled); my+=z*X-x*Z; mz+=x*Y-y*X;
+  }
+  // --- the body: drag along it, and a shove when the air comes from the side or below
+  const D=air*speed*(s.body.drag+(c.gear??1)*(s.body.gear||0)+(lost&&lost.size?2:0)); push(0,s.body.at||0,0,-D*vx,-D*vy,-D*vz);
+  for(const [z,area,flat] of s.body.side){ const sx=vx+wy*z, sy=vy-wx*z, v=Math.hypot(sx,sy); push(0,0,z,-air*area*v*sx*1.0,-air*area*(flat||.7)*v*sy,0); const k=air*Math.max(ahead,0)*area*.55; push(0,0,z,-k*sx,-k*sy*.5,0); }
+  F[0]=fx; F[1]=fy; F[2]=fz; M[0]=mx; M[1]=my; M[2]=mz;
+  out.lift=lift; out.cl=cl0; out.margin=margin; out.thrust=thrust; out.load[0]=left; out.load[1]=right;
+  return out;
+}
+
+// the speed the instruments show: thin air up high presses less on them
+const shown=a=>{ const v=len(a.wind?sub(a.vel,a.wind):a.vel); return modern(a)?v*Math.sqrt(airAt(a.pos[1])/SEA):v; };
+const massOf=a=>a.def.shape.empty+(a.fuel??a.def.shape.fuel);
+// What it takes to hold a steady path: the angle to the air, the elevator, and the power (or the climb, when the power is given).
+// guess: an earlier answer for a speed close to this one
+function steady(def,{speed,height=0,flaps=0,thr=null,climb=0,mass=def.shape.empty+def.shape.fuel,guess=null}){
+  const c={v:[0,0,0],w:[0,0,0],elev:0,ail:0,rud:0,flap:def.flaps[flaps],thr:thr??.5,rho:airAt(height),height:1e3,quirks:0}, W=mass*AIR.g, out={F:[0,0,0],M:[0,0,0],load:[0,0]};
+  const x=guess?[guess.alpha,guess.elev,thr===null?guess.thr:guess.climb]:[.05,0,thr===null?.5:climb];
+  const miss=x=>{ c.v=[0,-Math.sin(x[0])*speed,-Math.cos(x[0])*speed]; c.elev=x[1]; const g=thr===null?climb:x[2]; c.thr=thr===null?clamp(x[2],0,1.5):thr; aero(def,c,out); const th=x[0]+g;
+    return [(out.F[1]-W*Math.cos(th))/W, (-out.F[2]-W*Math.sin(th))/W, out.M[0]/W]; };
+  for(let n=0;n<40;n++){
+    const f=miss(x); if(Math.hypot(...f)<1e-6) return {ok:true,alpha:x[0],elev:x[1],thr:c.thr,climb:thr===null?climb:x[2],margin:out.margin};
+    const J=[0,1,2].map(i=>{ const h=1e-5, y=[...x]; y[i]+=h; return miss(y).map((v,k)=>(v-f[k])/h); });           // column i: how each miss changes with x[i]
+    const [A,B,C]=J, det=dot(A,cross(B,C)); if(Math.abs(det)<1e-14) break;
+    const d=[dot(f,cross(B,C))/det, dot(A,cross(f,C))/det, dot(A,cross(B,f))/det], k=Math.min(1,.12/Math.max(...d.map(Math.abs)));
+    for(let i=0;i<3;i++) x[i]-=d[i]*k;
+  }
+  return {ok:false};
+}
+
+// A real plane is rigged to fly straight in the cruise. This finds the small fixed tabs on aileron and rudder that do it;
+// at other speeds and powers the propeller's pull to one side comes back.
+function rigOf(def){
+  const s=def.shape; if(s.rig) return s.rig;
+  const V=def.speeds.cruise*.92/KT, t=steady(def,{speed:V}), c={v:[0,-Math.sin(t.alpha)*V,-Math.cos(t.alpha)*V],w:[0,0,0],elev:t.elev,ail:0,rud:0,flap:def.flaps[0],thr:t.thr,rho:SEA,height:1e3,quirks:1}, out={F:[0,0,0],M:[0,0,0],load:[0,0]};
+  const turn=(ail,rud)=>{ c.ail=ail; c.rud=rud; aero(def,c,out); return [out.M[1],out.M[2]]; }, [y,z]=turn(0,0), [ya,za]=turn(.1,0), [yr,zr]=turn(0,.1);
+  const a=(ya-y)*10, b=(yr-y)*10, e=(za-z)*10, g=(zr-z)*10, det=a*g-b*e;
+  return Object.defineProperty(s,'rig',{value:{ail:(-y*g+z*b)/det,rud:(-z*a+y*e)/det},enumerable:false}).rig;
+}
+
+/* ---------- the plane on its wheels ---------- */
+// how each wheel's spring is set: every wheel carries its share of the weight when the plane stands still
+function gearOf(def){
+  const s=def.shape; if(s.gear) return s.gear;
+  const W=(s.empty+s.fuel)*AIR.g, main=s.wheels.filter(w=>w.brake), third=s.wheels.filter(w=>!w.brake), zm=main[0].at[2], zt=third.length?third[0].at[2]:1, share=third.length?clamp(zm/(zm-zt),.06,.4):0;
+  const list=s.wheels.map(w=>{ const load=W*(w.brake?1-share:share)/(w.brake?main.length:third.length), sag=w.sag||.07; return {at:[w.at[0],w.at[1]-sag,w.at[2]],k:load/sag,d:load/sag*.045,sag,brake:w.brake||0,steer:(w.steer||0)*DEG,castor:!!w.castor}; });
+  const rest=third.length?Math.atan((third[0].at[1]-main[0].at[1])/(zt-zm)):0;       // nose up when it stands on a tailwheel
+  return Object.defineProperty(s,'gear',{value:{list,rest,height:zm*Math.sin(rest)-main[0].at[1]*Math.cos(rest)},enumerable:false}).gear;
+}
+const GRIP={runway:{side:.8,brake:.5,roll:.02},grass:{side:.6,brake:.34,roll:.07}};
+
+const calm=[0,0,0];
+/* One tick of a plane under the Standard or Realistic model. */
+function flyReal(a,dt){
+  if(a.crashed) return;
+  const d=a.def, s=d.shape, G=gearOf(d), ctl=a.ctl, real=a.broken||handling(a)==='real', c=a.air||(a.air={v:[0,0,0],w:[0,0,0],elev:0,ail:0,rud:0,blow:[]});
+  a.time+=dt;
+  const m=massOf(a), W=m*AIR.g, I=s.inertia, rho=airAt(a.pos[1]), wind=a.wind||calm;
+  const at=attitude(a.q), ground=surfaceHeight(a.pos[0],a.pos[2]), va=sub(a.vel,wind), V=len(va), vb=qRot(qConj(a.q),va);
+  a.alpha=V>2?Math.atan2(-vb[1],-vb[2]):at.pitch; a.slip=V>2?Math.asin(clamp(vb[0]/V,-1,1)):0;
+  pilot(a,c,at,V,rho,real,dt);
+  c.flap=d.flaps[a.flaps]; c.thr=a.thr*(a.out?0:1); c.alive=a.dead; c.rho=rho; c.quirks=real?1:0; c.lost=a.lost; c.height=a.pos[1]+s.wing.at[0]-ground;
+  const n=2, h=dt/n, steer=(real?ctl.yaw:clamp(ctl.yaw+ctl.roll,-1,1))/(1+V/9);
+  let touching=0, hull=null, sinkAt=0, up=0;
+  for(let k=0;k<n;k++){
+    const v=qRot(qConj(a.q),sub(a.vel,wind)); c.v[0]=v[0]; c.v[1]=v[1]; c.v[2]=v[2]; c.w[0]=a.w[0]; c.w[1]=a.w[1]; c.w[2]=a.w[2]-(a.swirl||0);
+    const o=aero(d,c), M=[o.M[0],o.M[1],o.M[2]], Fw=qRot(a.q,o.F);
+    up=o.F[1];
+    const push=(r,F)=>{ const b=qRot(qConj(a.q),F); Fw[0]+=F[0]; Fw[1]+=F[1]; Fw[2]+=F[2]; M[0]+=r[1]*b[2]-r[2]*b[1]; M[1]+=r[2]*b[0]-r[0]*b[2]; M[2]+=r[0]*b[1]-r[1]*b[0]; };
+    touching=0;
+    if(a.pos[1]-ground<8){
+      const f=qRot(a.q,[0,0,-1]);
+      for(const w of G.list){
+        const r=qRot(a.q,w.at), x=a.pos[0]+r[0], z=a.pos[2]+r[2], deep=surfaceHeight(x,z)-a.pos[1]-r[1];
+        if(deep<=0) continue;
+        touching++;
+        const nn=terrainNormal(x,z), vp=add(a.vel,qRot(a.q,cross(a.w,w.at))), vn=dot(vp,nn), stop=Math.max(0,deep-w.sag*3.2);
+        const N=Math.max(0,w.k*deep+w.k*6*stop-w.d*vn); if(N<=0) continue;
+        const g=onRunway(x,z)?GRIP.runway:GRIP.grass, turn=w.steer*steer, t=turn?Math.sin(turn):0, tc=turn?Math.cos(turn):1;
+        let fx=f[0]*tc-f[2]*t, fz=f[2]*tc+f[0]*t; let F=sub([fx,f[1],fz],mul(nn,dot([fx,f[1],fz],nn))); F=norm(F); const R=cross(F,nn);
+        const vf=dot(vp,F), vs=dot(vp,R), most=g.side*N;
+        let along=-N*(g.roll+(a.brake?g.brake*w.brake:0))*Math.tanh(vf/.25), side=w.castor&&!w.steer?0:-most*Math.tanh(vs/(.13*Math.abs(vf)+.3));
+        const all=Math.hypot(along,side); if(all>most){ along*=most/all; side*=most/all; }
+        push(w.at,add(mul(nn,N),add(mul(F,along),mul(R,side))));
+        sinkAt=Math.max(sinkAt,-vn);
+      }
+      // the rest of the plane meeting the ground: a light scrape slides, a hard knock is a crash
+      for(const part in s.hull) for(const p of s.hull[part]){
+        if(a.lost.size&&part==='wing'&&a.lost.has(p[0]<0?'wingL':'wingR')) continue;
+        const r=qRot(a.q,p), x=a.pos[0]+r[0], z=a.pos[2]+r[2], deep=surfaceHeight(x,z)-a.pos[1]-r[1]; if(deep<=0) continue;
+        const nn=terrainNormal(x,z), vp=add(a.vel,qRot(a.q,cross(a.w,p))), vn=dot(vp,nn), vt=sub(vp,mul(nn,vn)), st=len(vt);
+        if(-vn>SCRAPE[part]||(part!=='tail'&&st>12)||deep>.6) hull=hull||part;
+        const N=Math.max(0,W*9*deep-W*.35*vn); push(p,add(mul(nn,N),mul(vt,-.45*N*Math.tanh(st/.5)/(st||1))));
+      }
+    }
+    Fw[1]-=W;
+    for(let i=0;i<3;i++) a.vel[i]+=Fw[i]/m*h;
+    const [p,q,r]=a.w;
+    a.w[0]+=(M[0]-(I[2]-I[1])*q*r)/I[0]*h; a.w[1]+=(M[1]-(I[0]-I[2])*r*p)/I[1]*h; a.w[2]+=(M[2]-(I[1]-I[0])*p*q)/I[2]*h;
+    a.accY=Fw[1]/m;
+    a.q=qNorm(qMul(a.q,[a.w[0]*h/2,a.w[1]*h/2,a.w[2]*h/2,1]));
+    for(let i=0;i<3;i++) a.pos[i]+=a.vel[i]*h;
+  }
+  a.gload=up/W; a.margin=AERO.margin; { const uneven=(AERO.load[0]-AERO.load[1])/W; a.wing=[a.gload+uneven,a.gload-uneven]; }
+  settle(a,dt,touching,sinkAt,hull,G);
+}
+const SCRAPE={nose:.9,tail:2.2,wing:1,belly:1.6,roof:.4};         // how hard each part can touch before it breaks, in metres a second
+
+// what the pilot's hands do to the surfaces, and the help that Standard gives
+function pilot(a,c,at,V,rho,real,dt){
+  const s=a.def.shape, ctl=a.ctl, q=.5*rho*V*V, heavy=clamp((s.feel||2000)/Math.max(q,1),.12,1);       // the faster it goes, the harder the surfaces are to move
+  let e=ctl.pitch<0?ctl.pitch*(.42+.5*clamp((1700-q)/1100,0,1)):ctl.pitch, l=ctl.roll, r=ctl.yaw;      // a hard push at speed would lift the pilot out of the seat and bend the wings
+  if(real){
+    const rig=rigOf(a.def); c.elev=clamp(a.trim+e*heavy,-1,1); c.ail=l*Math.max(heavy,.3)+rig.ail; c.rud=r*Math.max(heavy,.25)+rig.rud;
+  } else {
+    // Standard: let go of the stick and the nose stays where it was left, the rudder keeps the turn tidy, and a stall is met half way
+    const free=Math.abs(e)<.05&&a.airTime>.5;
+    if(free){ if(a.hold===null) a.hold=clamp(at.pitch+a.w[0]*.25,-.6,.5); a.hold-=Math.max(0,.12-a.margin)*2.5*dt; const want=clamp((a.hold-at.pitch)*2.2,-.35,.35)/Math.max(.35,Math.cos(at.roll)); a.trim=clamp(a.trim+(want-a.w[0])*.9*heavy*dt,-.9,.9); e=clamp((want-a.w[0])*1.1,-.7,.7); }
+    else { a.hold=null; if(!a.onGround) a.trim=clamp(a.trim+e*.16*clamp((1700-q)/1100,.1,1)*dt,-.9,.9); }        // the trim follows the hand, less so at speed
+    const near=clamp((.045-a.margin)*9,0,.75); if(!a.onGround&&near>0){ e=Math.min(e,1)-near*(1+Math.max(0,e)); }
+    c.elev=clamp(a.trim+e*heavy,-1,1);
+    c.ail=clamp(l*Math.max(heavy,.35)+(Math.abs(l)<.05&&!a.onGround?clamp(a.w[2]*.6,-.3,.3):0),-1,1);
+    c.rud=clamp(r+(a.onGround||Math.abs(r)>.05?0:clamp(a.slip*2.4,-.8,.8)),-1,1);
+  }
+}
+
+/* ---------- rules the plane obeys ---------- */
+const handling=a=>a===S?rules.handling:a.handling||'easy';
+const modern=a=>!!a.def.shape&&(a.broken||handling(a)==='standard'||handling(a)==='real');
+const KNOCKS={nose:'You hit nose first.',tail:'The tail hit the ground.',wing:'A wingtip hit the ground.',belly:'You came down on the belly.',roof:'You hit the ground upside down.'};
+// landings, crashes and the ground, with the same rules as the Easy model
+function settle(a,dt,touching,sink,hull,G){
+  const [x,y,z]=a.pos, terr=terrainHeight(x,z), ground=Math.max(0,terr), high=y-ground-G.height, rw=onRunway(x,z), slope=slopeAt(x,z), T=a.def.landing, slow=slowOnGround(a);
+  if(terr<.1 && high<1 && slow) return bump(a,'water');
+  if(slope>.45 && high<1 && slow && !rw) return bump(a,'slope');
+  if(y<ground+.3) hull=hull||'roof';
+  if(touching||hull){
+    if(terr<.5 && !slow) return crash(a,'You hit the water.','water');
+    if(!a.onGround && a.airTime>.4){
+      if(sink>T.crashSink) return crash(a,'You dived into the ground.');
+      if(sink>hardest(a)) return crash(a,'You touched down at '+Math.round(sink*196.85)+' feet per minute, too hard for the gear.');
+    }
+    if(hull) return crash(a,KNOCKS[hull]);
+    if(!rw && slope>.16 && !slow) return crash(a,'You flew into the hillside.');
+    if(!a.onGround && a.flown && a.airTime>1.5) touchdown(a,-sink,rw);
+    a.onGround=true; a.airTime=0;
+  } else if(high>.1||!a.onGround){
+    if(high>.1) a.onGround=false;
+    a.airTime+=dt; if(a.airTime>2 && high>8) a.flown=true;
+  }
+  stopped(a,high);
+  if(a.crashed) return;
+  collide(a);
+  if(a.crashed) return;
+  if(a.airTime>.6) a.safe=null;
+  if(a.onGround && terr>=.1 && slope<=.45) a.safe={pos:[...a.pos],q:[...a.q]};
+  const V=len(a.wind?sub(a.vel,a.wind):a.vel);
+  a.stall=!a.onGround && a.margin<.04 && V>5;
+  strain(a,shown(a),a.wing[0],a.wing[1],dt);
+}
+// Put a plane at the start of a flight into balance: trimmed for its speed, or standing on its wheels
+function ready(a,gamma){
+  const d=a.def, V=len(a.vel);
+  a.trim=0; a.hold=null; a.holdStick=0;
+  if(V<5){ const G=gearOf(d); if(G.rest) a.q=qMul(a.q,qAxis(1,0,0,G.rest)); a.pos[1]+=G.height-d.gearHeight; a.trim=takeoffTrim(a); return; }
+  const t=steady(d,{speed:V,height:a.pos[1],flaps:a.flaps,climb:gamma,mass:massOf(a)});
+  if(!t.ok) return;
+  const hdg=attitude(a.q).hdg; a.q=qEuler(hdg,t.alpha+gamma,0); a.trim=t.elev; a.thr=clamp(t.thr,0,1);
+}
+const takeoffTrim=a=>{ const t=steady(a.def,{speed:a.def.speeds.liftOff*1.2/KT,flaps:a.flaps,thr:1,mass:massOf(a)}); return t.ok?t.elev:0; };
+// changing the handling in the middle of a flight: take over at the speed and attitude it has now
+function takeOver(a){
+  if(!modern(a)||a.crashed) return;
+  a.hold=null; a.air=null;
+  if(a.onGround){ const G=gearOf(a.def), at=attitude(a.q); if(at.pitch<G.rest*.5){ a.q=qEuler(at.hdg,G.rest,0); a.pos[1]+=G.height-a.def.gearHeight; } }
+  const V=len(a.wind?sub(a.vel,a.wind):a.vel), t=V>20&&!a.onGround?steady(a.def,{speed:V,height:a.pos[1],flaps:a.flaps,thr:a.thr,mass:massOf(a)}):null;
+  a.trim=t?(t.ok?clamp(t.elev,-.8,.8):0):takeoffTrim(a);
+}
+
+/* ---------- fuel, failures, and breaking ---------- */
+const refuel=a=>{ a.fuel=fuelOf(a.def); if(a.out==='fuel') a.out=''; };
+// a flight on Hard or Expert starts with enough for about 25 minutes of cruising
+const ration=a=>{ const s=a.def.shape; return Math.min(s.fuel,s.props.reduce((p,q)=>p+q.power,0)/1000*.65*s.burn*25/60); };
+function setFailure(from=0){
+  const r=rules.failures; game.failAt=r==='never'?0:Math.random()<(r==='rare'?.06:.2)?from+20+Math.random()*220:0;
+  if(!from&&rules.fuel==='burns'&&S.def.shape) S.fuel=ration(S);
+}
+function engines(a,dt){
+  const s=a.def.shape; if(!s) return;
+  if(a===S&&game.failAt&&!a.out&&a.time>game.failAt&&rules.failures!=='never'&&!a.onGround){ game.failAt=0; a.out='failed'; toast('Engine failure \u00b7 find somewhere to land'); }
+  if(a!==S||rules.fuel!=='burns'){ if(a.out==='fuel') a.out=''; return; }
+  if(a.out) return;
+  const kw=s.props.reduce((p,q)=>p+q.power,0)/1000;
+  const before=a.fuel, low=ration(a)*.2; a.fuel=Math.max(0,a.fuel-(.06+.94*a.thr)*kw*s.burn/3600*dt);
+  if(a===S&&before>low&&a.fuel<=low) toast('Fuel is low \u00b7 land soon');
+  if(a.fuel<=0){ a.out='fuel'; if(a===S) toast('Out of fuel \u00b7 find somewhere to land'); }
+}
+// Too fast, or pulling too hard. v: the speed the instruments show; l and r: what each wing carries, in times the plane's weight
+function strain(a,v,l,r,dt){
+  const s=a.def.shape; a.over=''; if(!s||a!==S||a.broken||rules.strain==='off'||a.onGround) return;
+  const fast=v*KT/s.limits.speed, [lo,hi]=s.limits.g, pull=Math.max(l/hi,r/hi,l/lo,r/lo);
+  if(fast>1) a.over='TOO FAST'; else if(pull>1) a.over='TOO HARD';
+  if(rules.strain!=='damage') return;
+  a.strain=Math.max(0,a.strain+(fast>1.05?(fast-1.05)*3:0)*dt+(pull>1.1?(pull-1.1)*1.6:0)*dt-(fast<1&&pull<1?.02*dt:0));
+  if(pull>1.5||a.strain>1) breakOff(a,Math.max(l/hi,l/lo)>Math.max(r/hi,r/lo)?'L':'R');
+}
+// a wing comes off, with everything fixed to it
+function breakOff(a,side){
+  const gone=a.model.names.filter(n=>new RegExp('^(wing|ail|flap|slat|strut|spoil|tip)\\w*'+side+'$').test(n));
+  a.broken=true; a.air=null; a.over=''; for(const n of gone) a.lost.add(n);
+  FX.shed(a,gone); sound.clank(a.pos,1.4); if(a===S) toast('A wing broke off');
+}
+
 /* ================= input ================= */
 const keys={};
-const touch={x:0,y:0,active:false,rud:0,brake:false};
+const touch={x:0,y:0,active:false,rud:0,brake:false,trim:0};
 const $=id=>document.getElementById(id);
 let paused=true, started=false;
 
@@ -2046,6 +2493,8 @@ drag($('thr'), e=>{ const r=$('thr').getBoundingClientRect(); if(!S.crashed) S.t
 function hold(id,on,off){ const el=$(id); drag(el,()=>{ el.classList.add('on'); on(); },()=>{ el.classList.remove('on'); off(); }); }
 hold('rudL',()=>touch.rud=-1,()=>touch.rud=0);
 hold('rudR',()=>touch.rud=1,()=>touch.rud=0);
+hold('trmU',()=>touch.trim=1,()=>touch.trim=0);
+hold('trmD',()=>touch.trim=-1,()=>touch.trim=0);
 hold('bBrake',()=>touch.brake=true,()=>touch.brake=false);
 tap('bFlapD',()=>setFlaps(1));
 tap('bFlapU',()=>setFlaps(-1));
@@ -2058,7 +2507,7 @@ function readControls(dt){
   const k=c=>keys[c]?1:0;
   let tp=k('ArrowDown')-k('ArrowUp'), tr=k('ArrowRight')-k('ArrowLeft'), ty=k('KeyD')-k('KeyA');
   let brake=!!(keys.KeyB||keys.Space||touch.brake);
-  let thr=k('KeyW')-k('KeyS');
+  let thr=k('KeyW')-k('KeyS'), trim=k('KeyT')-k('KeyG')+touch.trim;
   const expo=v=>Math.sign(v)*Math.pow(Math.abs(v),1.5);
   let direct=false;
   if(touch.active){ tp=expo(touch.y); tr=expo(touch.x); direct=true; }
@@ -2074,11 +2523,13 @@ function readControls(dt){
     if(std && dz(pad.axes[3])) thr=-dz(pad.axes[3]);
     if(std && pad.buttons[4]&&pad.buttons[4].pressed) ty=-1;
     if(std && pad.buttons[5]&&pad.buttons[5].pressed) ty=1;
+    if(std) trim+=(pad.buttons[13]&&pad.buttons[13].pressed?1:0)-(pad.buttons[12]&&pad.buttons[12].pressed?1:0);      // the cross: down is nose up, like the stick
     if(pad.buttons[0]&&pad.buttons[0].pressed) brake=true;
   }
   const move=(c,t)=>{ const rate=direct?12:(t===0||t*c<0?6:2.6); return c+clamp(t-c,-rate*dt,rate*dt); };
   ctl.pitch=move(ctl.pitch,tp); ctl.roll=move(ctl.roll,tr); ctl.yaw=move(ctl.yaw,ty);
   if(!S.crashed) S.thr=clamp(S.thr+thr*.55*dt,0,1);
+  if(trim&&modern(S)&&rules.handling==='real') S.trim=clamp(S.trim+clamp(trim,-1,1)*.14*dt,-.9,.9);
   S.brake=brake;
 }
 
@@ -2113,9 +2564,9 @@ const sound={
   update(){
     if(!this.ac) return;
     const t=this.ac.currentTime, V=len(S.vel||[0,0,0]), live=!paused&&!S.crashed;
-    const f=38+S.thr*62+V*.25;
+    const on=S.out?0:1, f=38*(.4+.6*on)+S.thr*62*on+V*.25;
     this.o1.frequency.setTargetAtTime(f,t,.1); this.o2.frequency.setTargetAtTime(f*.503,t,.1);
-    this.eg.gain.setTargetAtTime(live?.14+S.thr*.2:0,t,S.crashed?.02:.1);
+    this.eg.gain.setTargetAtTime(live?on?.14+S.thr*.2:.02:0,t,S.crashed?.02:on?.1:.5);
     this.wg.gain.setTargetAtTime(live?Math.min(.5,V*V/14000):0,t,.1);
     this.hg.gain.setTargetAtTime(live&&S.stall&&(S.time*5%1)<.55?.12:0,t,.01);
     const near=menuOpen?[]:FX.wrecks.filter(w=>w.fires.some(x=>x.fade>.1)).map(w=>this.dist(w.impact));      // the closest burning wreck
@@ -2220,6 +2671,10 @@ function minimap(at,target){
   g.restore();
   g.strokeStyle='rgba(255,255,255,.8)'; g.lineWidth=2.5; g.beginPath(); g.arc(cx,cy,r,0,7); g.stroke();
   g.fillStyle='#ffd23f'; g.strokeStyle='#111'; g.lineWidth=1.2; g.beginPath(); g.moveTo(cx,cy-11); g.lineTo(cx+9,cy+10); g.lineTo(cx,cy+5); g.lineTo(cx-9,cy+10); g.closePath(); g.fill(); g.stroke();
+  if(weather.on){      // the blue arrow blows the way the wind does
+    const a=weather.from-at.hdg, x=cx+Math.sin(a)*(r-9), y=cy-Math.cos(a)*(r-9); g.save(); g.translate(x,y); g.rotate(a+Math.PI);
+    g.fillStyle='#8fe3ff'; g.strokeStyle='#08263a'; g.lineWidth=1.5; g.beginPath(); g.moveTo(0,-15); for(const [u,v] of [[6,-3],[2,-3],[2,8],[-2,8],[-2,-3],[-6,-3]]) g.lineTo(u,v); g.closePath(); g.stroke(); g.fill(); g.restore();
+  }
   const nx=cx-Math.sin(at.hdg)*(r-10), ny=cy-Math.cos(at.hdg)*(r-10);
   g.fillStyle='#0c1b30'; g.beginPath(); g.arc(nx,ny,9,0,7); g.fill(); g.fillStyle='#fff'; g.font='800 12px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('N',nx,ny+.5);
 }
@@ -2280,25 +2735,26 @@ function pointer(p,label){
 /* ---------- the one instruction shown at the top ---------- */
 function coaching(ias,agl,ap){
   const t=document.body.classList.contains('touching'), kn=S.def.speeds;
-  const c=(title,msg,keys='')=>({title,msg,keys});
-  if(S.landing && !S.landing.shown && S.onGround && S.thr<.8) return c('Touched down','Slow to a stop',t?'':hint(['S'],'power off')+hint(['Space'],'brake'));
+  const c=(title,msg,keys='',tip='')=>({title,msg,keys,tip});
+  if(S.out && !S.onGround) return c(S.out==='fuel'?'Out of fuel':'Engine failure','Glide at '+kn.approach+' knots and land',FLY,'Pick a runway or a flat field now, and do not pull up to stretch the glide.');
+  if(S.landing && !S.landing.shown && S.onGround && S.thr<.8) return c('Touched down','Slow to a stop',t?'':hint(['S'],'power off')+hint(['Space'],'brake'),'Hold the brake, and steer with small taps.');
   if(S.onGround){
     const name=game.mode==='rings' && game.ring<RINGS.length?'Ring course':'Takeoff';
-    if(S.thr<.8) return c(name+' · step 1 of 3',t?'Slide POWER to the top':'Full power',t?'':hint(['W'],'hold'));
-    if(ias<kn.liftOff) return c(name+' · step 2 of 3','Stay on the runway',t?'':hint(['A','D'],'steer'));
-    return c(name+' · step 3 of 3',t?'Pull the stick down to lift off':'Lift off now',t?'':hint(['↓'],'pull up'));
+    if(S.thr<.8) return c(name+' · step 1 of 3',t?'Slide POWER to the top':'Full power',t?'':hint(['W'],'hold'),'The plane rolls by itself once it has power.');
+    if(ias<kn.liftOff) return c(name+' · step 2 of 3','Stay on the runway',t?'':hint(['A','D'],'steer'),'Small taps keep it on the white line.');
+    return c(name+' · step 3 of 3',t?'Pull the stick down to lift off':'Lift off now',t?'':hint(['↓'],'pull up'),'A gentle pull is enough. Let go once it climbs.');
   }
   if(game.mode==='crash') return c('Crash test','Brace for impact');
   const slow=ias<kn.addPower, fast=ap && ap.dist<2500 && ias>kn.approachFast;
-  if(game.mode==='rings' && game.ring<RINGS.length) return c(`Ring ${game.ring+1} of ${RINGS.length} · ${fmt(game.ringStart==null?0:S.time-game.ringStart)}`,slow?'Too slow: add power':'Fly through the yellow ring',slow?hint(['W'],'more power'):FLY);
-  if(ap && agl<14 && ap.dist<500) return c('Touchdown',t?'Power off, pull gently':'Power off, ease the nose up',t?'':hint(['S'],'power off')+hint(['↓'],'gently'));
+  if(game.mode==='rings' && game.ring<RINGS.length) return c(`Ring ${game.ring+1} of ${RINGS.length} · ${fmt(game.ringStart==null?0:S.time-game.ringStart)}`,slow?'Too slow: add power':'Fly through the yellow ring',slow?hint(['W'],'more power'):FLY,'Turn toward the next ring before you reach this one.');
+  if(ap && agl<14 && ap.dist<500) return c('Touchdown',t?'Power off, pull gently':'Power off, ease the nose up',t?'':hint(['S'],'power off')+hint(['↓'],'gently'),'Hold it just above the runway and let it settle.');
   if(game.mode==='landing' || (ap && (game.mode!=='takeoff' || S.time>40))){
-    if(ap) return c(`Landing · ${km(Math.max(ap.dist,0))} to go`, slow?'Too slow: add power':fast?'Too fast: less power':'Fly through the green gates', slow?hint(['W'],'more power'):fast?hint(['S'],'less power'):FLY);
-    return c('Landing','Line up with the runway',FLY);
+    if(ap) return c(`Landing · ${km(Math.max(ap.dist,0))} to go`, slow?'Too slow: add power':fast?'Too fast: less power':'Fly through the green gates', slow?hint(['W'],'more power'):fast?hint(['S'],'less power'):FLY,'Keep the gates in the middle and the speed near '+(kn.approach-7)+' knots. Flaps help you slow down.');
+    return c('Landing','Line up with the runway',FLY,'Follow the yellow arrow. Turn wide and come in from a few kilometres out.');
   }
   if(game.mode==='rings') return c('Course complete · '+fmt(game.ringTime||0),'Now land back on a runway',FLY);
-  if(game.mode==='takeoff' && S.time<60 && agl<150) return c('Airborne','Climb gently, keep above '+kn.liftOff+' knots',FLY);
-  if(S.time<9) return c(game.mode==='free'?'Free flight':'Airborne','Explore the island',FLY);
+  if(game.mode==='takeoff' && S.time<60 && agl<150) return c('Airborne','Climb gently, keep above '+kn.liftOff+' knots',FLY,'If it slows down, lower the nose a little.');
+  if(S.time<9) return c(game.mode==='free'?'Free flight':'Airborne','Explore the island',FLY,'White lines on the map are runways. Fly toward one to practise a landing.');
   return null;
 }
 
@@ -2311,7 +2767,8 @@ function drawHud(){
   const toasting=performance.now()<toastUntil;
   show('toast',toasting); if(toasting) put('toast',toastMsg);
   if(S.crashed) return;
-  const at=attitude(S.q), V=len(S.vel), ias=V*KT;
+  const at=attitude(S.q), ias=shown(S)*KT, full=rules.help==='full'||rules.help==='tips', bare=rules.help==='none';
+  if(ui.help!==rules.help){ ui.help=rules.help; root.classList.toggle('quiet',!full); root.classList.toggle('bare',bare); root.classList.toggle('tips',rules.help==='tips'); }
   const agl=Math.max(0,S.pos[1]-surfaceHeight(S.pos[0],S.pos[2])-S.def.gearHeight), vs=S.vel[1]*196.85;
   const ap=approach(at);
   const landingNow=ap && (game.mode==='landing' || (game.mode==='rings'?game.ring>=RINGS.length:game.mode==='free'||S.time>40));
@@ -2320,24 +2777,30 @@ function drawHud(){
   let target=null, label='';
   if(game.mode==='rings' && game.ring<RINGS.length){
     const g=RINGS[game.ring]; target=g.p; label='Ring '+km(len(sub(g.p,S.pos)));
-    pointer([g.p[0],g.p[1]+g.R+4,g.p[2]],km(len(sub(g.p,S.pos))));
+    if(full) pointer([g.p[0],g.p[1]+g.R+4,g.p[2]],km(len(sub(g.p,S.pos))));
   } else {
     const best=nearestField(S.pos);
     const aimEnd=ap?ap.aim:null, port=ap?ap.ap:game.mode==='landing'?fieldById(DATA.world.starts.landing.field):best;
     target=aimEnd!=null?runwayPoint(port,aimEnd,0,port.elev):[port.x,port.elev,port.z];
     const d=Math.hypot(target[0]-S.pos[0],target[2]-S.pos[2]);
     label=port.label+' runway '+km(d);
-    if(!S.onGround){
+    if(!S.onGround&&full){
       if(landingNow){ gates(ap); if(d>350){ const q=project([target[0],port.elev,target[2]]); if(q[2]>0 && q[0]>60 && q[0]<W-60) tag(q[0],q[1]-Math.min(46,9000/d+14),'RUNWAY','#fff','#0c1b30'); } }
       else if(game.mode==='landing' && d>350) pointer([target[0],port.elev+30,target[2]],'Runway');
     }
   }
-  minimap(at,target); put('mapLbl',label);
+  if(!bare) minimap(at,full?target:null); put('mapLbl',label);
+  // what the chosen difficulty adds: fuel, wind and trim
+  const sys=[];
+  if(rules.fuel==='burns'&&S.def.shape){ const left=Math.round(S.fuel/ration(S)*100), txt='Fuel '+left+'%'; sys.push(left<20?'<b>'+txt+'</b>':txt); }
+  if(weather.on) sys.push('Wind '+String(Math.round(weather.from/DEG/10)*10%360).padStart(3,'0')+'° '+Math.round(weather.speed*KT)+' kt');
+  if(rules.handling==='real'){ const t=Math.round(S.trim*100); sys.push('Trim '+(t>0?'▲ '+t:t<0?'▼ '+-t:'0')+(document.body.classList.contains('touching')?'':' (T / G)')); }
+  put('sys',sys.join('<br>'),'innerHTML');
 
   // coach card
-  const msg=coaching(ias,agl,ap);
+  const msg=full?coaching(ias,agl,ap):null;
   show('coach',!!msg);
-  if(msg){ put('coachTitle',msg.title); put('coachMsg',msg.msg); put('coachKeys',msg.keys,'innerHTML'); }
+  if(msg){ put('coachTitle',msg.title); put('coachMsg',msg.msg); put('coachKeys',msg.keys,'innerHTML'); put('coachTip',rules.help==='tips'?msg.tip:''); }
 
   // speed, with a plain verdict
   const kn=S.def.speeds, [lo,top]=kn.scale, per=(top-lo)/100, approaching=game.mode==='landing'||landingNow, hi=approaching?kn.approach:kn.cruise, zone=S.plane+hi;
@@ -2361,7 +2824,7 @@ function drawHud(){
 
   // power and flaps
   const pc=Math.round(S.thr*100), flaps=S.def.flaps[S.flaps].deg;
-  put('powLbl',`Power ${pc}%`+(S.brake?' · brake on':'')+(assist?'':' · no assist'));
+  put('powLbl',`Power ${pc}%`+(S.brake?' · brake on':'')+(rules.handling!=='easy'||assist?'':' · no assist'));
   put('flapLbl',`Flaps ${flaps}°  (F / V)`);
   $('powFill').style.width=pc+'%';
   $('thrFill').style.height=(S.thr*100)+'%';
@@ -2369,8 +2832,12 @@ function drawHud(){
 
   // warnings
   let warn='';
-  const sink=-S.vel[1];
-  if(S.stall) warn=document.body.classList.contains('touching')?'STALL<small>Push the stick up</small>':'STALL<small>Press ↑ to lower the nose</small>';
+  const sink=-S.vel[1], touching=document.body.classList.contains('touching'), turn=S.w[1];
+  if(bare);
+  else if(S.broken) warn='BROKEN WING';
+  else if(modern(S) && !S.onGround && S.alpha>.3 && Math.abs(turn)>.7) warn='SPIN<small>'+(touching?'Power off, stick up, RUD '+(turn<0?'◀':'▶'):'Power off, hold ↑ and '+(turn<0?'A':'D'))+'</small>';
+  else if(S.over) warn=S.over+'<small>'+(S.over==='TOO FAST'?'Less power, raise the nose gently':'Ease off the stick')+'</small>';
+  else if(S.stall) warn=document.body.classList.contains('touching')?'STALL<small>Push the stick up</small>':'STALL<small>Press ↑ to lower the nose</small>';
   else if(!S.onGround && game.mode!=='crash' && sink>5 && agl/sink<4.5 && !(ap && ap.dist<600 && sink<7)) warn='PULL UP';
   show('warn',!!warn); if(warn) put('warn',warn,'innerHTML');
 }
@@ -2378,7 +2845,7 @@ function drawHud(){
 /* ================= menus ================= */
 let toastMsg='', toastUntil=0, menuOpen=true, resultTimer=0;
 function toast(t){ toastMsg=t; toastUntil=performance.now()+2600; }
-const overlay=(menu,result)=>{ $('menu').classList.toggle('hidden',!menu); $('result').classList.toggle('hidden',!result); document.body.classList.toggle('menuopen',menu||result); };
+const overlay=(menu,result)=>{ $('custom').classList.add('hidden'); $('menu').classList.toggle('hidden',!menu); $('result').classList.toggle('hidden',!result); document.body.classList.toggle('menuopen',menu||result); };
 function openMenu(){
   paused=true; menuOpen=true; overlay(true,false);
   const canResume=started&&!S.crashed;
@@ -2390,8 +2857,12 @@ function start(mode){
   if(mode==='crash') toast('Crash test · hold on');
   for(const k in keys) if(k!=='KeyR') keys[k]=false;
 }
-function showResult(title,msg,canContinue){
+function showResult(title,msg,canContinue,score){
   $('rTitle').textContent=title; $('rText').textContent=msg;
+  $('rScore').textContent=score||''; $('rScore').hidden=!score;
+  // three crashes in a row: offer an easier setting, once, and leave the choice to the player
+  const offer=!canContinue && crashes>=3 && rankOf(rules)>0 && !saved.get('offered',false), b=$('rEasier'); b.hidden=!offer;
+  if(offer){ const to=LEVELS[rankOf(rules)-1]; saved.set('offered',true); b.textContent='Try it on '+LEVEL_NAMES[to]; b.onclick=()=>{ b.blur(); chooseLevel(to); crashes=0; start(game.mode); }; }
   $('rCont').classList.toggle('hidden',!canContinue);
   $('result').classList.toggle('low',!canContinue);
   if(!canContinue) setTimeout(()=>{ if(S.crashed) toast(document.body.classList.contains('touching')?'Watching the wreck…':'Press R to fly again'); },1200);
@@ -2399,18 +2870,54 @@ function showResult(title,msg,canContinue){
   resultTimer=setTimeout(()=>{ if(menuOpen) return; if(S.crashed||canContinue){ paused=true; overlay(false,true); } }, canContinue?500:5200);
 }
 function labels(){
-  $('bAssist').textContent='Flight assist: '+(assist?'ON':'OFF');
+  $('bAssist').textContent='Flight assist: '+(assist?'ON':'OFF'); $('bAssist').hidden=rules.handling!=='easy';        // the other handling levels have their own help, or none
   $('bTime').textContent='Time: '+(TIME===DAY?'Day':'Sunset');
   $('bMute').textContent=sound.muted?'Sound off':'Sound on';
 }
-function showBest(){ const t=saved.get('rings',{})[S.plane]; $('bestRings').textContent=t>0?'Best time '+fmt(t):'Race the clock'; }
+/* ---------- difficulty ---------- */
+const LEVEL_NOTES={relaxed:'Flies level by itself and forgives mistakes. Score \u00d70.5.', normal:'Easy handling in calm air. Score \u00d71.', hard:'Wind, fuel, and wings that can break. Score \u00d71.5.', expert:'Spins, trim, any wind, and no help on screen. Score \u00d72.'};
+const countsAs=()=>{ const r=rankOf(rules); return 'Times and scores count as '+LEVEL_NAMES[LEVELS[r]]+', \u00d7'+SCORE[r]+'.'; };
+function showLevel(){
+  document.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.level===level));
+  $('levelNote').textContent=level==='custom'?countsAs():LEVEL_NOTES[level];
+  $('howTrim').hidden=rules.handling!=='real'; document.body.classList.toggle('trims',rules.handling==='real');
+  for(const k in LINES) $('set-'+k).value=String(rules[k]);
+  $('customNote').textContent=(level==='custom'?'':'The same as '+LEVEL_NAMES[level]+'. ')+countsAs()+' The easiest line decides.';
+  labels(); showBest();
+}
+// a change takes effect at once, in the middle of a flight too; the flight then counts at the lowest level it was flown at
+function changeRules(change){
+  const was=Object.assign({},rules); change();
+  saved.set('level',level); if(level==='custom') saved.set('custom',Object.assign({},rules));
+  if(started&&!S.crashed){
+    game.rank=Math.min(game.rank,rankOf(rules));
+    if(rules.wind!==was.wind) newWeather(attitude(S.q).hdg);
+    if(rules.fuel!==was.fuel){ if(rules.fuel==='burns') S.fuel=ration(S); else refuel(S); }
+    if(rules.failures!==was.failures){ if(rules.failures==='never'&&S.out==='failed') S.out=''; setFailure(S.time); }
+    if(rules.handling!==was.handling) takeOver(S);
+  }
+  showLevel();
+}
+const chooseLevel=name=>changeRules(()=>setLevel(name,saved.get('custom',{})));
+const chooseRule=(k,v)=>changeRules(()=>setRule(k,v));
+function buildRows(){
+  for(const k in LINES){
+    const row=document.createElement('label'), pick=document.createElement('select'); row.textContent=LINES[k].name; pick.id='set-'+k;
+    for(const v of new Set(LINES[k].by)) pick.add(new Option(LINES[k].say[v],v));
+    pick.onchange=()=>chooseRule(k,LINES[k].by.find(v=>String(v)===pick.value)); row.append(pick); $('rows').append(row);
+  }
+}
+function showBest(){ const t=bests('rings',rankOf(rules))[S.plane]; $('bestRings').textContent=t>0?'Best time '+fmt(t):'Race the clock'; }
 // the settings from last time; the tower view is for looking, so the game never starts in it
 function restore(){
   assist=saved.get('assist',true); sound.muted=saved.get('muted',false); if(saved.get('sunset',false)) setTime(GOLD);
-  cam.mode=saved.get('view',0)===1?1:0; labels(); showBest();
+  cam.mode=saved.get('view',0)===1?1:0; setLevel(saved.get('level','normal'),saved.get('custom',{})); showLevel();
 }
 function bindMenus(){
   document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ b.blur(); start(b.dataset.mode); });
+  buildRows();
+  document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{ b.blur(); chooseLevel(b.dataset.level); if(b.dataset.level==='custom'){ $('menu').classList.add('hidden'); $('custom').classList.remove('hidden'); } });
+  $('cDone').onclick=()=>{ $('custom').classList.add('hidden'); $('menu').classList.remove('hidden'); };
   $('bResume').onclick=e=>{ e.target.blur(); resume(); };
   $('bAssist').onclick=e=>{ assist=!assist; saved.set('assist',assist); labels(); e.target.blur(); };
   $('bTime').onclick=e=>{ setTime(TIME===DAY?GOLD:DAY); saved.set('sunset',TIME===GOLD); labels(); e.target.blur(); };
@@ -2573,9 +3080,10 @@ function drawCasters(prog,propProg,treeProg,shadowVP,focus,surf,nShards){
   prog.use().m('uVP',shadowVP).f('uEye',0,0,0);
   for(const a of aircraft) if(!a.crashed&&nearby(a,focus)) drawAircraft(prog,a.model,a.model.lods[0],mModel(a.q,a.pos),surf.get(a),a.propAng,a.lost);
   for(const w of FX.wrecks) if(Math.hypot(w.impact[0]-focus[0],w.impact[2]-focus[2])<120){ const lod=w.model.lods[0]; gl.bindVertexArray(lod.vao); for(const b of w.bodies) drawPiece(prog,w.model,lod,b.name,bodyModel(b)); }
+  for(const b of FX.loose) if(Math.hypot(b.p[0]-focus[0],b.p[2]-focus[2])<120){ const lod=b.model.lods[0]; gl.bindVertexArray(lod.vao); drawPiece(prog,b.model,lod,b.name,bodyModel(b)); }
   for(const k of parked) if(Math.hypot(k.p[0]-focus[0],k.p[2]-focus[2])<120) drawParked(prog,k);
   propProg.use().m('uVP',shadowVP);
-  drawInst(Scene.fixtures);
+  drawInst(Scene.fixtures); drawInst(Scene.socks.o);
   for(const h of Scene.houses) drawInst(h);
   if(nShards) drawInst(shardInst.o,nShards);
   treeProg.use().m('uVP',shadowVP).f('uFace',TIME.sun).f('uDir',1).f('uGrow',1).i('uWrecks',marks.n).v('uScorch',4,marks.scorch).f('uTime',T).t('uTrees',0,TEX.trees);
@@ -2594,6 +3102,7 @@ function render(dt){
   const flying=aircraft.filter(a=>!a.crashed), surf=new Map(flying.map(a=>[a,surfacesOf(a)])), mine=S.wreck;
   const inside=started&&cam.mode===1&&!S.crashed;
   const nShards=FX.wrecks.length?updateShards():0;
+  if(weather.on) turnSocks();
   marks.refresh();
 
   // ---- shadow map around the aircraft or the wreck
@@ -2645,7 +3154,7 @@ function render(dt){
 
   // buildings
   common(pProp,c.eye,sm).m('uVP',vp).f('uEmit',0).t('uAtlas',2,TEX.atlas);
-  drawInst(Scene.fixtures);
+  drawInst(Scene.fixtures); drawInst(Scene.socks.o);
   for(const h of Scene.houses) drawInst(h);
   if(nShards) drawInst(shardInst.o,nShards);
   if(game.mode==='rings' && started) RINGS.forEach((r,i)=>{
@@ -2676,11 +3185,12 @@ function render(dt){
 
   // aircraft and wreckage
   const far2=p=>Math.hypot(p[0]-c.eye[0],p[1]-c.eye[1],p[2]-c.eye[2]), paintOf=M=>pPlane.t('uTex',2,M.tex);
-  const fast=a=>started && a.thr>.18, skip=a=>new Set([...a.lost,...(fast(a)?a.model.spinning:[])]);
+  const fast=a=>started && a.thr>.18 && !a.out, skip=a=>new Set([...a.lost,...(fast(a)?a.model.spinning:[])]);
   common(pPlane,c.eye,sm).m('uVP',vp).f('uPaint',0,0,0,0).f('uChar',0).f('uHeat',0).f('uAlpha',1);
   for(const k of parked) if(Math.hypot(k.p[0]-c.eye[0],k.p[2]-c.eye[2])<2500){ const M=MODELS[k.def.model]; paintOf(M).f('uPaint',k.paint); drawParked(pPlane,k,lodFor(M,far2(k.p),c.fov)); }
   pPlane.f('uPaint',0,0,0,0);
-  if(!paused) for(const a of flying) a.propAng+=dt*(a.thr>.01?14+a.thr*60:0);
+  if(!paused) for(const a of flying) a.propAng+=dt*(a.out?Math.min(len(a.vel)*.28,16):a.thr>.01?14+a.thr*60:0);
+  for(const b of FX.loose){ const d=far2(b.p), lod=lodFor(b.model,d,c.fov); if(onScreen(5,d,c.fov)<TOO_SMALL) continue; paintOf(b.model); gl.bindVertexArray(lod.vao); drawPiece(pPlane,b.model,lod,b.name,bodyModel(b)); }
   for(const w of FX.wrecks){
     const d=far2(w.impact), lod=lodFor(w.model,d-30,c.fov); if(onScreen(60,d,c.fov)<TOO_SMALL) continue;
     paintOf(w.model); gl.bindVertexArray(lod.vao);
@@ -2707,7 +3217,7 @@ function render(dt){
     common(pProp,c.eye,sm).m('uVP',cvp).f('uEmit',0).t('uAtlas',2,TEX.atlas); drawInst(o);
     if(gaugeTick++%3===0){
       const d=S.def, rpm=d.engine.rpm;
-      drawGauges({ias:len(S.vel)*KT,alt:(S.pos[1]-d.gearHeight)*FT,vs:S.vel[1]*196.85,pitch:at.pitch,roll:at.roll,hdg:at.hdg,rpm:S.thr*rpm.power+rpm.idle+len(S.vel)*rpm.speed,flaps:d.flaps[S.flaps].deg},d.gauges);
+      drawGauges({ias:shown(S)*KT,alt:(S.pos[1]-d.gearHeight)*FT,vs:S.vel[1]*196.85,pitch:at.pitch,roll:at.roll,hdg:at.hdg,rpm:S.out?len(S.vel)*9:S.thr*rpm.power+rpm.idle+len(S.vel)*rpm.speed,flaps:d.flaps[S.flaps].deg},d.gauges);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,Cockpit.tex);
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,Cockpit.canvas); gl.generateMipmap(gl.TEXTURE_2D);
     }
@@ -2806,13 +3316,13 @@ function frame(now){
   } else acc=0;
   if(!menuOpen){ const s=timeScale(crashTime()); T+=dt*s; FX.update(dt*s,dt); }
   else if(!started) T+=dt;
-  render(dt); drawHud(); sound.update();
-  // lower the resolution if the device cannot keep up, raise it again when it can
+  // lower the resolution if the device cannot keep up, raise it again when it can. Before drawing: a resize wipes the picture
   if(raw<.5 && document.visibilityState==='visible'){
     if(raw>1/27){ slow++; fast=0; } else if(raw<1/50){ fast++; slow=Math.max(0,slow-1); }      // leaves 30 fps low-power mode alone
     if(slow>45 && scale>.55){ scale=Math.max(.55,scale*.85); slow=0; resize(); }
     if(fast>600 && scale<1){ scale=Math.min(1,scale*1.12); fast=0; resize(); }
   }
+  render(dt); drawHud(); sound.update();
   requestAnimationFrame(frame);
 }
 
@@ -2871,7 +3381,7 @@ async function boot(){
   if(missing){ $('note').textContent=missing+' could not be downloaded, so you have the '+S.def.name+'.'; $('note').hidden=false; }
   load.classList.add('hidden'); $('menu').classList.remove('hidden');
   window.frameOnce=()=>{ render(1/60); drawHud(); };
-  window.sim={S,ctl,game,aircraft,newAircraft,become,place,crash,setPlane,step,start,attitude,RINGS,FX,cam,get paused(){return paused;},set paused(v){paused=v;},setCam(m){cam.mode=m;},terrainHeight,treeChunks,solids,
+  window.sim={S,ctl,game,rules,weather,chooseLevel,chooseRule,aircraft,newAircraft,become,place,crash,setPlane,step,start,attitude,RINGS,FX,cam,get paused(){return paused;},set paused(v){paused=v;},setCam(m){cam.mode=m;},terrainHeight,treeChunks,solids,
     advance(sec){ for(let i=0;i<sec*60;i++){ const s=timeScale(crashTime()); T+=s/60; FX.update(s/60,1/60); camera(1/60); } },
     setTime(g){ setTime(g?GOLD:DAY); }, gl};
   last=performance.now(); requestAnimationFrame(frame);

@@ -1,7 +1,7 @@
 /* ================= menus ================= */
 let toastMsg='', toastUntil=0, menuOpen=true, resultTimer=0;
 function toast(t){ toastMsg=t; toastUntil=performance.now()+2600; }
-const overlay=(menu,result)=>{ $('menu').classList.toggle('hidden',!menu); $('result').classList.toggle('hidden',!result); document.body.classList.toggle('menuopen',menu||result); };
+const overlay=(menu,result)=>{ $('custom').classList.add('hidden'); $('menu').classList.toggle('hidden',!menu); $('result').classList.toggle('hidden',!result); document.body.classList.toggle('menuopen',menu||result); };
 function openMenu(){
   paused=true; menuOpen=true; overlay(true,false);
   const canResume=started&&!S.crashed;
@@ -13,8 +13,12 @@ function start(mode){
   if(mode==='crash') toast('Crash test · hold on');
   for(const k in keys) if(k!=='KeyR') keys[k]=false;
 }
-function showResult(title,msg,canContinue){
+function showResult(title,msg,canContinue,score){
   $('rTitle').textContent=title; $('rText').textContent=msg;
+  $('rScore').textContent=score||''; $('rScore').hidden=!score;
+  // three crashes in a row: offer an easier setting, once, and leave the choice to the player
+  const offer=!canContinue && crashes>=3 && rankOf(rules)>0 && !saved.get('offered',false), b=$('rEasier'); b.hidden=!offer;
+  if(offer){ const to=LEVELS[rankOf(rules)-1]; saved.set('offered',true); b.textContent='Try it on '+LEVEL_NAMES[to]; b.onclick=()=>{ b.blur(); chooseLevel(to); crashes=0; start(game.mode); }; }
   $('rCont').classList.toggle('hidden',!canContinue);
   $('result').classList.toggle('low',!canContinue);
   if(!canContinue) setTimeout(()=>{ if(S.crashed) toast(document.body.classList.contains('touching')?'Watching the wreck…':'Press R to fly again'); },1200);
@@ -22,18 +26,54 @@ function showResult(title,msg,canContinue){
   resultTimer=setTimeout(()=>{ if(menuOpen) return; if(S.crashed||canContinue){ paused=true; overlay(false,true); } }, canContinue?500:5200);
 }
 function labels(){
-  $('bAssist').textContent='Flight assist: '+(assist?'ON':'OFF');
+  $('bAssist').textContent='Flight assist: '+(assist?'ON':'OFF'); $('bAssist').hidden=rules.handling!=='easy';        // the other handling levels have their own help, or none
   $('bTime').textContent='Time: '+(TIME===DAY?'Day':'Sunset');
   $('bMute').textContent=sound.muted?'Sound off':'Sound on';
 }
-function showBest(){ const t=saved.get('rings',{})[S.plane]; $('bestRings').textContent=t>0?'Best time '+fmt(t):'Race the clock'; }
+/* ---------- difficulty ---------- */
+const LEVEL_NOTES={relaxed:'Flies level by itself and forgives mistakes. Score \u00d70.5.', normal:'Easy handling in calm air. Score \u00d71.', hard:'Wind, fuel, and wings that can break. Score \u00d71.5.', expert:'Spins, trim, any wind, and no help on screen. Score \u00d72.'};
+const countsAs=()=>{ const r=rankOf(rules); return 'Times and scores count as '+LEVEL_NAMES[LEVELS[r]]+', \u00d7'+SCORE[r]+'.'; };
+function showLevel(){
+  document.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.level===level));
+  $('levelNote').textContent=level==='custom'?countsAs():LEVEL_NOTES[level];
+  $('howTrim').hidden=rules.handling!=='real'; document.body.classList.toggle('trims',rules.handling==='real');
+  for(const k in LINES) $('set-'+k).value=String(rules[k]);
+  $('customNote').textContent=(level==='custom'?'':'The same as '+LEVEL_NAMES[level]+'. ')+countsAs()+' The easiest line decides.';
+  labels(); showBest();
+}
+// a change takes effect at once, in the middle of a flight too; the flight then counts at the lowest level it was flown at
+function changeRules(change){
+  const was=Object.assign({},rules); change();
+  saved.set('level',level); if(level==='custom') saved.set('custom',Object.assign({},rules));
+  if(started&&!S.crashed){
+    game.rank=Math.min(game.rank,rankOf(rules));
+    if(rules.wind!==was.wind) newWeather(attitude(S.q).hdg);
+    if(rules.fuel!==was.fuel){ if(rules.fuel==='burns') S.fuel=ration(S); else refuel(S); }
+    if(rules.failures!==was.failures){ if(rules.failures==='never'&&S.out==='failed') S.out=''; setFailure(S.time); }
+    if(rules.handling!==was.handling) takeOver(S);
+  }
+  showLevel();
+}
+const chooseLevel=name=>changeRules(()=>setLevel(name,saved.get('custom',{})));
+const chooseRule=(k,v)=>changeRules(()=>setRule(k,v));
+function buildRows(){
+  for(const k in LINES){
+    const row=document.createElement('label'), pick=document.createElement('select'); row.textContent=LINES[k].name; pick.id='set-'+k;
+    for(const v of new Set(LINES[k].by)) pick.add(new Option(LINES[k].say[v],v));
+    pick.onchange=()=>chooseRule(k,LINES[k].by.find(v=>String(v)===pick.value)); row.append(pick); $('rows').append(row);
+  }
+}
+function showBest(){ const t=bests('rings',rankOf(rules))[S.plane]; $('bestRings').textContent=t>0?'Best time '+fmt(t):'Race the clock'; }
 // the settings from last time; the tower view is for looking, so the game never starts in it
 function restore(){
   assist=saved.get('assist',true); sound.muted=saved.get('muted',false); if(saved.get('sunset',false)) setTime(GOLD);
-  cam.mode=saved.get('view',0)===1?1:0; labels(); showBest();
+  cam.mode=saved.get('view',0)===1?1:0; setLevel(saved.get('level','normal'),saved.get('custom',{})); showLevel();
 }
 function bindMenus(){
   document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ b.blur(); start(b.dataset.mode); });
+  buildRows();
+  document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{ b.blur(); chooseLevel(b.dataset.level); if(b.dataset.level==='custom'){ $('menu').classList.add('hidden'); $('custom').classList.remove('hidden'); } });
+  $('cDone').onclick=()=>{ $('custom').classList.add('hidden'); $('menu').classList.remove('hidden'); };
   $('bResume').onclick=e=>{ e.target.blur(); resume(); };
   $('bAssist').onclick=e=>{ assist=!assist; saved.set('assist',assist); labels(); e.target.blur(); };
   $('bTime').onclick=e=>{ setTime(TIME===DAY?GOLD:DAY); saved.set('sunset',TIME===GOLD); labels(); e.target.blur(); };
@@ -196,9 +236,10 @@ function drawCasters(prog,propProg,treeProg,shadowVP,focus,surf,nShards){
   prog.use().m('uVP',shadowVP).f('uEye',0,0,0);
   for(const a of aircraft) if(!a.crashed&&nearby(a,focus)) drawAircraft(prog,a.model,a.model.lods[0],mModel(a.q,a.pos),surf.get(a),a.propAng,a.lost);
   for(const w of FX.wrecks) if(Math.hypot(w.impact[0]-focus[0],w.impact[2]-focus[2])<120){ const lod=w.model.lods[0]; gl.bindVertexArray(lod.vao); for(const b of w.bodies) drawPiece(prog,w.model,lod,b.name,bodyModel(b)); }
+  for(const b of FX.loose) if(Math.hypot(b.p[0]-focus[0],b.p[2]-focus[2])<120){ const lod=b.model.lods[0]; gl.bindVertexArray(lod.vao); drawPiece(prog,b.model,lod,b.name,bodyModel(b)); }
   for(const k of parked) if(Math.hypot(k.p[0]-focus[0],k.p[2]-focus[2])<120) drawParked(prog,k);
   propProg.use().m('uVP',shadowVP);
-  drawInst(Scene.fixtures);
+  drawInst(Scene.fixtures); drawInst(Scene.socks.o);
   for(const h of Scene.houses) drawInst(h);
   if(nShards) drawInst(shardInst.o,nShards);
   treeProg.use().m('uVP',shadowVP).f('uFace',TIME.sun).f('uDir',1).f('uGrow',1).i('uWrecks',marks.n).v('uScorch',4,marks.scorch).f('uTime',T).t('uTrees',0,TEX.trees);
@@ -217,6 +258,7 @@ function render(dt){
   const flying=aircraft.filter(a=>!a.crashed), surf=new Map(flying.map(a=>[a,surfacesOf(a)])), mine=S.wreck;
   const inside=started&&cam.mode===1&&!S.crashed;
   const nShards=FX.wrecks.length?updateShards():0;
+  if(weather.on) turnSocks();
   marks.refresh();
 
   // ---- shadow map around the aircraft or the wreck
@@ -268,7 +310,7 @@ function render(dt){
 
   // buildings
   common(pProp,c.eye,sm).m('uVP',vp).f('uEmit',0).t('uAtlas',2,TEX.atlas);
-  drawInst(Scene.fixtures);
+  drawInst(Scene.fixtures); drawInst(Scene.socks.o);
   for(const h of Scene.houses) drawInst(h);
   if(nShards) drawInst(shardInst.o,nShards);
   if(game.mode==='rings' && started) RINGS.forEach((r,i)=>{
@@ -299,11 +341,12 @@ function render(dt){
 
   // aircraft and wreckage
   const far2=p=>Math.hypot(p[0]-c.eye[0],p[1]-c.eye[1],p[2]-c.eye[2]), paintOf=M=>pPlane.t('uTex',2,M.tex);
-  const fast=a=>started && a.thr>.18, skip=a=>new Set([...a.lost,...(fast(a)?a.model.spinning:[])]);
+  const fast=a=>started && a.thr>.18 && !a.out, skip=a=>new Set([...a.lost,...(fast(a)?a.model.spinning:[])]);
   common(pPlane,c.eye,sm).m('uVP',vp).f('uPaint',0,0,0,0).f('uChar',0).f('uHeat',0).f('uAlpha',1);
   for(const k of parked) if(Math.hypot(k.p[0]-c.eye[0],k.p[2]-c.eye[2])<2500){ const M=MODELS[k.def.model]; paintOf(M).f('uPaint',k.paint); drawParked(pPlane,k,lodFor(M,far2(k.p),c.fov)); }
   pPlane.f('uPaint',0,0,0,0);
-  if(!paused) for(const a of flying) a.propAng+=dt*(a.thr>.01?14+a.thr*60:0);
+  if(!paused) for(const a of flying) a.propAng+=dt*(a.out?Math.min(len(a.vel)*.28,16):a.thr>.01?14+a.thr*60:0);
+  for(const b of FX.loose){ const d=far2(b.p), lod=lodFor(b.model,d,c.fov); if(onScreen(5,d,c.fov)<TOO_SMALL) continue; paintOf(b.model); gl.bindVertexArray(lod.vao); drawPiece(pPlane,b.model,lod,b.name,bodyModel(b)); }
   for(const w of FX.wrecks){
     const d=far2(w.impact), lod=lodFor(w.model,d-30,c.fov); if(onScreen(60,d,c.fov)<TOO_SMALL) continue;
     paintOf(w.model); gl.bindVertexArray(lod.vao);
@@ -330,7 +373,7 @@ function render(dt){
     common(pProp,c.eye,sm).m('uVP',cvp).f('uEmit',0).t('uAtlas',2,TEX.atlas); drawInst(o);
     if(gaugeTick++%3===0){
       const d=S.def, rpm=d.engine.rpm;
-      drawGauges({ias:len(S.vel)*KT,alt:(S.pos[1]-d.gearHeight)*FT,vs:S.vel[1]*196.85,pitch:at.pitch,roll:at.roll,hdg:at.hdg,rpm:S.thr*rpm.power+rpm.idle+len(S.vel)*rpm.speed,flaps:d.flaps[S.flaps].deg},d.gauges);
+      drawGauges({ias:shown(S)*KT,alt:(S.pos[1]-d.gearHeight)*FT,vs:S.vel[1]*196.85,pitch:at.pitch,roll:at.roll,hdg:at.hdg,rpm:S.out?len(S.vel)*9:S.thr*rpm.power+rpm.idle+len(S.vel)*rpm.speed,flaps:d.flaps[S.flaps].deg},d.gauges);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,Cockpit.tex);
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,Cockpit.canvas); gl.generateMipmap(gl.TEXTURE_2D);
     }
@@ -429,13 +472,13 @@ function frame(now){
   } else acc=0;
   if(!menuOpen){ const s=timeScale(crashTime()); T+=dt*s; FX.update(dt*s,dt); }
   else if(!started) T+=dt;
-  render(dt); drawHud(); sound.update();
-  // lower the resolution if the device cannot keep up, raise it again when it can
+  // lower the resolution if the device cannot keep up, raise it again when it can. Before drawing: a resize wipes the picture
   if(raw<.5 && document.visibilityState==='visible'){
     if(raw>1/27){ slow++; fast=0; } else if(raw<1/50){ fast++; slow=Math.max(0,slow-1); }      // leaves 30 fps low-power mode alone
     if(slow>45 && scale>.55){ scale=Math.max(.55,scale*.85); slow=0; resize(); }
     if(fast>600 && scale<1){ scale=Math.min(1,scale*1.12); fast=0; resize(); }
   }
+  render(dt); drawHud(); sound.update();
   requestAnimationFrame(frame);
 }
 
@@ -494,7 +537,7 @@ async function boot(){
   if(missing){ $('note').textContent=missing+' could not be downloaded, so you have the '+S.def.name+'.'; $('note').hidden=false; }
   load.classList.add('hidden'); $('menu').classList.remove('hidden');
   window.frameOnce=()=>{ render(1/60); drawHud(); };
-  window.sim={S,ctl,game,aircraft,newAircraft,become,place,crash,setPlane,step,start,attitude,RINGS,FX,cam,get paused(){return paused;},set paused(v){paused=v;},setCam(m){cam.mode=m;},terrainHeight,treeChunks,solids,
+  window.sim={S,ctl,game,rules,weather,chooseLevel,chooseRule,aircraft,newAircraft,become,place,crash,setPlane,step,start,attitude,RINGS,FX,cam,get paused(){return paused;},set paused(v){paused=v;},setCam(m){cam.mode=m;},terrainHeight,treeChunks,solids,
     advance(sec){ for(let i=0;i<sec*60;i++){ const s=timeScale(crashTime()); T+=s/60; FX.update(s/60,1/60); camera(1/60); } },
     setTime(g){ setTime(g?GOLD:DAY); }, gl};
   last=performance.now(); requestAnimationFrame(frame);
