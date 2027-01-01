@@ -51,6 +51,8 @@ The plane and the trees were made in Blender, run from Python scripts through th
 
 The other scripts in `art/` (`terrain.py`, `paint.py`, `gas.py`, `atlas.py`) do not use Blender.
 
+Models for the planned expansion (more planes, cockpits, scenery and plants) have their own scripts and guide in [`art/blender`](art/blender/README.md), with editable files in `art/blend/`. The game does not use them yet.
+
 To run the plane scripts, from the repo root with Python 3.13:
 
     pip install bpy==5.3.1 numpy scipy pillow

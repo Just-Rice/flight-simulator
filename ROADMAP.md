@@ -1,6 +1,6 @@
 # Expansion roadmap
 
-Status: draft plan, nothing here is built yet.
+Status: draft plan. The 3D models for the planes, cockpits, scenery and plants are made (see `art/blender/README.md`), but the game doesn't use any of them yet.
 
 The goal is to grow the game from one plane on one island to a hangar of distinct aircraft over an archipelago 25 times the size, with a flight model that makes each plane feel different, difficulty settings for every skill level, and a combat mode. It should still run in a browser, work offline, and be flyable by a beginner in the first minute.
 
@@ -9,6 +9,7 @@ The goal is to grow the game from one plane on one island to a hangar of distinc
 | Phase | What players get | Size | Needs |
 | --- | --- | --- | --- |
 | 0. Foundations | Settings and best times are remembered | M | – |
+| 0b. Camera switching | Jump to any view with one key or tap, with smooth moves between them | S | – |
 | 1. Physics and difficulty | Trim, wind, real stalls and spins, proper landing gear, difficulty settings | L | 0 |
 | 2. Hangar, first 3 new planes | Bush plane, aerobatic plane, light twin | L | 1 |
 | 3. Combat | Dogfights against six kinds of enemy over Home Island | XL | 1, 2 |
@@ -17,11 +18,11 @@ The goal is to grow the game from one plane on one island to a hangar of distinc
 | 6. Weather and time | Full day and night, clouds, rain, storms, turbulence | L | 1, 4 |
 | 7. Fast and unusual planes | Glider, floatplane, turboprop, jet trainer, airliner | XL | 2, 4, 6 |
 | 8. Career and challenges | Jobs, races, landing challenges, replays, combat campaign | L | 3, 5, 7 |
-| 9. Living world and extras | Air traffic, radio, helicopter; maybe multiplayer | open | 8 |
+| 9. Living world and extras | Air traffic, radio, helicopter, a fleet of real airliners at true size; maybe multiplayer | open | 8 |
 
 Every phase ends with a version worth releasing. Sizes are relative to each other, not time estimates.
 
-**Why this order.** Physics comes before planes because every plane has to be tuned against the flight model, and changing it later would mean tuning them all again. Combat comes before the big map because propeller dogfights fit inside today's island, so it can arrive sooner. The map comes before jets because a jet would cross today's 20 km island in about 80 seconds. The full UI redesign waits until there are planes and places to choose from; until then each phase adds only the screens it needs.
+**Why this order.** Physics comes before planes because every plane has to be tuned against the flight model, and changing it later would mean tuning them all again. Combat comes before the big map because propeller dogfights fit inside today's island, so it can arrive sooner. The map comes before jets because a jet would cross today's 20 km island in about 80 seconds. Camera switching depends on nothing else, so it can ship first. The full UI redesign waits until there are planes and places to choose from; until then each phase adds only the screens it needs.
 
 ## Where the game is today
 
@@ -59,7 +60,45 @@ Good news: the flight model already runs on its own outside the browser, so it c
 
 **Done when** the game looks and flies the same as before, recorded test flights match the old version, and a dummy second plane loads from data alone.
 
-**Risk:** the art scripts depend on Blender and on intermediate files that aren't in this repo. Re-running them to recreate today's plane and island is the first task, because phases 2, 3, 4 and 7 rely on it.
+**Risk:** the island's terrain script hasn't been re-run since it was written. Recreating today's island with it is the first task, because phase 4 relies on it. The plane's script has been re-run and reproduces today's model exactly.
+
+## Step 0b: Camera switching
+
+**Goal:** change view at any moment without thinking about it or losing control of the plane.
+
+Today C steps through three views in a fixed order (chase, cockpit, tower), and each change is a hard cut. Going from tower back to cockpit takes two presses.
+
+**The views**
+
+| Key | View | Good for |
+| --- | --- | --- |
+| 1 | Chase | Everyday flying |
+| 2 | Cockpit | Instruments and landing |
+| 3 | Wing | Watching flaps, gear and scenery |
+| 4 | Tail | Lining up with a runway |
+| 5 | Fly-by | The plane passes a camera left ahead of it |
+| 6 | Tower | Watching from the nearest airfield |
+
+**Switching**
+
+- **One press:** 1 to 6 goes straight to a view. C still steps to the next one, and Shift+C steps back.
+- **Peek:** hold a number key to look through that view, let go to return to where you were.
+- **Look around:** drag with the mouse or the right stick in any view, scroll to zoom. It drifts back to centre when you let go.
+- **Touch:** tap *View* for the next one, or hold it for a strip of all six. Drag an empty part of the screen to look around and pinch to zoom.
+- **Gamepad:** one button for next view, hold it and push the stick to pick one.
+
+**How it should feel**
+
+- The camera glides to its new place in about a third of a second. Fly-by and tower cut straight there, because a glide across the map would be disorienting. Reduced motion always cuts.
+- Controls work the same in every view and keep responding during the move.
+- The camera never ends up inside a hill, a building or the plane.
+- Each plane remembers its last view. Crash and replay cameras hand back to it afterwards.
+
+Every new plane file already lists where its chase, cockpit, wing, tail and belly cameras go, so the same keys work on all of them. The helicopter has no wing view, so its key 3 uses the belly camera.
+
+**Done when** any view is one press or two taps away, switching ten times during a landing doesn't disturb the approach, and it works on keyboard, touch and gamepad.
+
+**Later phases add to this:** a target camera in phase 3, a photo mode and free camera in phase 5, and replay cameras in phase 8.
 
 ## Phase 1: Physics engine and difficulty
 
@@ -218,7 +257,7 @@ Harder enemies fly and aim better. They don't get extra health, faster planes or
 | **Atolls** | Reefs, lagoons, small strips | Floatplanes, island hopping |
 | **Dry South** | Canyons, mesas, desert | Canyon runs, low-level races |
 
-- 12 airfields, from a 300 m dirt strip to a 3 km international runway.
+- 12 airfields, from a 300 m dirt strip to an international airport. Reserve flat land there for a 3.6 km × 60 m runway, wide taxiways and large stands, because the biggest airliners in phase 9 can't be squeezed in later.
 - Map split into tiles that load around the player, with low-detail versions of everything in the distance.
 - Positions drawn relative to the camera, so graphics don't shake far from the centre.
 - Roads, rivers, towns, harbours and landmarks that help you find your way by eye.
@@ -242,7 +281,7 @@ Harder enemies fly and aim better. They don't get extra health, faster planes or
 - **Flight school:** short lessons from first takeoff to crosswind landing and stall recovery.
 - **Settings:** graphics quality, units, volume by type.
 - **Accessibility:** scalable text, colour-blind-safe warnings, reduced motion, remappable holds.
-- **More cameras:** free, fly-by, wing, and a photo mode.
+- **More cameras:** a free camera and a photo mode, added to the views from step 0b.
 
 **Done when** every screen works by touch, keyboard and gamepad on a small phone and a large monitor, and someone new can take off and land from the lessons alone.
 
@@ -265,13 +304,25 @@ Harder enemies fly and aim better. They don't get extra health, faster planes or
 
 | Plane | Character | New work |
 | --- | --- | --- |
-| **Glider** | No engine, lives on rising air | Towing or winch launch, airbrakes |
+| **Glider** | No engine, lives on rising air | Truck launch (below), winch and aerotow, airbrakes |
 | **Floatplane** | Lands on water | Floats, waves, docks |
 | **Turboprop** | Regional hauler, short runways | Turbine engine, reverse thrust, autopilot |
 | **Jet trainer** | Fast, agile, high g | Jet engine lag, effects near the speed of sound |
 | **Airliner** | Heavy, slow to respond | Large model, spoilers, autobrake, autoland |
 
-Build in that order, since each step reuses the last. With the prop fighter from phase 3, this brings the hangar to ten.
+**Getting the glider off the ground.** It has no engine, so a tow truck pulls it up to speed:
+
+1. The glider starts on the runway with the truck ahead and the rope already attached. Press W, or tap *Launch*, and the truck takes up the slack and accelerates.
+2. The player keeps the wings level with small stick movements. The truck watches the glider's airspeed and eases off by itself, so there is no speed to manage.
+3. At about 45 knots the glider lifts off. Pulling back gently turns the truck's pull into height, like a kite.
+4. Near the top a *Release* prompt appears. Space (once airborne) or a tap drops the rope. It also lets go by itself if the rope gets too steep, if the pull is too strong, or if the runway is running out.
+5. The truck brakes, turns round and drives back for the next launch.
+
+A rough simulation of a 450 kg glider on a 150 m rope gives lift-off after 10 seconds and 120 m, and release at about 140 m high after 26 seconds. The truck uses about 610 m, so it fits both of today's runways (1,400 and 900 m). That height gives nearly four minutes of gliding in still air, enough for a circuit.
+
+For longer flights, two more launches reuse the same rope: a **winch** at the far end of the runway, and an **aerotow** behind the bush plane. On *Relaxed* difficulty the game keeps the wings level during the launch and releases for you. If the rope breaks low down, landing straight ahead has to be possible, which makes a good flight school lesson.
+
+Build the planes in that order, since each step reuses the last. With the prop fighter from phase 3, this brings the hangar to ten.
 
 **Combat additions:** a jet enemy, guided missiles and flares, and ground and sea targets such as patrol boats and anti-aircraft guns.
 
@@ -302,6 +353,39 @@ Pick these individually once phase 8 is out:
 - Custom liveries and a mission editor.
 - VR headset support.
 - Multiplayer. This is the only item that needs a server, so it brings running costs, moderation and privacy duties.
+- The airliner fleet, described below.
+
+### The airliner fleet
+
+Real airliner types, each built at its true size, so they look right next to each other and next to the airport.
+
+| Airliner | Length (m) | Wingspan (m) | Height (m) | Engines |
+| --- | --- | --- | --- | --- |
+| **Airbus A220-300** * | 38.7 | 35.1 | 11.5 | 2 |
+| **Airbus A320neo** | 37.6 | 35.8 | 11.8 | 2 |
+| **Boeing 737 MAX 8** | 39.5 | 35.9 | 12.3 | 2 |
+| **Boeing 787-9** * | 62.8 | 60.1 | 17.0 | 2 |
+| **Airbus A330-900** * | 63.7 | 64.0 | 16.8 | 2 |
+| **Airbus A350-900** | 66.8 | 64.8 | 17.1 | 2 |
+| **Boeing 777-300ER** | 73.9 | 64.8 | 18.5 | 2 |
+| **Boeing 747-8** | 76.3 | 68.4 | 19.4 | 4 |
+| **Airbus A380-800** | 72.7 | 79.8 | 24.1 | 4 |
+
+Rows marked * still need checking against the manufacturer's airport planning documents. Use those documents for the outlines of all of them, not just these three numbers.
+
+**Keeping everything in proportion**
+
+- One unit in the game is one metre, for planes, buildings and vehicles alike. No plane is enlarged or shrunk to look better.
+- `art/blender/check.py` compares each airliner with this table and fails if any dimension is more than 1% out.
+- The airliner already made is 38.7 m long with a 35.2 m span, about the size of an A320 or 737. It becomes the starting point for the small ones.
+- **The airport has to grow.** The hangar made so far is 39 m wide and 12.5 m tall, and the whole terminal is 66 m long, so an A380 is wider than the terminal is long. This step adds a long terminal with separate gates, a hangar for large aircraft, taller and double jet bridges, and bigger stairs, tugs and fuel trucks.
+- **Runways and taxiways too.** An A380 at full weight needs about 3 km to take off. Plan for a 3.6 km × 60 m runway, 25 m taxiways and stands with at least 7.5 m clear on each side. Smaller airfields turn the big types away, or warn the player first.
+- Each plane sets its own camera distance, pilot eye height, wheel positions and turning circle. Taxiing a 747 should feel very different from a 737.
+- The hangar screen gets a *Compare sizes* view that lines up any planes side by side with a person and a car.
+
+**Build order:** A320neo and 737 MAX 8 first, since they fit the airport as it is. Then the large airport pieces, the A350 and 777, the four-engined 747 and A380, and finally the rest. Wings, engines, wheels and cockpits are shared between types where the real ones are similar. Each plane is its own download of about 700 KB, fetched only when chosen.
+
+**Done when** all nine pass the size check, park at a gate without touching anything, and can take off, land and taxi at the international airport.
 
 ## Rules for every phase
 
@@ -324,6 +408,7 @@ Each has a default, so work can start without waiting.
 | Main device to design for | Phone and laptop equally | Phase 0 |
 | Where the live game is published | From this repo, same web address | Phase 0 |
 | Single-file download | Keep, as a second larger build | Phase 0 |
+| Real airliner names | Real type names with invented airlines and no maker's logos; check the makers' trademark rules before release | Phase 9 |
 
 ## First steps
 
