@@ -6,7 +6,7 @@ const LEVEL_NAMES={relaxed:'Relaxed',normal:'Normal',hard:'Hard',expert:'Expert'
 const SCORE=[.5,1,1.5,2];
 const LINES={
   handling:{name:'Handling', by:['level','easy','standard','real'], say:{level:'Easy, levels itself',easy:'Easy',standard:'Standard',real:'Realistic'}},
-  landing:{name:'Hardest landing', by:[1400,1080,800,600], say:{1400:'1,400 ft/min',1080:'1,080 ft/min',800:'800 ft/min',600:'600 ft/min'}},
+  landing:{name:'Hardest landing', by:[1400,1080,800,700], say:{1400:'1,400 ft/min',1080:'1,080 ft/min',800:'800 ft/min',700:'700 ft/min'}},
   trees:{name:'Clipping a tree', by:['bounce','crash','crash','crash'], say:{bounce:'Bounce off',crash:'Crash'}},
   help:{name:'On-screen help', by:['tips','full','warnings','none'], say:{tips:'Full, with tips',full:'Full',warnings:'Warnings only',none:'Wing danger only'}},
   strain:{name:'Too fast or too hard', by:['off','warn','damage','damage'], say:{off:'Ignored',warn:'Warning only',damage:'Breaks the plane'}},
@@ -22,6 +22,7 @@ const rankOf=r=>Math.min(...Object.entries(LINES).map(([k,l])=>l.by.lastIndexOf(
 function setLevel(name,own){
   level=LEVELS.includes(name)||name==='custom'?name:'normal';
   const base=rulesFor(level==='custom'?NORMAL:LEVELS.indexOf(level));
+  if(own&&own.landing===600) own={...own,landing:700};          // what Expert allowed before
   if(level==='custom') for(const k in LINES) if(own&&LINES[k].by.includes(own[k])) base[k]=own[k];
   Object.assign(rules,base);
 }

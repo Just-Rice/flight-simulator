@@ -1,6 +1,6 @@
 # Expansion roadmap
 
-Status: phases 0 and 1 are live, and phase 2 is built and tested but not live yet. The 3D models for all later planes, cockpits, scenery and plants are made too (see `art/blender/README.md`).
+Status: phases 0, 1 and 2 are live. Phase 3 is next. The 3D models for all later planes, cockpits, scenery and plants are made too (see `art/blender/README.md`).
 
 The goal is to grow the game from one plane on one island to a hangar of distinct aircraft over an archipelago 25 times the size, with a flight model that makes each plane feel different, difficulty settings for every skill level, and a combat mode. It should still run in a browser, work offline, and be flyable by a beginner in the first minute.
 
@@ -129,7 +129,7 @@ One choice at the start sets everything, and *Custom* lets players change each l
 | Setting | Relaxed | Normal | Hard | Expert |
 | --- | --- | --- | --- | --- |
 | Handling | Easy, levels itself | Easy | Standard | Realistic |
-| Hardest landing you survive | 1,400 ft/min | 1,080 ft/min (today) | 800 ft/min | 600 ft/min |
+| Hardest landing you survive | 1,400 ft/min | 1,080 ft/min (today) | 800 ft/min | 700 ft/min |
 | Clipping a tree | Bounce off | Crash | Crash | Crash |
 | On-screen help | Full, plus extra tips | Full | Warnings only | Only when a wing is about to break |
 | Overspeed and over-stress | Off | Warning only | Damage | Damage |
@@ -154,7 +154,7 @@ One choice at the start sets everything, and *Custom* lets players change each l
 
 ## Phase 2: Hangar and first three planes
 
-**Status:** built and tested, not live yet. Still to do: try it on a real phone.
+**Status:** live. Still to do: try it on a real phone.
 
 - All four planes meet their target stall speed, climb, top speed, ceiling, roll rate and takeoff run within 10 to 15%. Each can be flown, and landed by the test pilot, at every difficulty level.
 - Every plane spins both ways on *Expert* and recovers, and can't be made to spin on the easier levels.

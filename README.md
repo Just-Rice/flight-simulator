@@ -88,7 +88,7 @@ Each plane file has two sets of flight numbers. `lift`, `drag` and `handling` ar
 | Command | What it checks |
 | --- | --- |
 | `node tests/run.js` | The game starts, the keys work, and 24 recorded flights still end the same way |
-| `node tests/physics.js` | Every plane meets its target speeds and can be flown and landed at every difficulty level; spins, wind, fuel, damage, the aerobatic box, folding wheels, flying on one engine and landing on water |
+| `node tests/physics.js` | Every plane meets its target speeds and can be flown and landed at every difficulty level; spins, wind, fuel, damage, the aerobatic box, folding wheels, flying on one engine, landing on water and landing with a keyboard in strong wind |
 | `node tests/more.js` | The hangar, several planes and crashes at once, saved settings, playing offline |
 | `node tests/pictures.js old.html new.html` | Two versions draw the same 28 scenes, pixel for pixel |
 | `python3 build.py --check` | The built files match the source |

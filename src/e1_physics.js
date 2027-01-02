@@ -132,7 +132,8 @@ function gearOf(def){
   const rest=third.length?Math.atan((third[0].at[1]-main[0].at[1])/(zt-zm)):0;       // nose up when it stands on a tailwheel
   return Object.defineProperty(s,'gear',{value:{list,rest,height:zm*Math.sin(rest)-main[0].at[1]*Math.cos(rest)},enumerable:false}).gear;
 }
-const GRIP={runway:{side:.8,brake:.5,roll:.02},dirt:{side:.7,brake:.42,roll:.035},grass:{side:.6,brake:.34,roll:.07}};
+const GRIP={runway:{side:.65,brake:.5,roll:.02},dirt:{side:.6,brake:.42,roll:.035},grass:{side:.52,brake:.34,roll:.07}};
+const LEAN=.42;         // the legs and tyres give, so their sideways pull works from this part of the way down: a plane slides or leans before it tips over
 
 const calm=[0,0,0];
 /* One tick of a plane under the Standard or Realistic model. */
@@ -166,15 +167,15 @@ function flyReal(a,dt){
         const vf=dot(vp,F), vs=dot(vp,R), most=g.side*N;
         let along=-N*(g.roll+(a.brake?g.brake*w.brake:0))*Math.tanh(vf/.25), side=w.castor&&!w.steer?0:-most*Math.tanh(vs/(.13*Math.abs(vf)+.3));
         const all=Math.hypot(along,side); if(all>most){ along*=most/all; side*=most/all; }
-        push(w.at,add(mul(nn,N),add(mul(F,along),mul(R,side))));
-        sinkAt=Math.max(sinkAt,-vn);
+        push(w.at,mul(nn,N)); push([w.at[0],w.at[1]*LEAN,w.at[2]],add(mul(F,along),mul(R,side)));
+        sinkAt=Math.max(sinkAt,-vp[1],-vn*.6);         // a slope counts for less, or a smooth touchdown on rising ground would break the gear
       }
       // the rest of the plane meeting the ground: a light scrape slides, a hard knock is a crash
       for(const part in s.hull) for(const p of s.hull[part]){
         if(a.lost.size&&part==='wing'&&a.lost.has(p[0]<0?'wingL':'wingR')) continue;
         const r=qRot(a.q,p), x=a.pos[0]+r[0], z=a.pos[2]+r[2], deep=surfaceHeight(x,z)-a.pos[1]-r[1]; if(deep<=0) continue;
         const nn=terrainNormal(x,z), vp=add(a.vel,qRot(a.q,cross(a.w,p))), vn=dot(vp,nn), vt=sub(vp,mul(nn,vn)), st=len(vt);
-        if(-vn>SCRAPE[part]||(part!=='tail'&&st>12)||deep>.6) hull=hull||part;
+        if(-vn>SCRAPE[part]||(part!=='tail'&&!(part==='wing'&&a.onGround)&&st>12)||deep>.6) hull=hull||part; else if(st>6&&a.time-a.lastBump>1){ a.lastBump=a.time; sound.clank(a.pos,.5); if(a===S) toast(part==='tail'?'The tail scraped the ground':part==='wing'?'A wingtip scraped the ground':'Scraping the ground'); }
         const N=Math.max(0,W*9*deep-W*.35*vn); push(p,add(mul(nn,N),mul(vt,-.45*N*Math.tanh(st/.5)/(st||1))));
       }
     }
@@ -189,12 +190,14 @@ function flyReal(a,dt){
   a.gload=up/W; a.margin=AERO.margin; { const uneven=(AERO.load[0]-AERO.load[1])/W; a.wing=[a.gload+uneven,a.gload-uneven]; }
   settle(a,dt,touching,sinkAt,hull,G);
 }
-const SCRAPE={nose:.9,tail:2.2,wing:1,belly:1.6,roof:.4};         // how hard each part can touch before it breaks, in metres a second
+const SCRAPE={nose:.9,tail:3.4,wing:1.6,belly:1.6,roof:.4};         // how hard each part can touch before it breaks, in metres a second
 
 // what the pilot's hands do to the surfaces, and the help that Standard gives
 function pilot(a,c,at,V,rho,real,dt){
   const s=a.def.shape, ctl=a.ctl, q=.5*rho*V*V, heavy=clamp((s.feel||2000)/Math.max(q,1),.12,1);       // the faster it goes, the harder the surfaces are to move
   let e=ctl.pitch<0?ctl.pitch*(.42+.5*clamp((1700-q)/1100,0,1)):ctl.pitch, l=ctl.roll, r=ctl.yaw;      // a hard push at speed would lift the pilot out of the seat and bend the wings
+  // down with the power off: a stick still held back from the flare won't throw it into the air again. Add power to go around
+  if(a.landing&&a.thr<.3&&e>.25&&(a.onGround||a.airTime<1.2)&&V*KT>a.def.speeds.liftOff*.65) e=.25;
   if(real){
     const rig=rigOf(a.def); c.elev=clamp(a.trim+e*heavy,-1,1); c.ail=l*Math.max(heavy,.3)+rig.ail; c.rud=r*Math.max(heavy,.25)+rig.rud;
   } else {
