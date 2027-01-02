@@ -68,6 +68,16 @@ async function landings(p){
   for(const [lv,ok,no] of [['relaxed',1300,1500],['normal',1000,1180],['hard',700,900],['expert',500,700]]){
     const r=await p.evaluate(([lv,ok,no])=>[ok,no].map(f=>{ FLYER.go('landing',lv,FLYER.calm); return FLYER.drop(f); }),[lv,ok,no]); check(!r[0].crashed&&r[1].crashed&&/too hard/.test(r[1].why),`${lv}: survives ${ok} ft/min, not ${no}`,r); }
   const b=await p.evaluate(()=>{ FLYER.go('landing','normal',{handling:'real'}); return FLYER.drop(950); }); check(!b.crashed&&b.high<1.5,'the springs soak up a hard landing without throwing it back up',b);
+  // what is drawn must settle onto the wheels: no sudden change in how fast it sinks, pitches or banks, and no wheel deep in the runway
+  const snap=(h,[pitch,roll,sink],plain)=>p.evaluate(([h,pitch,roll,sink,plain])=>{
+    FLYER.go('landing','normal',{handling:h}); weather.on=false; S.wind=null; S.pos=[0,12+S.def.gearHeight+.55,300]; S.q=qEuler(0,pitch*DEG,roll*DEG); S.vel=[0,-sink,-30]; S.w=[0,0,0]; S.flaps=2; S.thr=0;
+    const seen=plain?a=>a:poseOf, top=[0,0,0]; let was=null, v=null, deep=0, touched=false;
+    FLYER.fly(3,()=>{ const o=seen(S), at=attitude(o.q), q=[o.pos[1],at.pitch/DEG,at.roll/DEG], u=was&&q.map((x,k)=>(x-was[k])*120); touched=touched||S.onGround; for(const w of S.def.shape.wheels) deep=Math.max(deep,12-o.pos[1]-qRot(o.q,w.at)[1]);
+      if(v&&S.time>.1) u.forEach((x,k)=>top[k]=Math.max(top[k],Math.abs(x-v[k]))); was=q; v=u; return {}; });
+    const o=seen(S); return {top:top.map(x=>+x.toFixed(2)),deep:+deep.toFixed(3),touched,crashed:S.crashed,left:Math.hypot(o.pos[1]-S.pos[1],...o.q.map((x,k)=>x-S.q[k]))}; },[h,pitch,roll,sink,plain]);
+  const fine=r=>r.touched&&!r.crashed&&r.top[0]<.5&&r.top[1]<6&&r.top[2]<6&&r.deep<.16;
+  for(const h of ['level','easy','standard','real']) for(const [name,c] of [['with no flare',[-4,0,1.9]],['after a flare',[6,0,.8]],['on one wheel',[3,7,1.3]]]){ const r=await snap(h,c); check(fine(r)&&r.left<.01,`touches down smoothly ${name}: ${h}`,r); }
+  const raw=await snap('easy',[-4,0,1.9],true); check(!fine(raw),'and that check does notice a snap',raw);
 }
 async function rulesWork(p){
   const r=await p.evaluate(()=>{ const o={};

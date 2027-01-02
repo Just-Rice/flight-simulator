@@ -7,7 +7,7 @@ function become(a,id){ a.plane=id; a.def=PLANES[id]; a.model=MODELS[a.def.model]
 function refresh(a){
   Object.assign(a,{pos:[0,0,0], q:[0,0,0,1], vel:[0,0,0], w:[0,0,0], thr:0, flaps:0, brake:false, onGround:false, crashed:false, stall:false, airTime:0, accY:0,
     landing:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, propAng:a.propAng||0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null,
-    trim:0, hold:null, fuel:fuelOf(a.def), out:'', dead:null, strain:0, over:'', wind:null, swirl:0, margin:1, wing:null, broken:false});
+    trim:0, hold:null, fuel:fuelOf(a.def), out:'', dead:null, strain:0, over:'', wind:null, swirl:0, margin:1, wing:null, broken:false, ease:null, floor:-1e9});
   a.ctl.pitch=a.ctl.roll=a.ctl.yaw=0;
   return a;
 }
@@ -55,7 +55,7 @@ function bump(a,what){
   }
   a.lastBump=a.time;
   a.pos=[...a.safe.pos]; a.q=[...a.safe.q]; a.vel=mul(back,clamp(sp*.35,2.5,4.5));
-  a.w=[0,0,0]; a.thr=0; a.onGround=true; a.airTime=0; a.accY=0;
+  a.w=[0,0,0]; a.thr=0; a.onGround=true; a.airTime=0; a.accY=0; a.ease=null;
 }
 
 let crashes=0;                 // in a row, without a landing in between
@@ -78,7 +78,7 @@ function crash(a,why,kind){
 function step(dt){
   const flying=!S.crashed;
   weather.t+=dt;
-  for(const a of aircraft){ if(!a.crashed){ windAt(a,a.pos[1]-surfaceHeight(a.pos[0],a.pos[2])); engines(a,dt); } fly(a,dt); }
+  for(const a of aircraft){ if(!a.crashed){ windAt(a,a.pos[1]-surfaceHeight(a.pos[0],a.pos[2])); engines(a,dt); } fly(a,dt); ease(a,dt); }
   if(flying && game.mode==='rings') rings();
 }
 // Easy handling: one set of totals for the whole plane. The other levels work it out from the plane's shape, in e1_physics.js
@@ -183,7 +183,7 @@ function fly(a,dt){
 
 function contact(a,dt){
   const x=a.pos[0], z=a.pos[2], terr=terrainHeight(x,z), ground=Math.max(0,terr), T=a.def.landing;
-  const floor=ground+a.def.gearHeight;
+  const floor=a.floor=ground+a.def.gearHeight;
   const slope=Math.hypot(terrainHeight(x+8,z)-terr, terrainHeight(x,z+8)-terr)/8;
   if(terr<.1 && a.pos[1]<floor+1 && slowOnGround(a)) return bump(a,'water');   // at taxi speed, roll right to the water's edge and stop
   // creeping onto ground too steep to stand on, whether or not the wheels have quite reached it
@@ -215,6 +215,39 @@ function contact(a,dt){
     }
   }
   stopped(a,a.pos[1]-floor);
+}
+// Easy handling stops the descent and levels the nose in a single tick, which looked like a snap onto the runway. What is
+// drawn settles instead, as a body on sprung wheels would. Nothing here goes back into the flying.
+const SPRING=[10,8,8,8];                               // how fast height, pitch, bank and heading settle, 1/s
+// how much higher the plane must stand than when level, so that no wheel is under the ground
+function wheelsUp(d,pitch,roll){
+  if(!d.shape) return 0;
+  const q=qEuler(0,pitch,roll); let up=0;
+  for(const w of d.shape.wheels) up=Math.max(up,-qRot(q,w.at)[1]-d.gearHeight);
+  return up;
+}
+function ease(a,dt){
+  if(a.crashed||modern(a)){ a.ease=null; return; }     // the other levels have real springs
+  const e=a.ease||(a.ease={p:null,u:[0,0,0,0],x:[0,0,0,0],v:[0,0,0,0],up:0,held:false}), at=attitude(a.q), high=a.pos[1]-a.floor;
+  // p: where the flying puts it (height, pitch, bank, heading); u: how fast that changes; x and v: how far what is drawn is from it
+  const p=[a.pos[1],at.pitch,at.roll,at.hdg], rate=[0,a.w[0],-a.w[2],-a.w[1]], by=e.p&&p.map((v,k)=>k>1?Math.atan2(Math.sin(v-e.p[k]),Math.cos(v-e.p[k])):v-e.p[k]-(k?0:e.up));
+  const moved=!by||by.some(v=>Math.abs(v)>.9);         // put there, not flown there
+  if(moved) for(const k of ['u','x','v']) e[k]=[0,0,0,0];
+  const spring=(k,by,u,held)=>{
+    const w=SPRING[k]; if(held){ e.v[k]+=e.u[k]-u; e.x[k]-=by-u*dt; }          // a sudden stop or a jump goes into the spring
+    e.v[k]-=(w*w*e.x[k]+2*w*e.v[k])*dt; e.x[k]+=e.v[k]*dt; e.u[k]=u;
+  };
+  if(!moved) for(const k of [1,2,3]) spring(k,by[k],rate[k],a.onGround||e.held);
+  const up=high<1?Math.max(0,wheelsUp(a.def,at.pitch+e.x[1],at.roll+e.x[2])-high):0, held=a.onGround||up>0;
+  if(!moved) spring(0,by[0]+up,(by[0]+up)/dt,held||e.held);
+  e.p=p; e.up=up; e.held=held;
+}
+// where to draw an aircraft
+function poseOf(a){
+  const e=a.ease; if(!e) return a;
+  const up=e.up+e.x[0], [,p,r,h]=e.x, turned=Math.max(Math.abs(p),Math.abs(r),Math.abs(h))>1e-5;
+  if(!turned&&Math.abs(up)<1e-5) return a;
+  const at=attitude(a.q); return {pos:[a.pos[0],a.pos[1]+up,a.pos[2]],q:turned?qEuler(at.hdg+h,at.pitch+p,at.roll+r):a.q};
 }
 const hardest=a=>a.def.landing.hardSink*(a===S?rules.landing/LINES.landing.by[NORMAL]:1);
 function stopped(a,high){

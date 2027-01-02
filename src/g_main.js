@@ -147,10 +147,10 @@ function startCrashCam(vel){
   cam.a=pick; cam.target=add(S.wreck.impact,[0,4,0]);
 }
 function camera(dt){
-  const at=attitude(S.q), wk=S.wreck, chase=S.def.chase; let eye,fwd,up=[0,1,0],fov=(W<Hh?74:58)*DEG;
+  const {pos,q}=poseOf(S), at=attitude(q), wk=S.wreck, chase=S.def.chase; let eye,fwd,up=[0,1,0],fov=(W<Hh?74:58)*DEG;
   if(!started){
     cam.orbit+=dt*.1;
-    eye=add(S.pos,[Math.sin(cam.orbit+2.4)*14,2.6,Math.cos(cam.orbit+2.4)*14]); fwd=norm(sub(add(S.pos,[0,.3,0]),eye));
+    eye=add(pos,[Math.sin(cam.orbit+2.4)*14,2.6,Math.cos(cam.orbit+2.4)*14]); fwd=norm(sub(add(pos,[0,.3,0]),eye));
     if(W>=1000){ const a=Math.atan(.46*Math.tan(fov/2)*W/Hh), c=Math.cos(a), s=Math.sin(a); fwd=[fwd[0]*c+fwd[2]*s, fwd[1], -fwd[0]*s+fwd[2]*c]; }
   } else if(S.crashed && cam.mode!==2){
     const t=wk.real, hit=wk.impact;
@@ -167,15 +167,15 @@ function camera(dt){
     fwd=norm(sub(cam.target,eye));
     if(cam.from){ const k=smooth(0,.45,t); eye=add(mul(cam.from.eye,1-k),mul(eye,k)); fwd=norm(add(mul(cam.from.fwd,1-k),mul(fwd,k))); }
   } else if(cam.mode===1){
-    eye=add(S.pos,qRot(S.q,S.model.info.eye)); fwd=qRot(S.q,norm([0,-.13,-1])); up=at.u; fov=(W<Hh?80:64)*DEG;
+    eye=add(pos,qRot(q,S.model.info.eye)); fwd=qRot(q,norm([0,-.13,-1])); up=at.u; fov=(W<Hh?80:64)*DEG;
   } else if(cam.mode===2){
-    const ap=nearestField(S.pos), v=ap.towerView; eye=[ap.x+v[0],ap.elev+v[1],ap.z+v[2]];
-    const tg=S.crashed?add(wk.impact,[0,8,0]):S.pos, d=sub(tg,eye); fwd=norm(d); fov=clamp(2*Math.atan((S.crashed?38:16)/len(d)),5*DEG,55*DEG);
+    const ap=nearestField(pos), v=ap.towerView; eye=[ap.x+v[0],ap.elev+v[1],ap.z+v[2]];
+    const tg=S.crashed?add(wk.impact,[0,8,0]):pos, d=sub(tg,eye); fwd=norm(d); fov=clamp(2*Math.atan((S.crashed?38:16)/len(d)),5*DEG,55*DEG);
   } else {
     const k=1-Math.exp(-5*dt);
     cam.dir=norm(add(cam.dir,mul(sub(at.f,cam.dir),k)));
     const dist=W<Hh?chase.backTall:chase.back;
-    const over=add(S.pos,[0,1.2,0]);
+    const over=add(pos,[0,1.2,0]);
     eye=add(over,clearView(over,add(mul(cam.dir,-dist),[0,chase.up,0]),dt));
     eye[1]=Math.max(eye[1],surfaceHeight(eye[0],eye[2])+1.5);
     fwd=norm(sub(over,eye));
@@ -232,9 +232,11 @@ const parked=AIRPORTS.flatMap(f=>(f.parked||[]).map(k=>{ const def=PLANES[k.plan
 const drawParked=(prog,k,lod)=>{ const M=MODELS[k.def.model]; drawAircraft(prog,M,lod||M.lods[0],mModel(qEuler(k.h,0,0),k.p),null,.7,null); };
 const nearby=(a,focus)=>a===S||Math.hypot(a.pos[0]-focus[0],a.pos[2]-focus[2])<120;
 
+const matrixOf=a=>{ const p=poseOf(a); return mModel(p.q,p.pos); };
+
 function drawCasters(prog,propProg,treeProg,shadowVP,focus,surf,nShards){
   prog.use().m('uVP',shadowVP).f('uEye',0,0,0);
-  for(const a of aircraft) if(!a.crashed&&nearby(a,focus)) drawAircraft(prog,a.model,a.model.lods[0],mModel(a.q,a.pos),surf.get(a),a.propAng,a.lost);
+  for(const a of aircraft) if(!a.crashed&&nearby(a,focus)) drawAircraft(prog,a.model,a.model.lods[0],matrixOf(a),surf.get(a),a.propAng,a.lost);
   for(const w of FX.wrecks) if(Math.hypot(w.impact[0]-focus[0],w.impact[2]-focus[2])<120){ const lod=w.model.lods[0]; gl.bindVertexArray(lod.vao); for(const b of w.bodies) drawPiece(prog,w.model,lod,b.name,bodyModel(b)); }
   for(const b of FX.loose) if(Math.hypot(b.p[0]-focus[0],b.p[2]-focus[2])<120){ const lod=b.model.lods[0]; gl.bindVertexArray(lod.vao); drawPiece(prog,b.model,lod,b.name,bodyModel(b)); }
   for(const k of parked) if(Math.hypot(k.p[0]-focus[0],k.p[2]-focus[2])<120) drawParked(prog,k);
@@ -254,7 +256,7 @@ function render(dt){
   const near=cam.mode===2&&started?6:S.crashed?1.5:2.2, far=60000;
   const proj=mPersp(c.fov,asp,near,far), vm=mLook(c.eye,c.fwd,c.up), vp=mMul(proj,vm);
   view={vp,eye:c.eye,fwd:c.fwd,fov:c.fov};
-  const at=attitude(S.q);
+  const {pos,q}=poseOf(S), at=attitude(q);
   const flying=aircraft.filter(a=>!a.crashed), surf=new Map(flying.map(a=>[a,surfacesOf(a)])), mine=S.wreck;
   const inside=started&&cam.mode===1&&!S.crashed;
   const nShards=FX.wrecks.length?updateShards():0;
@@ -262,7 +264,7 @@ function render(dt){
   marks.refresh();
 
   // ---- shadow map around the aircraft or the wreck
-  const focus=S.crashed?mine.impact:S.pos;
+  const focus=S.crashed?mine.impact:pos;
   const half=S.crashed?38:inside?22:30;
   let lv=mLook(add(focus,mul(TIME.sun,500)),mul(TIME.sun,-1),[0,1,0]);
   const texel=2*half/SHADOW;   // snap to texels so shadows do not swim
@@ -356,20 +358,20 @@ function render(dt){
   }
   for(const a of flying){
     const d=far2(a.pos); if(inside&&a===S||onScreen(a.model.size,d,c.fov)<TOO_SMALL) continue;
-    paintOf(a.model); drawAircraft(pPlane,a.model,lodFor(a.model,d,c.fov),mModel(a.q,a.pos),surf.get(a),a.propAng,skip(a));
+    paintOf(a.model); drawAircraft(pPlane,a.model,lodFor(a.model,d,c.fov),matrixOf(a),surf.get(a),a.propAng,skip(a));
   }
 
   drawGates(at,vp);          // before the cockpit, which covers them like everything else outside
 
-  const model=mModel(S.q,S.pos);
+  const model=mModel(q,pos);
   if(inside){
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const cvp=mMul(mPersp(c.fov,asp,.08,60),vm), M=S.model;
     paintOf(M).m('uVP',cvp);
     drawAircraft(pPlane,M,M.lods[0],model,surf.get(S),S.propAng,new Set([...M.hidden,...skip(S)]));
     // the built-in cockpit moves with the pilot's eye, so it fits any plane that uses it
-    const shift=sub(M.info.eye,Cockpit.eye), moved=len(shift)>0, at0=moved?add(S.pos,qRot(S.q,shift)):S.pos, room=moved?mModel(S.q,at0):model;
-    const o=Cockpit.frame, x=qRot(S.q,[1,0,0]), y=qRot(S.q,[0,1,0]), z=qRot(S.q,[0,0,1]);
+    const shift=sub(M.info.eye,Cockpit.eye), moved=len(shift)>0, at0=moved?add(pos,qRot(q,shift)):pos, room=moved?mModel(q,at0):model;
+    const o=Cockpit.frame, x=qRot(q,[1,0,0]), y=qRot(q,[0,1,0]), z=qRot(q,[0,0,1]);
     o.data.set([x[0],y[0],z[0],at0[0], x[1],y[1],z[1],at0[1], x[2],y[2],z[2],at0[2], 1,1,1,0]);
     gl.bindBuffer(gl.ARRAY_BUFFER,o.ib); gl.bufferSubData(gl.ARRAY_BUFFER,0,o.data);
     common(pProp,c.eye,sm).m('uVP',cvp).f('uEmit',0).t('uAtlas',2,TEX.atlas); drawInst(o);
@@ -391,7 +393,7 @@ function render(dt){
     common(pDisc,c.eye);
     for(const a of spinning) for(const p of a.model.info.props){
       const own=inside&&a===S, pv=own?mMul(mPersp(c.fov,asp,.08,60),vm):vp, disc=mT(p.c); disc[0]=disc[5]=p.r;
-      pDisc.m('uVP',mMul(pv,mMul(mModel(a.q,a.pos),disc))).f('uA',own?.10:.24).f('uAng',a.propAng*.37); gl.drawArrays(gl.TRIANGLES,0,6);
+      pDisc.m('uVP',mMul(pv,mMul(matrixOf(a),disc))).f('uA',own?.10:.24).f('uAng',a.propAng*.37); gl.drawArrays(gl.TRIANGLES,0,6);
     }
     gl.colorMask(true,true,true,true); gl.depthMask(true); gl.disable(gl.BLEND);
   }
@@ -418,11 +420,11 @@ function render(dt){
   for(const l of Scene.beams){ const on=Math.pow(Math.max(0,Math.sin(T*1.6)),12); sprite(3,l,10+on*60,10+on*60,0,1,.9,.55,.5+on*2); }
   for(const a of flying){
     if(inside&&a===S) continue;
-    const blink=(T%1.4)<.05||((T%1.4)>.16&&(T%1.4)<.2);
+    const at=poseOf(a), blink=(T%1.4)<.05||((T%1.4)>.16&&(T%1.4)<.2);
     for(const l of a.model.info.lights){
       if(l.kind==='strobe'&&!blink) continue;
       const [s,k]=l.kind==='nav'?[.55,2.2]:l.kind==='beacon'?[.8,(T*1.1%1)<.09?5:.3]:[2.2,3];
-      sprite(3,add(a.pos,qRot(a.q,l.p)),s,s,0,...l.c,k);
+      sprite(3,add(at.pos,qRot(at.q,l.p)),s,s,0,...l.c,k);
     }
   }
   common(pFx,c.eye).m('uVP',vp).f('uRight',vm[0],vm[4],vm[8]).f('uUp',vm[1],vm[5],vm[9]).f('uNF',near,far)
