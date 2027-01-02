@@ -12,7 +12,7 @@ The goal is to grow the game from one plane on one island to a hangar of distinc
 | 0b. Camera switching | Jump to any view with one key or tap, with smooth moves between them | S | – |
 | 1. Physics and difficulty | Trim, wind, real stalls and spins, proper landing gear, difficulty settings | L | 0 |
 | 2. Hangar, first 3 new planes | Bush plane, aerobatic plane, light twin | L | 1 |
-| 3. Combat | Dogfights against six kinds of enemy over Home Island | XL | 1, 2 |
+| 3. Combat | Take off from an aircraft carrier for dogfights against six kinds of enemy | XL | 1, 2 |
 | 4. The archipelago | 100 × 100 km map, 12 airfields, world map | XL | 0 |
 | 5. UI overhaul | New menus, HUD, instruments, controls, flight school | L | 2, 4 |
 | 6. Weather and time | Full day and night, clouds, rain, storms, turbulence | L | 1, 4 |
@@ -190,6 +190,18 @@ Designs are generic and unbranded, to avoid manufacturers' names and trademarks.
 
 Combat is a separate mode. Free flight, the ring course and the other modes stay peaceful.
 
+### The aircraft carrier
+
+Combat flights take off from an aircraft carrier in open sea, off the main islands.
+
+- **First version:** the ship stays still. The deck works like a short runway on the water, with the sea all around it.
+- **Later step:** the ship sails. Planes standing on the deck move with it, and the speed of the ship and the wind over the deck shorten the takeoff.
+- **Takeoff:** a launcher on the deck brings a plane up to speed if the deck is too short for its normal run.
+- **Landing:** wires across the deck stop the plane, and a light beside the deck shows if you are too high or too low. If you miss the wires, add power and go around. Landing back on the ship repairs and rearms the plane.
+- **Out of reach of the ship:** Home Field works too, and the emergency water landing is the last resort.
+- **Help by difficulty:** on *Relaxed* the wires catch more easily and the approach has guide gates.
+- **Model:** the ship still has to be made. It needs a hull, a deck with markings, a tower, the wires and deck lights.
+
 ### Enemy aircraft
 
 | Enemy | How it fights | How to beat it | Model |
@@ -202,7 +214,7 @@ Combat is a separate mode. Free flight, the ring course and the other modes stay
 | **Bomber** | Heads for Home Field with escorts | Stop it before it arrives | New, large |
 | **Ace** | A named rival in a fighter who uses every trick | Boss fight | Fighter, unique colours |
 
-The player gets a **prop fighter** sharing the Fighter's model, and can also take the aerobatic plane with light guns. So the whole phase needs three new models. Jet enemies follow in phase 7, along with the jet trainer.
+The player gets a **prop fighter** sharing the Fighter's model, and can also take the aerobatic plane with light guns. So the whole phase needs three new plane models, which are made already, and the carrier. Jet enemies follow in phase 7, along with the jet trainer.
 
 ### How enemies think
 
@@ -223,7 +235,7 @@ The player gets a **prop fighter** sharing the Fighter's model, and can also tak
 
 1. **Target practice:** drones and balloons, with lessons.
 2. **Dogfight:** choose enemy types and numbers, from one-on-one to four-on-four with wingmen.
-3. **Waves:** survive growing groups, landing at Home Field to repair and rearm.
+3. **Waves:** survive growing groups, landing on the carrier or at Home Field to repair and rearm.
 4. **Defend the field:** stop the bombers.
 5. **Ace ladder:** beat five named rivals in turn.
 
@@ -250,19 +262,22 @@ Harder enemies fly and aim better. They don't get extra health, faster planes or
 
 ### Build order
 
-1. Two aircraft flying at once, then a drone to chase.
-2. Guns, hits and damage by part.
-3. One enemy, the Fighter, until a one-on-one is fun.
-4. Scout, Interceptor and Gunship, mostly from tuning and behaviour.
-5. Bomber, Ace, wingmen and the remaining modes.
+1. The carrier, standing still: its model, taking off and landing on it.
+2. Two aircraft flying at once, then a drone to chase.
+3. Guns, hits and damage by part.
+4. One enemy, the Fighter, until a one-on-one is fun.
+5. Scout, Interceptor and Gunship, mostly from tuning and behaviour.
+6. Bomber, Ace, wingmen and the remaining modes.
+7. The carrier sails.
 
 **Done when**
 - A new player beats a Scout on *Relaxed* within a few tries, and *Expert* still tests a skilled one.
 - Players can name the enemy type from how it flies, before reading its label.
 - Enemies fly for an hour in automatic tests without hitting the ground on their own.
-- Eight aircraft in one fight hold the target frame rate on a mid-range phone.
+- Eight aircraft in one fight hold the target frame rate on a mid-range phone, with the carrier in view.
+- The automatic test pilot takes off from the carrier and lands on it at every difficulty level, with the ship standing still and sailing.
 
-**Risk:** good enemy pilots are harder than good graphics. Step 3 is the checkpoint: if one-on-one isn't fun, fix that before adding anything else.
+**Risk:** good enemy pilots are harder than good graphics. Step 4 is the checkpoint: if one-on-one isn't fun, fix that before adding anything else.
 
 ## Phase 4: The archipelago
 
