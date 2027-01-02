@@ -9,7 +9,8 @@ const page=path.join(ROOT,'index.html');
 // helpers that run inside the game's page
 const INSIDE=()=>{
   window.FLYER={};
-  let seed=7; Math.random=()=>{ seed=(Math.imul(seed,1103515245)+12345)&0x7fffffff; return seed/0x7fffffff; };
+  let seed=7; FLYER.seed=n=>{ seed=n; };          // the same wind every time, however many pictures were drawn before
+  Math.random=()=>{ seed=(Math.imul(seed,1103515245)+12345)&0x7fffffff; return seed/0x7fffffff; };
   FLYER.lim=(v,a=-1,b=1)=>Math.max(a,Math.min(b,v));
   FLYER.go=(mode,lv,own={})=>{ setLevel(lv); for(const k in own) setRule(k,own[k]); start(mode); paused=true; };
   FLYER.calm={wind:'none',failures:'never'};
@@ -111,14 +112,14 @@ async function planes(p){
     check(r.real.every(x=>x.turn>60&&x.alpha>24&&x.after!==null&&x.after<5&&!x.crashed),`${id}: on Expert it spins both ways and recovers`,r.real); check([...r.hard,r.easy].every(x=>x.turn<60&&x.alpha<25&&x.after!==null),`${id}: on the easier levels it cannot be made to spin`,[r.hard,r.easy]); }
   const ids=await p.evaluate(()=>Object.keys(PLANES).filter(id=>!PLANES[id].draft&&id!==DATA.first)); check(ids.length>0,'there are more planes than the first');
   for(const id of ids){ const name=await p.evaluate(async id=>{ await loadPlane(id); become(S,id); return S.def.name; },id);
-    for(const lv of ['relaxed','normal','hard','expert']){ const r=await p.evaluate(([id,lv])=>{ const o={}; become(S,id); FLYER.go('takeoff',lv,FLYER.calm); let up=null, wide=0; const go=S.def.speeds.liftOff;
+    for(const lv of ['relaxed','normal','hard','expert']){ const r=await p.evaluate(([id,lv])=>{ const o={}; become(S,id); FLYER.seed(7); FLYER.go('takeoff',lv,FLYER.calm); let up=null, wide=0; const go=S.def.speeds.liftOff;
         FLYER.fly(45,()=>{ const at=attitude(S.q), V=FLYER.kt(); if(S.onGround) wide=Math.max(wide,Math.abs(S.pos[0])); else if(up===null&&S.pos[1]>12+S.def.gearHeight+2) up=660-S.pos[2]; return {thr:1,flaps:S.def.flaps.length>1&&S.time<20?1:0,pitch:S.onGround?(V>go-4?.45:0):FLYER.lim((9*DEG-at.pitch)*2-S.w[0]),roll:S.onGround?0:FLYER.lim(-at.roll*2),yaw:S.onGround?FLYER.lim(-(S.pos[0]*.05+at.hdg*3-S.w[1])):0}; });
         o.takeoff={ran:up&&Math.round(up),wide,high:S.pos[1],crashed:S.crashed};
         FLYER.go('free',lv,FLYER.calm); const y=S.pos[1]; FLYER.fly(45,()=>({})); const at=attitude(S.q); o.hands={crashed:S.crashed,bank:Math.abs(at.roll)/DEG,drop:Math.abs(S.pos[1]-y),margin:S.margin};
         FLYER.go('landing',lv,FLYER.calm); o.land=FLYER.land(); return o; },[id,lv]);
       check(!r.takeoff.crashed&&r.takeoff.ran<600&&r.takeoff.high>90&&r.takeoff.wide<12,`${name}, ${lv}: takes off (${r.takeoff.ran} m)`,r.takeoff); check(!r.hands.crashed&&r.hands.bank<25&&r.hands.drop<260,`${name}, ${lv}: flies hands off`,r.hands); check(!r.land.crashed&&r.land.stopped&&r.land.fpm<480&&r.land.widest<9,`${name}, ${lv}: lands (${r.land.fpm} ft/min)`,r.land); }
     if(await p.evaluate(id=>PLANES[id].special&&PLANES[id].special.mode==='strip',id)) for(const lv of ['relaxed','normal','hard','expert']){
-      const r=await p.evaluate(([id,lv])=>{ become(S,id); FLYER.go('strip',lv); const o=FLYER.land(fieldById('pine')); o.title=$('rTitle').textContent; o.best=bests('strip',game.rank)[id]; return o; },[id,lv]); check(!r.crashed&&/^Stopped in \d+ m$/.test(r.title)&&r.best===+r.title.match(/\d+/)[0]&&r.best<220,`${name}, ${lv}: lands on the dirt strip. ${r.title}`,r); } }
+      const r=await p.evaluate(([id,lv])=>{ become(S,id); FLYER.seed(7); FLYER.go('strip',lv); const o=FLYER.land(fieldById('pine')); o.title=$('rTitle').textContent; o.best=bests('strip',game.rank)[id]; return o; },[id,lv]); check(!r.crashed&&/^Stopped in \d+ m$/.test(r.title)&&r.best===+r.title.match(/\d+/)[0]&&r.best<220,`${name}, ${lv}: lands on the dirt strip. ${r.title}`,r); } }
   await p.evaluate(()=>become(S,DATA.first));
 }
 async function rulesWork(p){
