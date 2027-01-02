@@ -424,7 +424,7 @@ function render(dt){
   for(const a of flying){
     if(inside&&a===S) continue;
     const at=poseOf(a), blink=(T%1.4)<.05||((T%1.4)>.16&&(T%1.4)<.2);
-    for(const l of a.model.info.lights){
+    for(const l of lightsOf(a)){
       if(l.kind==='strobe'&&!blink) continue;
       const [s,k]=l.kind==='nav'?[.55,2.2]:l.kind==='beacon'?[.8,(T*1.1%1)<.09?5:.3]:[2.2,3];
       sprite(3,add(at.pos,qRot(at.q,l.p)),s,s,0,...l.c,k);

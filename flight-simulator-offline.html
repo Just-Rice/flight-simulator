@@ -1330,8 +1330,13 @@ function buildModel(info,raw,tex){
   for(const p of info.props) Object.assign(M.parts[p.part],{spin:p});
   const named=list=>new Set(M.names.filter(n=>list.some(w=>w.endsWith('*')?n.startsWith(w.slice(0,-1)):n===w)));
   M.spinning=new Set(info.props.map(p=>p.part)); M.hidden=named(info.hide); M.hiddenFast=new Set([...M.hidden,...M.spinning]);
+  // the part each light is fixed to: the one whose box it is in, or closest to
+  const gap=(p,l)=>Math.hypot(...l.p.map((v,k)=>Math.max(0,Math.abs(v-p.c[k])-p.e[k])));
+  const solid=M.names.filter(n=>!M.parts[n].with&&!M.parts[n].spin); M.lights=info.lights.map(l=>({...l,on:solid.reduce((a,b)=>gap(M.parts[b],l)<gap(M.parts[a],l)-1e-6?b:a)}));
   return M;
 }
+// the lights it can still show: one on a part that broke off has lost its power
+const lightsOf=a=>a.lost.size?a.model.lights.filter(l=>!a.lost.has(l.on)):a.model.lights;
 const mT=(p)=>[1,0,0,0, 0,1,0,0, 0,0,1,0, p[0],p[1],p[2],1];
 function hinge(p0,p1,ang){ const a=norm(sub(p1,p0)); return mMul(mT(p0),mMul(mModel(qAxis(a[0],a[1],a[2],ang),[0,0,0]),mT(mul(p0,-1)))); }
 // where each moving part is, for a set of control positions such as {roll,pitch,yaw,flap}
@@ -3325,7 +3330,7 @@ function render(dt){
   for(const a of flying){
     if(inside&&a===S) continue;
     const at=poseOf(a), blink=(T%1.4)<.05||((T%1.4)>.16&&(T%1.4)<.2);
-    for(const l of a.model.info.lights){
+    for(const l of lightsOf(a)){
       if(l.kind==='strobe'&&!blink) continue;
       const [s,k]=l.kind==='nav'?[.55,2.2]:l.kind==='beacon'?[.8,(T*1.1%1)<.09?5:.3]:[2.2,3];
       sprite(3,add(at.pos,qRot(at.q,l.p)),s,s,0,...l.c,k);
