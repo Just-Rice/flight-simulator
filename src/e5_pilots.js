@@ -7,7 +7,7 @@ const SKILLS={       // react and rest in seconds, aim and cone in degrees, pull
   rookie:{lapse:[5,11],track:.35,react:1.5,most:1,aim:2.6,pull:.5,range:270,cone:3.4,burst:.5,rest:2.4,dodge:.25,gunner:.03},
   trained:{lapse:[12,6],track:.75,react:.9,most:2,aim:1.2,pull:.68,range:340,cone:2.6,burst:.75,rest:1.4,dodge:.55,gunner:.02},
   skilled:{lapse:[16,4],track:.9,react:.5,most:3,aim:.8,pull:.86,range:420,cone:1.9,burst:1,rest:.7,dodge:.85,gunner:.014},
-  expert:{track:1,react:.3,most:99,aim:.45,pull:1,range:470,cone:1.5,burst:1.3,rest:.4,dodge:1,gunner:.01}
+  expert:{lapse:[20,3],track:1,react:.3,most:99,aim:.45,pull:1,range:470,cone:1.5,burst:1.3,rest:.4,dodge:1,gunner:.01}
 };
 const STYLES={cautious:{near:1.25,stay:.7,group:.5},aggressive:{near:.85,stay:1.4,group:.2},team:{near:1,stay:1,group:1}};
 // scouts are flown by beginners and aces by the best: one step below and above the rest

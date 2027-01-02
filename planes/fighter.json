@@ -23,8 +23,8 @@
   "shape": {
     "empty": 2150, "fuel": 250, "burn": 0.3, "feel": 4300,
     "inertia": [6200, 10200, 4300],
-    "wing": { "span": 10.7, "root": 2.2, "tip": 1.28, "at": [-0.25, -0.12], "dihedral": 4.5, "incidence": 1, "washout": 1.5, "zeroLift": -2.4, "stall": 20.5, "drag": 0.0085, "flap": [0.12, 0.6], "aileron": [0.6, 0.95], "aileronMost": 22.5 },
-    "tail": { "span": 3.7, "root": 1.2, "tip": 0.8, "at": [0.36, 4.7], "incidence": -1, "up": 28, "down": 20 },
+    "wing": { "span": 10.7, "root": 2.2, "tip": 1.28, "at": [-0.25, -0.12], "dihedral": 4.5, "incidence": 1, "washout": 3, "zeroLift": -2.4, "stall": 20.5, "drag": 0.0085, "flap": [0.12, 0.6], "aileron": [0.6, 0.95], "aileronMost": 22.5 },
+    "tail": { "span": 4.6, "root": 1.5, "tip": 1.0, "at": [0.36, 4.7], "incidence": -1, "up": 19, "down": 12 },
     "fin": { "height": 1.5, "root": 1.6, "tip": 0.8, "at": [0.3, 4.6], "rudder": 27 },
     "body": { "drag": 0.27, "gear": 0.34, "side": [[-2.2, 1.5], [0.2, 2.2], [3, 1.5]] },
     "props": [{ "at": [0, -0.03, -3.2], "radius": 1.58, "power": 830000, "static": 13500, "rpm": 2400, "turn": 0.7 }],

@@ -9,8 +9,8 @@ const page=path.join(ROOT,'index.html');
 // helpers that run inside the game's page
 const INSIDE=()=>{
   window.FLYER={};
-  let seed=7; FLYER.seed=n=>{ seed=n; };          // the same wind every time, however many pictures were drawn before
-  Math.random=()=>{ seed=(Math.imul(seed,1103515245)+12345)&0x7fffffff; return seed/0x7fffffff; };
+  // the same wind every time, however many pictures were drawn before. The recorded flights bring their own dice, so these are put back each time
+  let seed=7; const dice=()=>{ seed=(Math.imul(seed,1103515245)+12345)&0x7fffffff; return seed/0x7fffffff; }; FLYER.seed=n=>{ seed=n; Math.random=dice; }; FLYER.seed(7);
   FLYER.lim=(v,a=-1,b=1)=>Math.max(a,Math.min(b,v));
   FLYER.go=(mode,lv,own={})=>{ setLevel(lv); for(const k in own) setRule(k,own[k]); start(mode); paused=true; };
   FLYER.calm={wind:'none',failures:'never'};
@@ -227,8 +227,8 @@ async function twins(p){
 }
 // landing with a keyboard in the full weather of Hard and Expert: an ordinary touchdown must not end the flight
 async function keyboard(p){
-  for(const [id,lv,winds] of [['classic','expert',5],['classic','hard',3],['bush','expert',2],['twin','expert',2]]){ const r=await p.evaluate(async([id,lv,winds])=>{ await loadPlane(id); become(S,id); const o=[]; for(const style of ['lets go','brakes','steers and brakes','holds the nose up']) for(let n=3;n<3+winds;n++) o.push(FLYER.person(lv,style,n)); become(S,DATA.first); return o; },[id,lv,winds]);
-    check(r.every(x=>x.end==='fine'),`${id}, ${lv}: lands with a keyboard in ${winds} winds, however it is held after touchdown`,r.filter(x=>x.end!=='fine')); }
+  for(const [id,lv,winds] of [['classic','expert',5],['classic','hard',3],['bush','expert',3],['twin','expert',3],['fighter','expert',5],['fighter','hard',3]]){ const r=await p.evaluate(async([id,lv,winds])=>{ await loadPlane(id); become(S,id); const o=[]; let n=3; for(const style of ['lets go','brakes','steers and brakes','holds the nose up']) for(let k=0;k<winds;k++) o.push(FLYER.person(lv,style,n++)); become(S,DATA.first); return o; },[id,lv,winds]);
+    check(r.every(x=>x.end==='fine'),`${id}, ${lv}: lands with a keyboard in ${winds*4} winds, however it is held after touchdown`,r.filter(x=>x.end!=='fine')); }
   const smooth=await p.evaluate(()=>{ const o=[]; for(const lv of ['hard','expert']) for(const style of ['lets go','brakes','steers and brakes']) for(const x of [0,12]) for(let n=1;n<5;n++){ FLYER.seed(n*977); FLYER.go('landing',lv,{failures:'never'}); const V=65/KT, t=steady(S.def,{speed:V,height:14,climb:-.02,mass:massOf(S),gear:1}), w=S.wind||[0,0,0]; S.flaps=0; S.pos=[x,14.4,300]; S.q=qEuler(0,t.alpha-.02,0); S.trim=t.elev; S.w=[0,0,0]; S.vel=[w[0],-.7,w[2]-V]; S.onGround=false; S.airTime=5; S.flown=true; S.landing=null;
       let rolled=0; FLYER.fly(40,()=>{ const on=!!S.landing; return {thr:0,brake:on&&(/brakes/.test(style)||style==='lets go'&&(rolled+=1/120)>5),yaw:on&&/steers/.test(style)?FLYER.lim(-Math.sign(attitude(S.q).hdg/DEG+S.pos[0]*.4)):0,stop:on&&len(S.vel)<2}; }); o.push({lv,style,n,x,fpm:S.landing&&S.landing.fpm,end:S.crashed?$('rText').textContent:'fine'}); } return o; });
   check(smooth.every(x=>x.end==='fine'),'a smooth touchdown at 65 knots in a crosswind stays on its wheels',smooth.filter(x=>x.end!=='fine'));
