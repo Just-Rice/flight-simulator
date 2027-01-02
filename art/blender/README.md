@@ -5,7 +5,7 @@ These scripts build the 3D models that [ROADMAP.md](../../ROADMAP.md) needs. Eac
 - **Game files** in `assets/aircraft`, `assets/cockpits` and `assets/props`: a mesh (`.bin.gz`), its data (`.json`) and its paint (`.webp`).
 - **Blender files** in `art/blend`, for looking at or editing by hand. Each moving part is its own object, with its origin on the hinge.
 
-The game uses the bush, aero and twin planes with the bush, sport and twin cockpits. The rest wait for later phases. Changes made by hand in a `.blend` file don't reach the game files; change the script instead.
+The game uses the bush, aero, twin and fighter planes with their cockpits, the enemies (all but the jet), the carrier, the balloon, the parachute, the patrol boat and the rockets. The rest wait for later phases. Changes made by hand in a `.blend` file don't reach the game files; change the script instead.
 
 ## What's here
 

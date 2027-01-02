@@ -3,7 +3,7 @@
    What it meets decides what breaks. The same rules count for every aircraft; only `rules` can soften what the player takes. */
 const GUN={speed:820, life:1.5, meet:260, spread:.0022, every:3}, ROCKET={speed:45, push:170, burn:1.3, life:6, near:5, blast:15, hit:42};
 // the player's help: within this angle of the right spot, bullets turn towards it by this much, and the target counts as this much bigger
-const AIMING={strong:{cone:8*DEG,turn:.9,grow:1.3}, light:{cone:5*DEG,turn:.75,grow:.9}, lead:{cone:0,turn:0,grow:.5}, none:{cone:0,turn:0,grow:.15}};
+const AIMING={strong:{cone:8*DEG,turn:.9,grow:1.3}, light:{cone:5*DEG,turn:.75,grow:.9}, lead:{cone:0,turn:0,grow:1.1}, none:{cone:0,turn:0,grow:.15}};
 const AMMO={free:Infinity, plenty:1.6, real:1};
 const shots=[], rockets=[], chutes=[], targets=[];      // everything in the air that is not an aircraft, and what can be shot at on the ground or from a rope
 const clearGuns=()=>{ shots.length=rockets.length=chutes.length=targets.length=0; };

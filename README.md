@@ -1,6 +1,6 @@
 # Flight Simulator
 
-A small flight simulator that runs in the browser: four planes, takeoff, landing, a ring course, free flight, a crash test, an aircraft carrier, and a challenge for each of the new planes.
+A small flight simulator that runs in the browser: five planes, takeoff, landing, a ring course, free flight, a crash test, an aircraft carrier, dogfights, and a challenge for most of the planes.
 
 **Play:** https://just-rice.github.io/flight-simulator/
 
@@ -21,14 +21,17 @@ Needs a browser with WebGL2.
 | W / S | Power |
 | A / D | Rudder, steering |
 | F / V | Flaps |
-| L | Wheels up / down (light twin) |
+| L | Wheels up / down (light twin, fighter) |
 | T / G | Trim nose up / down (*Realistic* handling only) |
-| Space | Brake |
+| Space | Brake. In a fight, in the air: guns |
+| X | Fire a rocket |
+| E | Next target |
+| Q | Hold to look at the target |
 | C | View |
 | R | Restart |
 | Esc | Pause |
 
-Phones and tablets get on-screen controls.
+Phones and tablets get on-screen controls, with a FIRE button in the air. On a gamepad the right trigger fires.
 
 ## Planes
 
@@ -40,8 +43,9 @@ Choose one in the **hangar**, from the button next to the title. Each can be tur
 | Bush plane | Big tyres and a tailwheel. Flies slowly and needs very little runway | Stop as short as you can on a dirt strip |
 | Aerobatic | Loops, rolls and flies upside down | Five judged figures inside a box of air |
 | Light twin | Fast, with two engines and wheels that fold away | Bring it home after one engine stops |
+| Fighter | Fast and strong, with guns, rockets and wheels that fold away | Combat |
 
-On *Relaxed* the twin's wheels look after themselves.
+On *Relaxed* the wheels look after themselves.
 
 ## Landing on water
 
@@ -49,7 +53,7 @@ In an emergency any plane can come down on water. Keep the wings level and the n
 
 ## The aircraft carrier
 
-Any plane can fly from the ship in the open sea off the islands. Choose **Ship takeoff** or **Ship landing** in the menu.
+Any plane can fly from the ship in the open sea off the islands. Choose **Ship takeoff** or **Ship landing** in the menu. The ship sails into the wind, slower when the wind is strong, and stops after 10 km.
 
 - **Takeoff:** give full power. The launcher takes hold after a moment and throws the plane off the bow.
 - **Landing:** come in with full flaps at a steady slope and don't level off. One of ten wires stops the plane; the middle ones score best.
@@ -57,6 +61,33 @@ Any plane can fly from the ship in the open sea off the islands. Choose **Ship t
 - **Missed the wires?** Full power, climb away and come round again.
 
 After a landing, **Take off again** puts you back on the launcher, mended and refuelled.
+
+## Combat
+
+Choose **Combat** in the menu. Every other kind of flight stays peaceful. Fights start on the ship or in the air, in the Fighter or the Aerobatic plane (light guns, no rockets), and you get your own plane back afterwards.
+
+| Fight | What you do |
+| --- | --- |
+| Targets | Balloons, then a drone, then boats for the rockets |
+| Dogfight | Pick the enemy, how many, and your wingmen |
+| Waves | Hold out against growing groups |
+| Defend | Stop the bombers before they reach Home Field |
+| Ace ladder | Beat five named rivals, one after the other |
+
+| Enemy | How it flies | How to beat it |
+| --- | --- | --- |
+| Drone | Straight on, never shoots | Practice |
+| Scout | Small and nimble, runs when it is hurt | Stay fast, cut it off |
+| Fighter | Turns with you | Use height |
+| Interceptor | Dives in, shoots, climbs away | Dodge, then turn inside it |
+| Gunship | Slow and tough, with a rear gunner | From below or ahead |
+| Bomber | Heads for the field with an escort | Early, from the side or ahead |
+| Ace | A fighter that uses every trick | Patience |
+
+- **Aiming:** bullets take time to arrive. Put the sight on the lead marker in front of the target, from less than 400 m.
+- **Damage:** every part counts. A hit engine loses power and smokes, a hit wing lifts less, a hit tail steers badly, and enough hits break the part off.
+- **Landing** on the ship or at Home Field mends the plane and reloads it, in the middle of a fight too.
+- Enemies fly with the same controls and limits as you. On harder levels they react faster and aim better, but get no extra speed or strength.
 
 ## Difficulty
 
@@ -68,6 +99,8 @@ Pick one in the menu, before or during a flight. Best times and landing scores a
 | Normal | Easy | Calm air, unlimited fuel, full help on screen | ×1 |
 | Hard | Standard: stalls, but won't spin | Wind, fuel burns, diving too fast breaks the wings, warnings only, a rare engine failure | ×1.5 |
 | Expert | Realistic: trim, spins, the propeller's pull to the left | Any wind, softer landings needed, no help on screen except a warning before a wing breaks | ×2 |
+
+In combat, harder levels bring quicker enemies, less help with aiming, more damage, fewer rounds and fewer markers.
 
 **Custom** sets each line by itself. It counts as the level of its easiest line.
 
@@ -100,6 +133,7 @@ Each plane file has two sets of flight numbers. `lift`, `drag` and `handling` ar
 | --- | --- |
 | `node tests/run.js` | The game starts, the keys work, and 24 recorded flights still end the same way |
 | `node tests/physics.js` | Every plane meets its target speeds and can be flown and landed at every difficulty level; spins, wind, fuel, damage, the aerobatic box, folding wheels, flying on one engine, landing on water and landing with a keyboard in strong wind |
+| `node tests/fight.js` | Guns and damage by part, all five fights up to their result card, landing to mend and reload, an hour of flying for the enemy pilots, a beginner's chances on *Relaxed*, and the combat menu on every screen size |
 | `node tests/more.js` | The hangar, several planes and crashes at once, saved settings, playing offline |
 | `node tests/pictures.js old.html new.html` | Two versions draw the same 28 scenes, pixel for pixel |
 | `python3 build.py --check` | The built files match the source |
@@ -122,7 +156,7 @@ The plane and the trees were made in Blender, run from Python scripts through th
 
 The other scripts in `art/` (`terrain.py`, `paint.py`, `gas.py`, `atlas.py`) do not use Blender.
 
-Models for the planned expansion (more planes, cockpits, scenery and plants) have their own scripts and guide in [`art/blender`](art/blender/README.md), with editable files in `art/blend/`. The game uses the bush plane, the aerobatic plane and the light twin with their cockpits; the rest wait for later phases.
+Models for the planned expansion (more planes, cockpits, scenery and plants) have their own scripts and guide in [`art/blender`](art/blender/README.md), with editable files in `art/blend/`. The game uses the bush plane, the aerobatic plane, the light twin and the fighter with their cockpits, the enemy planes and the carrier; the rest wait for later phases.
 
 To run the plane scripts, from the repo root with Python 3.13:
 
