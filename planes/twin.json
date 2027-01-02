@@ -1,0 +1,61 @@
+{
+  "like": "classic",
+  "name": "Light twin",
+  "order": 4,
+  "model": "twin",
+  "cockpit": "twin",
+  "retract": true,
+  "belly": 0.85,
+  "paints": { "key": [0.02, 0.05, 0.16], "list": [["Navy"], ["Red", [0.5, 0.02, 0.03]], ["Green", [0.02, 0.22, 0.1]], ["Gold", [0.6, 0.36, 0.04]], ["Black", [0.03, 0.03, 0.035]]] },
+  "special": { "mode": "engine", "name": "One engine out", "note": "Bring it home", "best": "Best score #" },
+  "mass": 2400,
+  "wingArea": 18.5,
+  "gearHeight": 1.65,
+  "lift": { "atZero": 0.28, "perRadian": 5.1, "stallAngle": 0.29, "warnAngle": 0.245 },
+  "drag": { "atZero": 0.027, "induced": 0.05, "gear": 0.022 },
+  "engine": { "thrust": 9000, "power": 345000, "rpm": { "idle": 700, "power": 1750, "speed": 2.5 } },
+  "flaps": [
+    { "deg": 0, "lift": 0, "drag": 0 },
+    { "deg": 15, "lift": 0.28, "drag": 0.018 },
+    { "deg": 35, "lift": 0.58, "drag": 0.06 }
+  ],
+  "handling": { "speed": 68, "pitch": 3.9, "roll": 4.6, "rollDamping": 4, "yaw": 1.4 },
+  "shape": {
+    "empty": 2150, "fuel": 250, "burn": 0.3,
+    "inertia": [5200, 8800, 5600],
+    "wing": { "span": 11.5, "root": 1.95, "tip": 1.25, "at": [-0.1, -0.05], "dihedral": 4, "incidence": 1.5, "washout": 2.5, "zeroLift": -2.4, "stall": 20, "drag": 0.0085, "flap": [0.16, 0.56], "aileron": [0.56, 0.95], "aileronMost": 20 },
+    "tail": { "span": 4.4, "root": 1.25, "tip": 0.85, "at": [0.5, 4.9], "incidence": -1.5, "up": 28, "down": 20 },
+    "fin": { "height": 1.75, "root": 1.6, "tip": 0.95, "at": [0.5, 4.7], "rudder": 27 },
+    "body": { "drag": 0.33, "gear": 0.3, "side": [[-2.4, 1.7], [0.2, 2.6], [3.1, 1.6]] },
+    "props": [{ "at": [-1.98, -0.12, -2.64], "radius": 1.0, "power": 224000, "static": 4900, "rpm": 2500, "turn": 1 }, { "at": [1.98, -0.12, -2.64], "radius": 1.0, "power": 224000, "static": 4900, "rpm": 2500, "turn": -1 }],
+    "wheels": [{ "at": [0, -1.65, -2.58], "steer": 22 }, { "at": [-1.98, -1.65, 0.62], "brake": 1 }, { "at": [1.98, -1.65, 0.62], "brake": 1 }],
+    "hull": { "nose": [[0, -0.5, -3.9]], "tail": [[0, -0.1, 5.3]], "wing": [[-5.75, 0.1, 0], [5.75, 0.1, 0]], "belly": [[0, -0.8, -0.3], [-1.98, -0.6, -1], [1.98, -0.6, -1]], "roof": [[0, 1.1, -0.3], [0, 2.2, 5.1]] },
+    "limits": { "speed": 226, "g": [-1.9, 3.8] }
+  },
+  "targets": { "stall": 72, "stallFlaps": 64, "climb": 1750, "top": 200, "ceiling": 20000, "roll": 58, "run": 320 },
+  "collision": { "nose": 3.8, "wing": [-5, -3.75, -2.5, -1.25, 1.25, 2.5, 3.75, 5], "tip": [5.6, 0.1] },
+  "speeds": { "scale": [40, 230], "stall": 70, "slow": 78, "liftOff": 80, "addPower": 76, "approach": 110, "approachFast": 118, "cruise": 185, "margin": 22 },
+  "gauges": { "speed": 240, "arcs": [[64, 120, "#eee"], [72, 190, "#2ab34a"], [190, 226, "#e8c21c"]] },
+  "starts": {
+    "approach": { "speed": 51, "pitch": -0.01, "power": 0.25, "flaps": 1 },
+    "cruise": { "speed": 82, "pitch": 0.02, "power": 0.54, "flaps": 0, "wheels": "up" },
+    "single": { "speed": 58, "pitch": 0.03, "power": 0.75, "flaps": 0, "wheels": "up" },
+    "dive": { "speed": 66 }
+  },
+  "sound": { "idle": 34, "rise": 58, "tone": 380, "loud": 1.1 },
+  "about": "Two engines and wheels that fold away. The fastest way across the islands.",
+  "checklist": ["Lift off at 80 knots, then fold the wheels away", "Climb at 110, cruise at 185", "If an engine stops, hold the rudder on the other side", "Wheels down early, and land at 85 to 90 with full flaps"],
+  "tips": {
+    "lift": "Wait for 80 knots, then a gentle pull.",
+    "land": "Wheels down first. Keep about 95 knots, then 85 over the runway."
+  },
+  "chase": { "back": 15.5, "backTall": 19, "up": 2.3 },
+  "wreck": {
+    "heavy": { "cabin": { "thrown": 0.35, "carried": 0.6 }, "nose": { "thrown": 0.45, "carried": 0.8 }, "engL": { "thrown": 0.55, "carried": 1 }, "engR": { "thrown": 0.55, "carried": 1 } },
+    "burns": {
+      "cabin": { "size": 3.4, "smoke": 1 }, "engL": { "size": 2.6, "smoke": 1 }, "engR": { "size": 2.6, "smoke": 1 }, "wingL": { "size": 2, "smoke": 0.45 },
+      "wingR": { "size": 2, "smoke": 0.45 }, "nose": { "size": 1.6, "smoke": 0.45 }, "tail": { "size": 1.8, "smoke": 0.45 }, "fin": { "size": 1.6, "smoke": 0.45 }
+    },
+    "scraps": [[0.85, 0.86, 0.88], [0.85, 0.86, 0.88], [0.02, 0.05, 0.16], [0.02, 0.3, 0.32], [0.35, 0.36, 0.38], [0.03, 0.03, 0.03]]
+  }
+}

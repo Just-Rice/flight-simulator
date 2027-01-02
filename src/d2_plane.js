@@ -69,7 +69,7 @@ function buildModel(info,raw,tex){
     return {ranges:L.ranges,vao:vao([[vb,0,3,gl.FLOAT,false,32,0],[vb,1,3,gl.FLOAT,false,32,12],[vb,2,2,gl.FLOAT,false,32,24]],ib)};
   });
   M.joined={}; for(const n of M.names) if(M.parts[n].with) (M.joined[M.parts[n].with]=M.joined[M.parts[n].with]||[]).push(n);      // parts that stay with another one in a crash
-  for(const p of info.props) Object.assign(M.parts[p.part],{spin:p});
+  info.props.forEach((p,i)=>Object.assign(M.parts[p.part],{spin:{...p,i}}));
   const named=list=>new Set(M.names.filter(n=>list.some(w=>w.endsWith('*')?n.startsWith(w.slice(0,-1)):n===w)));
   M.spinning=new Set(info.props.map(p=>p.part)); M.hidden=named(info.hide); M.hiddenFast=new Set([...M.hidden,...M.spinning]);
   // the part each light is fixed to: the one whose box it is in, or closest to
@@ -108,14 +108,14 @@ function drawPiece(prog,M,lod,name,model){ drawPart(prog,lod,name,model); for(co
 const onScreen=(size,dist,fov)=>size/(Math.max(dist,1)*2*Math.tan(fov/2));
 function lodFor(M,dist,fov){ const k=onScreen(M.size,dist,fov); return M.lods[Math.min(M.lods.length-1,k>.16?0:k>.05?1:2)]; }
 const TOO_SMALL=.0005;      // under half a pixel: not worth drawing. The tower camera zooms in, so distance alone says nothing
-// whole aircraft; skip = set of part names
+// whole aircraft; prop = how far each propeller has turned, skip = set of part names
 function drawAircraft(prog,M,lod,model,surf,prop,skip){
   gl.bindVertexArray(lod.vao);
   for(const name of M.names){
     if(skip&&skip.has(name)) continue;
     let m=model; const s=M.parts[name].spin;
     if(surf&&surf[name]) m=mMul(model,surf[name]);
-    if(s) m=mMul(model,hinge(s.c,add(s.c,[0,0,1]),prop*s.turn));
+    if(s) m=mMul(model,hinge(s.c,add(s.c,[0,0,1]),(prop?prop[s.i]||0:0)*s.turn));
     drawPart(prog,lod,name,m);
   }
 }
@@ -193,7 +193,8 @@ function drawGauges(screen,s,dials){
   s.rpm.forEach((rpm,k)=>{ if(at[2+k]) dial(at[2+k],262,s.rpm.length>1?(k?'RIGHT RPM':'LEFT RPM'):'RPM x100',()=>{ const n=dials.rpm/500; ticks(n,-2.4,4.8,Array.from({length:n+1},(_,i)=>String(i*5))); needle(-2.4+rpm/dials.rpm*4.8,60,4,'#ff8b5c'); }); });
   g.textAlign='center'; g.font='bold 20px sans-serif';
   if(at[0]>160){ g.fillStyle='#9aa0a8'; g.fillText('FLAPS',72,150); g.fillStyle='#8fd0ff'; g.font='bold 36px sans-serif'; g.fillText(s.flaps+'°',72,190); }
-  if(w-at[2]<200) return;
+  if(at[3]&&s.gear!=null){ g.fillStyle='#9aa0a8'; g.fillText('WHEELS',at[3],50); [[0,80],[-34,128],[34,128]].forEach(([x,y])=>{ g.fillStyle=s.gear===0?'#35e06f':s.gear===1?'#16241b':'#ff4a3a'; g.beginPath(); g.arc(at[3]+x,y,15,0,7); g.fill(); g.strokeStyle='#565b63'; g.lineWidth=3; g.stroke(); }); }      // green: down and safe, red: moving, dark: up
+  if(at[3]||w-at[2]<200) return;       // no room for the radios beside a fourth column
   g.fillStyle='#25282e'; g.fillRect(900,40,96,272); g.fillStyle='#9aa0a8'; g.font='bold 14px sans-serif';
   ['COM 118.30','NAV 110.50','XPDR 1200'].forEach((t,i)=>{ g.fillStyle='#07090b'; g.fillRect(906,56+i*66,84,34); g.fillStyle='#ffa940'; g.fillText(t,948,78+i*66); });
 }

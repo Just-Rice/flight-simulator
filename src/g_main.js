@@ -36,7 +36,7 @@ const countsAs=()=>{ const r=rankOf(rules); return 'Times and scores count as '+
 function showLevel(){
   document.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.level===level));
   $('levelNote').textContent=level==='custom'?countsAs():LEVEL_NOTES[level];
-  $('howTrim').hidden=rules.handling!=='real'; document.body.classList.toggle('trims',rules.handling==='real');
+  $('howTrim').hidden=rules.handling!=='real'; $('howWheels').hidden=!S.def.retract; document.body.classList.toggle('trims',rules.handling==='real');
   for(const k in LINES) $('set-'+k).value=String(rules[k]);
   $('customNote').textContent=(level==='custom'?'':'The same as '+LEVEL_NAMES[level]+'. ')+countsAs()+' The easiest line decides.';
   labels(); showBest();
@@ -49,7 +49,7 @@ function changeRules(change){
     game.rank=Math.min(game.rank,rankOf(rules));
     if(rules.wind!==was.wind) newWeather(attitude(S.q).hdg);
     if(rules.fuel!==was.fuel){ if(rules.fuel==='burns') S.fuel=ration(S); else refuel(S); }
-    if(rules.failures!==was.failures){ if(rules.failures==='never'&&S.out==='failed') S.out=''; setFailure(S.time); }
+    if(rules.failures!==was.failures){ if(rules.failures==='never'){ if(S.out==='failed') S.out=''; if(game.mode!=='engine') S.dead=null; } setFailure(S.time); }
     if(rules.handling!==was.handling) takeOver(S);
   }
   showLevel();
@@ -246,7 +246,7 @@ const matrixOf=a=>{ const p=poseOf(a); return mModel(p.q,p.pos); };
 
 function drawCasters(prog,propProg,treeProg,shadowVP,focus,surf,nShards){
   prog.use().m('uVP',shadowVP).f('uEye',0,0,0);
-  for(const a of aircraft) if(!a.crashed&&nearby(a,focus)) drawAircraft(prog,a.model,a.model.lods[0],matrixOf(a),surf.get(a),a.propAng,a.lost);
+  for(const a of aircraft) if(!a.crashed&&nearby(a,focus)) drawAircraft(prog,a.model,a.model.lods[0],matrixOf(a),surf.get(a),a.turned,a.lost);
   for(const w of FX.wrecks) if(Math.hypot(w.impact[0]-focus[0],w.impact[2]-focus[2])<120){ const lod=w.model.lods[0]; gl.bindVertexArray(lod.vao); for(const b of w.bodies) drawPiece(prog,w.model,lod,b.name,bodyModel(b)); }
   for(const b of FX.loose) if(Math.hypot(b.p[0]-focus[0],b.p[2]-focus[2])<120){ const lod=b.model.lods[0]; gl.bindVertexArray(lod.vao); drawPiece(prog,b.model,lod,b.name,bodyModel(b)); }
   for(const k of parked) if(Math.hypot(k.p[0]-focus[0],k.p[2]-focus[2])<120) drawParked(prog,k);
@@ -354,11 +354,11 @@ function render(dt){
 
   // aircraft and wreckage
   const far2=p=>Math.hypot(p[0]-c.eye[0],p[1]-c.eye[1],p[2]-c.eye[2]), paintOf=(M,c)=>{ pPlane.t('uTex',2,M.tex); if(c) pPlane.f('uPaint',...c.to,2).f('uKey',...c.key); else pPlane.f('uPaint',0,0,0,0); return pPlane; };
-  const fast=a=>started && a.thr>.18 && !a.out, skip=a=>new Set([...a.lost,...(fast(a)?a.model.spinning:[])]);
+  const fast=(a,i)=>started && a.thr>.18 && running(a,i), skip=a=>new Set([...a.lost,...a.model.info.props.filter((_,i)=>fast(a,i)).map(p=>p.part)]);
   common(pPlane,c.eye,sm).m('uVP',vp).f('uPaint',0,0,0,0).f('uChar',0).f('uHeat',0).f('uAlpha',1);
   for(const k of parked) if(Math.hypot(k.p[0]-c.eye[0],k.p[2]-c.eye[2])<2500){ const M=MODELS[k.def.model]; paintOf(M).f('uPaint',k.paint); drawParked(pPlane,k,lodFor(M,far2(k.p),c.fov)); }
   pPlane.f('uPaint',0,0,0,0);
-  if(!paused) for(const a of flying) a.propAng+=dt*(a.out?Math.min(len(a.vel)*.28,16):a.thr>.01?14+a.thr*60:0);
+  if(!paused) for(const a of flying) a.model.info.props.forEach((_,i)=>a.turned[i]=(a.turned[i]||0)+dt*(!running(a,i)?Math.min(len(a.vel)*.28,16):a.thr>.01?14+a.thr*60:0));
   for(const b of FX.loose){ const d=far2(b.p), lod=lodFor(b.model,d,c.fov); if(onScreen(5,d,c.fov)<TOO_SMALL) continue; paintOf(b.model,b.paint); gl.bindVertexArray(lod.vao); drawPiece(pPlane,b.model,lod,b.name,bodyModel(b)); }
   for(const w of FX.wrecks){
     const d=far2(w.impact), lod=lodFor(w.model,d-30,c.fov); if(onScreen(60,d,c.fov)<TOO_SMALL) continue;
@@ -369,7 +369,7 @@ function render(dt){
   }
   for(const a of flying){
     const d=far2(a.pos); if(inside&&a===S||onScreen(a.model.size,d,c.fov)<TOO_SMALL) continue;
-    paintOf(a.model,schemeOf(a)); drawAircraft(pPlane,a.model,lodFor(a.model,d,c.fov),matrixOf(a),surf.get(a),a.propAng,skip(a));
+    paintOf(a.model,schemeOf(a)); drawAircraft(pPlane,a.model,lodFor(a.model,d,c.fov),matrixOf(a),surf.get(a),a.turned,skip(a));
   }
 
   drawGates(at,vp);          // before the cockpit, which covers them like everything else outside
@@ -379,7 +379,7 @@ function render(dt){
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const cvp=mMul(mPersp(c.fov,asp,.08,60),vm), M=S.model;
     paintOf(M,schemeOf(S)).m('uVP',cvp);
-    drawAircraft(pPlane,M,M.lods[0],model,surf.get(S),S.propAng,new Set([...M.hidden,...skip(S)]));
+    drawAircraft(pPlane,M,M.lods[0],model,surf.get(S),S.turned,new Set([...M.hidden,...skip(S)]));
     const own=pitOf(S.def), screen=own?own.screen:Cockpit; let room=model;
     if(own){ room=mModel(q,add(pos,qRot(q,M.info.eye))); paintOf(own); drawAircraft(pPlane,own,own.lods[0],room,leversOf(S),0,null); }
     else {     // the built-in cockpit moves with the pilot's eye, so it fits any plane that uses it
@@ -391,7 +391,7 @@ function render(dt){
     }
     if(gaugeTick++%3===0){
       const d=S.def, rpm=d.engine.rpm, V=len(S.vel);
-      drawGauges(screen,{ias:shown(S)*KT,alt:(S.pos[1]-d.gearHeight)*FT,vs:S.vel[1]*196.85,pitch:at.pitch,roll:at.roll,hdg:at.hdg,rpm:M.info.props.map((_,i)=>running(S,i)?S.thr*rpm.power+rpm.idle+V*rpm.speed:V*9),flaps:d.flaps[S.flaps].deg,gear:S.gearAt},d.gauges);
+      drawGauges(screen,{ias:shown(S)*KT,alt:(S.pos[1]-d.gearHeight)*FT,vs:S.vel[1]*196.85,pitch:at.pitch,roll:at.roll,hdg:at.hdg,rpm:M.info.props.map((_,i)=>running(S,i)?S.thr*rpm.power+rpm.idle+V*rpm.speed:V*9),flaps:d.flaps[S.flaps].deg,gear:d.retract?S.gearAt:null,gear:S.gearAt},d.gauges);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,screen.tex);
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,screen.canvas); gl.generateMipmap(gl.TEXTURE_2D);
     }
@@ -400,14 +400,14 @@ function render(dt){
     gl.bindVertexArray(screen.panel); gl.drawArrays(gl.TRIANGLES,0,6);
   }
   // propellers turning too fast to see become a faint disc
-  const spinning=flying.filter(a=>fast(a)&&onScreen(2,far2(a.pos),c.fov)>TOO_SMALL);
+  const spinning=flying.filter(a=>a.model.info.props.some((_,i)=>fast(a,i))&&onScreen(2,far2(a.pos),c.fov)>TOO_SMALL);
   if(spinning.length){
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.colorMask(true,true,true,false); gl.bindVertexArray(null);
     common(pDisc,c.eye);
-    for(const a of spinning) for(const p of a.model.info.props){
+    for(const a of spinning) for(const [i,p] of a.model.info.props.entries()){ if(!fast(a,i)) continue;
       const own=inside&&a===S, pv=own?mMul(mPersp(c.fov,asp,.08,60),vm):vp, disc=mT(p.c); disc[0]=disc[5]=p.r;
-      pDisc.m('uVP',mMul(pv,mMul(matrixOf(a),disc))).f('uA',own?.10:.24).f('uAng',a.propAng*.37); gl.drawArrays(gl.TRIANGLES,0,6);
+      pDisc.m('uVP',mMul(pv,mMul(matrixOf(a),disc))).f('uA',own?.10:.24).f('uAng',a.turned[i]*.37); gl.drawArrays(gl.TRIANGLES,0,6);
     }
     gl.colorMask(true,true,true,true); gl.depthMask(true); gl.disable(gl.BLEND);
   }

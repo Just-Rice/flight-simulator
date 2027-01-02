@@ -96,9 +96,9 @@ function aero(def,c,out=AERO){
 const shown=a=>{ const v=len(a.wind?sub(a.vel,a.wind):a.vel); return modern(a)?v*Math.sqrt(airAt(a.pos[1])/SEA):v; };
 const massOf=a=>a.def.shape.empty+(a.fuel??a.def.shape.fuel);
 // What it takes to hold a steady path: the angle to the air, the elevator, and the power (or the climb, when the power is given).
-// guess: an earlier answer for a speed close to this one
-function steady(def,{speed,height=0,flaps=0,thr=null,climb=0,mass=def.shape.empty+def.shape.fuel,guess=null}){
-  const c={v:[0,0,0],w:[0,0,0],elev:0,ail:0,rud:0,flap:def.flaps[flaps],thr:thr??.5,rho:airAt(height),height:1e3,quirks:0}, W=mass*AIR.g, out={F:[0,0,0],M:[0,0,0],load:[0,0]};
+// guess: an earlier answer for a speed close to this one; gear: how far the wheels are out
+function steady(def,{speed,height=0,flaps=0,thr=null,climb=0,mass=def.shape.empty+def.shape.fuel,guess=null,gear=def.retract?0:1}){
+  const c={v:[0,0,0],w:[0,0,0],elev:0,ail:0,rud:0,flap:def.flaps[flaps],thr:thr??.5,rho:airAt(height),height:1e3,quirks:0,gear}, W=mass*AIR.g, out={F:[0,0,0],M:[0,0,0],load:[0,0]};
   const x=guess?[guess.alpha,guess.elev,thr===null?guess.thr:guess.climb]:[.05,0,thr===null?.5:climb];
   const miss=x=>{ c.v=[0,-Math.sin(x[0])*speed,-Math.cos(x[0])*speed]; c.elev=x[1]; const g=thr===null?climb:x[2]; c.thr=thr===null?clamp(x[2],0,1.5):thr; aero(def,c,out); const th=x[0]+g;
     return [(out.F[1]-W*Math.cos(th))/W, (-out.F[2]-W*Math.sin(th))/W, out.M[0]/W]; };
@@ -116,7 +116,7 @@ function steady(def,{speed,height=0,flaps=0,thr=null,climb=0,mass=def.shape.empt
 // at other speeds and powers the propeller's pull to one side comes back.
 function rigOf(def){
   const s=def.shape; if(s.rig) return s.rig;
-  const V=def.speeds.cruise*.92/KT, t=steady(def,{speed:V}), c={v:[0,-Math.sin(t.alpha)*V,-Math.cos(t.alpha)*V],w:[0,0,0],elev:t.elev,ail:0,rud:0,flap:def.flaps[0],thr:t.thr,rho:SEA,height:1e3,quirks:1}, out={F:[0,0,0],M:[0,0,0],load:[0,0]};
+  const V=def.speeds.cruise*.92/KT, t=steady(def,{speed:V}), c={v:[0,-Math.sin(t.alpha)*V,-Math.cos(t.alpha)*V],w:[0,0,0],elev:t.elev,ail:0,rud:0,flap:def.flaps[0],thr:t.thr,rho:SEA,height:1e3,quirks:1,gear:def.retract?0:1}, out={F:[0,0,0],M:[0,0,0],load:[0,0]};
   const turn=(ail,rud)=>{ c.ail=ail; c.rud=rud; aero(def,c,out); return [out.M[1],out.M[2]]; }, [y,z]=turn(0,0), [ya,za]=turn(.1,0), [yr,zr]=turn(0,.1);
   const a=(ya-y)*10, b=(yr-y)*10, e=(za-z)*10, g=(zr-z)*10, det=a*g-b*e;
   return Object.defineProperty(s,'rig',{value:{ail:(-y*g+z*b)/det,rud:(-z*a+y*e)/det},enumerable:false}).rig;
@@ -144,7 +144,7 @@ function flyReal(a,dt){
   const at=attitude(a.q), ground=surfaceHeight(a.pos[0],a.pos[2]), va=sub(a.vel,wind), V=len(va), vb=qRot(qConj(a.q),va);
   a.alpha=V>2?Math.atan2(-vb[1],-vb[2]):at.pitch; a.slip=V>2?Math.asin(clamp(vb[0]/V,-1,1)):0;
   pilot(a,c,at,V,rho,real,dt);
-  c.flap=d.flaps[a.flaps]; c.thr=a.thr*(a.out?0:1); c.alive=a.dead; c.rho=rho; c.quirks=real?1:0; c.lost=a.lost; c.height=a.pos[1]+s.wing.at[0]-ground;
+  c.flap=d.flaps[a.flaps]; c.thr=a.thr*(a.out?0:1); c.alive=a.dead; c.rho=rho; c.quirks=real?1:0; c.lost=a.lost; c.gear=1-a.gearAt; c.height=a.pos[1]+s.wing.at[0]-ground;
   const n=2, h=dt/n, steer=(real?ctl.yaw:clamp(ctl.yaw+ctl.roll,-1,1))/(1+V/9);
   let touching=0, hull=null, sinkAt=0, up=0;
   for(let k=0;k<n;k++){
@@ -155,7 +155,7 @@ function flyReal(a,dt){
     touching=0;
     if(a.pos[1]-ground<8){
       const f=qRot(a.q,[0,0,-1]);
-      for(const w of G.list){
+      if(a.gearAt<.5) for(const w of G.list){
         const r=qRot(a.q,w.at), x=a.pos[0]+r[0], z=a.pos[2]+r[2], deep=surfaceHeight(x,z)-a.pos[1]-r[1];
         if(deep<=0) continue;
         touching++;
@@ -201,10 +201,13 @@ function pilot(a,c,at,V,rho,real,dt){
     // Standard: let go of the stick and the nose stays where it was left, the rudder keeps the turn tidy, and a stall is met half way
     const free=Math.abs(e)<.05&&a.airTime>.5;
     if(free){ if(a.hold===null) a.hold=clamp(at.pitch+a.w[0]*.25,-.6,.5); a.hold-=Math.max(0,.12-a.margin)*2.5*dt; const want=clamp((a.hold-at.pitch)*2.2,-.35,.35)/Math.max(.35,Math.abs(Math.cos(at.roll)))*(a.def.aerobatic&&at.u[1]<0?-1:1); a.trim=clamp(a.trim+(want-a.w[0])*.9*heavy*dt,-.9,.9); e=clamp((want-a.w[0])*1.1,-.7,.7); }
-    else { a.hold=null; if(!a.onGround) a.trim=clamp(a.trim+e*.16*clamp((1700-q)/1100,.1,1)*dt,-.9,.9); }        // the trim follows the hand, less so at speed
-    const near=clamp((.045-a.margin)*9,0,.75); if(!a.onGround&&near>0){ e=Math.min(e,1)-near*(1+Math.max(0,e)); }
+    else { a.hold=null; if(!a.onGround) a.trim=clamp(a.trim+(e>0?e*clamp(a.margin*12,0,1):e)*.16*clamp((1700-q)/1100,.1,1)*dt,-.9,.9); }        // the trim follows the hand, less so at speed, and never further into a stall
+    if(!a.onGround&&a.margin<0&&a.trim>0) a.trim*=Math.exp(-1.5*dt);
+    const near=clamp((.045-a.margin+Math.max(0,a.w[0]-.15)*.1)*9,0,.75);        // looks a tenth of a second ahead, or a strong tail would swing it in and out of the stall
+    if(!a.onGround&&near>0){ e=Math.min(e,1)-near*(1+Math.max(0,e)); }
     c.elev=clamp(a.trim+e*heavy,-1,1);
     c.ail=clamp(l*Math.max(heavy,.35)+(Math.abs(l)<.05&&!a.onGround?clamp(a.w[2]*.6,-.3,.3):0),-1,1);
+    if(!a.onGround&&a.margin<0) r*=clamp(1+a.margin*9,0,1);         // a stalled wing and full rudder would make a spin
     c.rud=clamp(r+(a.onGround||Math.abs(r)>.05?0:clamp(a.slip*2.4,-.8,.8)),-1,1);
   }
 }
@@ -226,7 +229,7 @@ function settle(a,dt,touching,sink,hull,G){
       if(sink>T.crashSink) return crash(a,'You dived into the ground.');
       if(sink>hardest(a)) return crash(a,'You touched down at '+Math.round(sink*196.85)+' feet per minute, too hard for the gear.');
     }
-    if(hull) return crash(a,KNOCKS[hull]);
+    if(hull) return crash(a,a.gearAt>.5&&(hull==='belly'||hull==='nose')?WHEELS_UP:KNOCKS[hull]);
     if(!rw && slope>.16 && !slow) return crash(a,'You flew into the hillside.');
     if(!a.onGround && a.flown && a.airTime>1.5) touchdown(a,-sink,rw);
     a.onGround=true; a.airTime=0;
@@ -249,17 +252,17 @@ function ready(a,gamma){
   const d=a.def, V=len(a.vel);
   a.trim=0; a.hold=null; a.holdStick=0;
   if(V<5){ const G=gearOf(d); if(G.rest) a.q=qMul(a.q,qAxis(1,0,0,G.rest)); a.pos[1]+=G.height-d.gearHeight; a.trim=takeoffTrim(a); return; }
-  const t=steady(d,{speed:V,height:a.pos[1],flaps:a.flaps,climb:gamma,mass:massOf(a)});
+  const t=steady(d,{speed:V,height:a.pos[1],flaps:a.flaps,climb:gamma,mass:massOf(a),gear:1-a.gearAt});
   if(!t.ok) return;
   const hdg=attitude(a.q).hdg; a.q=qEuler(hdg,t.alpha+gamma,0); a.trim=t.elev; a.thr=clamp(t.thr,0,1);
 }
-const takeoffTrim=a=>{ const t=steady(a.def,{speed:a.def.speeds.liftOff*1.2/KT,flaps:a.flaps,thr:1,mass:massOf(a)}); return t.ok?t.elev:0; };
+const takeoffTrim=a=>{ const t=steady(a.def,{speed:a.def.speeds.liftOff*1.2/KT,flaps:a.flaps,thr:1,mass:massOf(a),gear:1}); return t.ok?t.elev:0; };
 // changing the handling in the middle of a flight: take over at the speed and attitude it has now
 function takeOver(a){
   if(!modern(a)||a.crashed) return;
   a.hold=null; a.air=null;
   if(a.onGround){ const G=gearOf(a.def), at=attitude(a.q); if(at.pitch<G.rest*.5){ a.q=qEuler(at.hdg,G.rest,0); a.pos[1]+=G.height-a.def.gearHeight; } }
-  const V=len(a.wind?sub(a.vel,a.wind):a.vel), t=V>20&&!a.onGround?steady(a.def,{speed:V,height:a.pos[1],flaps:a.flaps,thr:a.thr,mass:massOf(a)}):null;
+  const V=len(a.wind?sub(a.vel,a.wind):a.vel), t=V>20&&!a.onGround?steady(a.def,{speed:V,height:a.pos[1],flaps:a.flaps,thr:a.thr,mass:massOf(a),gear:1-a.gearAt}):null;
   a.trim=t?(t.ok?clamp(t.elev,-.8,.8):0):takeoffTrim(a);
 }
 
@@ -271,12 +274,15 @@ function setFailure(from=0){
   const r=rules.failures; game.failAt=r==='never'?0:Math.random()<(r==='rare'?.06:.2)?from+20+Math.random()*220:0;
   if(!from&&rules.fuel==='burns'&&S.def.shape) S.fuel=ration(S);
 }
+const SIDES=['Left','Right'];
 function engines(a,dt){
   const s=a.def.shape; if(!s) return;
-  if(a===S&&game.failAt&&!a.out&&a.time>game.failAt&&rules.failures!=='never'&&!a.onGround){ game.failAt=0; a.out='failed'; toast('Engine failure \u00b7 find somewhere to land'); }
+  if(a===S&&game.failAt&&!a.out&&a.time>game.failAt&&rules.failures!=='never'&&!a.onGround){ game.failAt=0;
+    if(s.props.length>1&&!a.dead){ const i=Math.random()<.5?0:1; a.dead=s.props.map((_,k)=>+(k!==i)); toast(SIDES[i]+' engine failed \u00b7 hold '+SIDES[1-i].toLowerCase()+' rudder'); }
+    else if(!a.dead){ a.out='failed'; toast('Engine failure \u00b7 find somewhere to land'); } }
   if(a!==S||rules.fuel!=='burns'){ if(a.out==='fuel') a.out=''; return; }
   if(a.out) return;
-  const kw=s.props.reduce((p,q)=>p+q.power,0)/1000;
+  const kw=s.props.reduce((p,q)=>p+q.power,0)/1000*powerLeft(a);
   const before=a.fuel, low=ration(a)*.2; a.fuel=Math.max(0,a.fuel-(.06+.94*a.thr)*kw*s.burn/3600*dt);
   if(a===S&&before>low&&a.fuel<=low) toast('Fuel is low \u00b7 land soon');
   if(a.fuel<=0){ a.out='fuel'; if(a===S) toast('Out of fuel \u00b7 find somewhere to land'); }

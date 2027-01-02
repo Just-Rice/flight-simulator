@@ -1,6 +1,6 @@
 # Flight Simulator
 
-A small flight simulator that runs in the browser: takeoff, landing, a ring course, free flight and a crash test.
+A small flight simulator that runs in the browser: four planes, takeoff, landing, a ring course, free flight, a crash test, and a challenge for each of the new planes.
 
 **Play:** https://just-rice.github.io/flight-simulator/
 
@@ -21,6 +21,7 @@ Needs a browser with WebGL2.
 | W / S | Power |
 | A / D | Rudder, steering |
 | F / V | Flaps |
+| L | Wheels up / down (light twin) |
 | T / G | Trim nose up / down (*Realistic* handling only) |
 | Space | Brake |
 | C | View |
@@ -28,6 +29,19 @@ Needs a browser with WebGL2.
 | Esc | Pause |
 
 Phones and tablets get on-screen controls.
+
+## Planes
+
+Choose one in the **hangar**, from the button next to the title. Each can be turned around, compared with the one you fly, and painted in five colours. Your choice is remembered.
+
+| Plane | What it is like | Its own challenge |
+| --- | --- | --- |
+| Trainer | Easy and forgiving | – |
+| Bush plane | Big tyres and a tailwheel. Flies slowly and needs very little runway | Stop as short as you can on a dirt strip |
+| Aerobatic | Loops, rolls and flies upside down | Five judged figures inside a box of air |
+| Light twin | Fast, with two engines and wheels that fold away | Bring it home after one engine stops |
+
+On *Relaxed* the twin's wheels look after themselves.
 
 ## Difficulty
 
@@ -59,7 +73,7 @@ After a change, rebuild with:
 
 This writes the website (`index.html`, `sw.js`, `data/`) and the single-file download (`flight-simulator-offline.html`). The website page loads its files as it needs them, so open it through a web server, for example `python3 -m http.server`.
 
-**Adding a plane:** put its model in `assets/aircraft/` and a file in `planes/`. `"like": "classic"` copies another plane, so you only list what differs. While it says `"draft": true` players never see it, but you can fly it by adding `?plane=` and its file name to the address. `planes/bush.json` is an example.
+**Adding a plane:** put its model in `assets/aircraft/` and a file in `planes/`. `"like": "classic"` copies another plane, so you only list what differs. While it says `"draft": true` players never see it, but you can fly it by adding `?plane=` and its file name to the address. `planes/bush.json` is an example. `paints` lists its colours, `special` its challenge, `sound` its engine note, and `checklist` and `tips` what the game tells the player.
 
 Each plane file has two sets of flight numbers. `lift`, `drag` and `handling` are used on *Relaxed* and *Normal*. `shape` (wings, tail, propellers, wheels, weights, limits) is used on *Hard* and *Expert*, where the forces are worked out from it. `targets` lists the speeds the plane should reach, and the tests check that it does.
 
@@ -70,8 +84,8 @@ Each plane file has two sets of flight numbers. `lift`, `drag` and `handling` ar
 | Command | What it checks |
 | --- | --- |
 | `node tests/run.js` | The game starts, the keys work, and 24 recorded flights still end the same way |
-| `node tests/physics.js` | Both planes meet their target speeds, spins, landings, wind, fuel, damage and every difficulty level |
-| `node tests/more.js` | A second plane, several planes and crashes at once, saved settings, playing offline |
+| `node tests/physics.js` | Every plane meets its target speeds and can be flown and landed at every difficulty level; spins, wind, fuel, damage, the aerobatic box, folding wheels and flying on one engine |
+| `node tests/more.js` | The hangar, several planes and crashes at once, saved settings, playing offline |
 | `node tests/pictures.js old.html new.html` | Two versions draw the same 28 scenes, pixel for pixel |
 | `python3 build.py --check` | The built files match the source |
 
@@ -93,7 +107,7 @@ The plane and the trees were made in Blender, run from Python scripts through th
 
 The other scripts in `art/` (`terrain.py`, `paint.py`, `gas.py`, `atlas.py`) do not use Blender.
 
-Models for the planned expansion (more planes, cockpits, scenery and plants) have their own scripts and guide in [`art/blender`](art/blender/README.md), with editable files in `art/blend/`. The game does not use them yet, apart from the unfinished bush plane.
+Models for the planned expansion (more planes, cockpits, scenery and plants) have their own scripts and guide in [`art/blender`](art/blender/README.md), with editable files in `art/blend/`. The game uses the bush plane, the aerobatic plane and the light twin with their cockpits; the rest wait for later phases.
 
 To run the plane scripts, from the repo root with Python 3.13:
 

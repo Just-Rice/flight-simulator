@@ -1,6 +1,6 @@
 # Expansion roadmap
 
-Status: phases 0 and 1 are live. The 3D models for the planes, cockpits, scenery and plants are made (see `art/blender/README.md`), but the game doesn't use any of them yet.
+Status: phases 0 and 1 are live, and phase 2 is built and tested but not live yet. The 3D models for all later planes, cockpits, scenery and plants are made too (see `art/blender/README.md`).
 
 The goal is to grow the game from one plane on one island to a hangar of distinct aircraft over an archipelago 25 times the size, with a flight model that makes each plane feel different, difficulty settings for every skill level, and a combat mode. It should still run in a browser, work offline, and be flyable by a beginner in the first minute.
 
@@ -109,7 +109,6 @@ Every new plane file already lists where its chase, cockpit, wing, tail and bell
 - Today's plane stalls at 54 knots (target 52), climbs 771 ft/min (730), reaches 123 knots (126) and 15,100 ft (14,000). All are within 10%.
 - *Relaxed* and *Normal* keep the old flight model. The 24 recorded flights are identical on *Normal*.
 - *Standard* is used on *Hard*: it holds the nose where you leave it, keeps the rudder tidy and won't spin.
-- The bush plane is set up too, but stays hidden until phase 2. Two things are left to tune there: it spins to the left but not to the right, and it hops down the runway if you land it without a flare.
 - **Moved:** floats come with the floatplane in phase 7. Medals come with the challenges in phase 8; for now each difficulty has its own best ring time and best landing score.
 
 **Goal:** forces come from the shape of the plane, not hand-set totals.
@@ -154,6 +153,16 @@ One choice at the start sets everything, and *Custom* lets players change each l
 **Risk:** realistic can mean less fun. *Easy* is protected by the recorded flights from phase 0, and the old model stays available behind a switch until the new one is accepted.
 
 ## Phase 2: Hangar and first three planes
+
+**Status:** built and tested, not live yet. Still to do: try it on a real phone.
+
+- All four planes meet their target stall speed, climb, top speed, ceiling, roll rate and takeoff run within 10 to 15%. Each can be flown, and landed by the test pilot, at every difficulty level.
+- Every plane spins both ways on *Expert* and recovers, and can't be made to spin on the easier levels.
+- **Hangar:** turn a plane around, compare it with yours, choose one of five colours. Looking around doesn't end a paused flight.
+- **Bush strip:** a 340 m dirt strip on Pine Island. The shortest stop counts.
+- **Aerobatic box:** a roll, a loop, five seconds upside down, a half loop and a pull-through, each worth up to 100 points.
+- **One engine out:** added to this phase, because it is the best reason to fly a twin.
+- **Size:** 700 to 900 KB per plane with its cockpit, loaded when it is chosen. That is over the 700 KB aim; the twin's model and paint are the largest part. The offline file grew from 3.0 to 6.2 MB.
 
 Three planes that each prove a different part of the new physics:
 

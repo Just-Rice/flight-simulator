@@ -15,6 +15,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyM') toggleMute();
   if(e.code==='KeyF') setFlaps(1);
   if(e.code==='KeyV') setFlaps(-1);
+  if(e.code==='KeyL') moveWheels();
 });
 addEventListener('keyup',e=>{
   if(e.key==='Meta'){ for(const k in keys) keys[k]=false; }   // macOS drops other key releases while Cmd is held
@@ -69,6 +70,7 @@ hold('trmD',()=>touch.trim=-1,()=>touch.trim=0);
 hold('bBrake',()=>touch.brake=true,()=>touch.brake=false);
 tap('bFlapD',()=>setFlaps(1));
 tap('bFlapU',()=>setFlaps(-1));
+tap('bWheels',moveWheels);
 if(matchMedia('(pointer: coarse)').matches) document.body.classList.add('touching');
 addEventListener('touchstart',()=>document.body.classList.add('touching'),{passive:true});
 document.addEventListener('gesturestart',e=>e.preventDefault());
@@ -141,7 +143,7 @@ const sound={
     this.o1.frequency.setTargetAtTime(f,t,.1); this.o2.frequency.setTargetAtTime(two?turns>1?f*1.017+.4:f:f*.503,t,.1); this.lp.frequency.setTargetAtTime(n.tone,t,.1);
     this.eg.gain.setTargetAtTime(live?on?(.14+S.thr*.2)*n.loud*(two&&turns<2?.7:1):.02:0,t,S.crashed?.02:on?.1:.5);
     this.wg.gain.setTargetAtTime(live?Math.min(.5,V*V/14000):0,t,.1);
-    this.hg.gain.setTargetAtTime(live&&S.stall&&(S.time*5%1)<.55?.12:0,t,.01);
+    this.hg.gain.setTargetAtTime(live&&(S.stall?(S.time*5%1)<.55:wheelsForgotten()&&(S.time*2%1)<.5)?.12:0,t,.01);
     this.cg.gain.setTargetAtTime(live&&S.over&&rules.strain==='damage'?(S.time*9%1<.6?.5+Math.min(1,S.strain)*.9:.1):0,t,.015);
     const near=menuOpen?[]:FX.wrecks.filter(w=>w.fires.some(x=>x.fade>.1)).map(w=>this.dist(w.impact));      // the closest burning wreck
     this.fg.gain.setTargetAtTime(near.length?.5/(1+Math.min(...near)/45):0,t,.3);

@@ -55,11 +55,14 @@ const INSIDE=()=>{
     FLYER.fly(12,t=>{ if(o.after===null&&Math.abs(S.w[1])<15*DEG&&Math.abs(S.w[2])<25*DEG&&S.alpha<14*DEG) o.after=t; return {thr:0,pitch:t<.8?0:o.after===null?-.6:.3,yaw:o.after===null?-dir:0}; });
     o.crashed=S.crashed; return o; };
   // lands on the main runway: down the slope, flare, brake. Slips into a crosswind
-  FLYER.land=(ap=fieldById('home'))=>{ const speed=S.def.speeds.approach*.78/KT+(weather.on?weather.speed*.1:0), ground=S.def.shape.wheels; let widest=0;
-    FLYER.fly(140,t=>{ const at=attitude(S.q), dist=S.pos[2]-ap.z-ap.len/2+touchZone(ap), off=S.pos[0]-ap.x, up=S.pos[1]-ap.elev-S.def.gearHeight, V=FLYER.kt()/KT; if(S.onGround) widest=Math.max(widest,Math.abs(off));
+  // on one engine: rudder against the turn, a little faster, and the wheels and the last flaps only when the runway is sure
+  FLYER.land=(ap=fieldById('home'))=>{ const one=!!S.dead, speed=S.def.speeds.approach*(one?.86:.78)/KT+(weather.on?weather.speed*.1:0), ground=S.def.shape.wheels; let widest=0;
+    FLYER.fly(one?220:140,t=>{ const at=attitude(S.q), dist=S.pos[2]-ap.z-ap.len/2+touchZone(ap), off=S.pos[0]-ap.x, up=S.pos[1]-ap.elev-S.def.gearHeight, V=FLYER.kt()/KT; if(S.onGround) widest=Math.max(widest,Math.abs(off));
       if(S.onGround) return {thr:0,brake:V*KT<60,pitch:ground[0].brake?.6:.15,yaw:FLYER.lim(-(off*.03+at.hdg*2.5+S.vel[0]*.1)),roll:S.wind?FLYER.lim(-S.wind[0]*.08):0,stop:S.landing&&S.landing.shown};
-      const flare=up<6, sink=flare?-Math.max(.5,up*.3):FLYER.lim((Math.tan(3*DEG)*Math.max(dist,0)-up)*.25,-1.5,1.5)-1.75, bank=FLYER.lim(-(off*.012+S.vel[0]*.05),-.3,.3);
-      return {flaps:Math.min(2,S.def.flaps.length-1),thr:flare?0:FLYER.lim(.35+(speed-V)*.08,0,1),pitch:FLYER.lim((sink-S.vel[1])*(flare?.3:.12)-S.w[0]*1.2,-.6,flare?.9:.6),roll:FLYER.lim((bank-at.roll)*2+S.w[2]*.4),yaw:up<12?FLYER.lim(-at.hdg*3+S.w[1]):0}; });
+      const flare=up<6, sink=flare?-Math.max(.5,up*.3):FLYER.lim((Math.tan(3*DEG)*Math.max(dist,0)-up)*.25,-1.5,1.5)-Math.tan(3*DEG)*Math.max(8,-S.vel[2]), bank=FLYER.lim(-(off*.012+S.vel[0]*.05),-.3,.3);
+      const pull=FLYER.lim((sink-S.vel[1])*(flare?.3:.12)-S.w[0]*1.2,-.6,flare?.9:.6); if(rules.handling==='real'&&up>45&&Math.abs(pull)>.15) S.trim+=FLYER.lim(pull,-.3,.3)*.2/120;      // trims away a steady push, like anyone would
+      if(one){ if(dist<1500) S.gearUp=false; }
+      return {flaps:one?dist<900?1:0:Math.min(2,S.def.flaps.length-1),thr:flare?0:FLYER.lim(.35+(speed-V)*.08,0,1),pitch:pull,roll:FLYER.lim((bank-at.roll)*2+S.w[2]*.4),yaw:up<12?FLYER.lim(-at.hdg*3+S.w[1]):one?FLYER.lim(S.slip*6+S.w[1]*.5):0}; });
     return {crashed:S.crashed,why:$('rText').textContent,fpm:S.landing&&S.landing.fpm,stopped:!!(S.landing&&S.landing.shown),widest,score:$('rScore').textContent,rank:game.rank}; };
   // puts it down on the runway at a given sink rate
   FLYER.drop=fpm=>{ S.pos=[0,13.7,300]; S.q=qEuler(0,6*DEG,0); S.w=[0,0,0]; S.vel=[0,-fpm/196.85,-31]; S.airTime=10; S.onGround=false; let hops=0, was=false, high=0;
@@ -104,6 +107,8 @@ async function landings(p){
 }
 // every finished plane, at every level: leaves the runway, flies hands off, lands, and does its own challenge
 async function planes(p){
+  for(const id of await p.evaluate(()=>FLEET)){ const r=await p.evaluate(async id=>{ await loadPlane(id); become(S,id); const o={real:[1,-1].map(d=>FLYER.spin('real',d)),hard:[1,-1].map(d=>FLYER.spin('standard',d)),easy:FLYER.spin('easy',1)}; become(S,DATA.first); return o; },id);
+    check(r.real.every(x=>x.turn>60&&x.alpha>24&&x.after!==null&&x.after<5&&!x.crashed),`${id}: on Expert it spins both ways and recovers`,r.real); check([...r.hard,r.easy].every(x=>x.turn<60&&x.alpha<25&&x.after!==null),`${id}: on the easier levels it cannot be made to spin`,[r.hard,r.easy]); }
   const ids=await p.evaluate(()=>Object.keys(PLANES).filter(id=>!PLANES[id].draft&&id!==DATA.first)); check(ids.length>0,'there are more planes than the first');
   for(const id of ids){ const name=await p.evaluate(async id=>{ await loadPlane(id); become(S,id); return S.def.name; },id);
     for(const lv of ['relaxed','normal','hard','expert']){ const r=await p.evaluate(([id,lv])=>{ const o={}; become(S,id); FLYER.go('takeoff',lv,FLYER.calm); let up=null, wide=0; const go=S.def.speeds.liftOff;
@@ -167,6 +172,24 @@ async function routines(p){
   for(const lv of ['relaxed','normal','hard','expert']){ const r=await p.evaluate(async lv=>{ await loadPlane('aero'); become(S,'aero'); const o=FLYER.show(lv); o.kept=bests('box',rankOf(rules)).aero; FLYER.go('box',lv,FLYER.calm); FLYER.fly(15,()=>({thr:.7})); o.idle=game.show.n; become(S,DATA.first); return o; },lv);
     check(!r.crashed&&!r.broken&&r.points.length===5&&Math.min(...r.points)>70&&r.out<30&&/Score \d/.test(r.score)&&r.kept>0&&r.idle===0,`aerobatic box, ${lv}: all five figures flown (${r.points.join(', ')})`,r); }
 }
+// retractable wheels and the loss of one engine
+async function twins(p){
+  const r=await p.evaluate(async()=>{ await loadPlane('twin'); become(S,'twin'); const o={};
+    for(const lv of ['relaxed','normal','hard','expert']){ FLYER.go('engine',lv,FLYER.calm); const q=o[lv]={dead:S.dead.join(),up:S.gearAt}; Object.assign(q,FLYER.land()); q.title=$('rTitle').textContent; q.best=bests('engine',game.rank).twin;
+      // nobody on the rudder: how far the nose swings in five seconds of full power
+      FLYER.go('engine',lv,FLYER.calm); const h=attitude(S.q).hdg; FLYER.fly(5,()=>({thr:1,roll:FLYER.lim(-attitude(S.q).roll*2)})); q.swing=(h-attitude(S.q).hdg)/DEG;
+      // the wheels: on Relaxed by themselves, elsewhere by hand. Landing on the belly is a crash
+      FLYER.go('landing',lv,FLYER.calm); S.gearUp=true; S.gearAt=1; paused=false; const was=S.gearUp; moveWheels(); q.moved=was!==S.gearUp; S.gearUp=true; paused=true; let warned=false; if(lv!=='relaxed'){ FLYER.fly(140,()=>{ warned=warned||wheelsForgotten(); const c={}; const at=attitude(S.q); return {thr:.2,pitch:FLYER.lim((-2.2-S.vel[1])*.12-S.w[0]),roll:FLYER.lim(-at.roll*2)}; }); q.belly={warned,why:$('rText').textContent,crashed:S.crashed}; } else { FLYER.land(); q.belly={own:S.gearAt===0&&!S.crashed}; } }
+    FLYER.go('takeoff','normal',FLYER.calm); paused=false; moveWheels(); o.ground=S.gearUp; paused=true;
+    // the same flight with the wheels up is faster
+    for(const up of [false,true]){ FLYER.go('free','hard',FLYER.calm); S.gearUp=up; S.gearAt=+up; FLYER.fly(50,()=>({thr:1,pitch:FLYER.lim(-S.vel[1]*.06-S.w[0]),roll:FLYER.lim(-attitude(S.q).roll*2)})); o[up?'fast':'slow']=FLYER.kt(); }
+    // a failure takes one engine, not both
+    FLYER.go('free','hard',{wind:'none',failures:'possible'}); game.failAt=.5; FLYER.fly(2,()=>({thr:.7})); o.fail={dead:S.dead&&S.dead.reduce((a,b)=>a+b,0),out:S.out,spin:S.model.info.props.map((_,i)=>running(S,i)).join()}; frameOnce(); o.gl=gl.getError();
+    become(S,DATA.first); return o; });
+  for(const lv of ['relaxed','normal','hard','expert']){ const q=r[lv]; check(q.dead==='0,1'&&q.up===1&&!q.crashed&&q.stopped&&q.title==='Home on one engine'&&q.best>0,`light twin, ${lv}: home on one engine (${q.fpm} ft/min, ${q.score})`,q);
+    check(q.swing>(lv==='relaxed'?.5:4)&&q.swing<(lv==='relaxed'?12:70),`light twin, ${lv}: the dead engine pulls the nose round (${q.swing.toFixed(0)}° in 5 s)`,q.swing); check(lv==='relaxed'?q.belly.own:q.moved&&q.belly.warned&&q.belly.crashed&&/wheels were still up/.test(q.belly.why),lv==='relaxed'?'its wheels look after themselves on Relaxed':`light twin, ${lv}: a warning, then a crash, if the wheels stay up`,q.belly); }
+  check(!r.ground,'the wheels cannot be folded on the ground'); check(r.fast>r.slow+12,`it is faster with the wheels up (${r.fast.toFixed(0)} against ${r.slow.toFixed(0)} knots)`); check(r.fail.dead===1&&!r.fail.out&&!r.gl,'a failure takes one engine and leaves the other',r.fail);
+}
 async function course(p){
   await p.evaluate(fs.readFileSync(path.join(__dirname,'flights.js'),'utf8')+';window.FLIGHTS=FLIGHTS;window.flyOne=flyOne;');
   const r=await p.evaluate(()=>{ chooseLevel('hard'); const o=flyOne(FLIGHTS.find(f=>f.name==='ring course')); return {ring:game.ring,time:game.ringTime,said:o.said.slice(-1),kept:bests('rings',2).classic}; }); check(r.ring===10&&r.time<400&&Math.abs(r.kept-r.time)<.02,'the ring course can be flown on Hard, in wind',r);
@@ -195,7 +218,7 @@ async function cost(p){
 (async()=>{
   const b=await open(page); await b.page.evaluate(()=>loadModel('bush')); await b.page.evaluate(INSIDE);
   const only=(process.argv[2]||'').toLowerCase().split(',').filter(Boolean);          // e.g. node tests/physics.js landing,rules
-  for(const [name,fn] of [['Performance',()=>numbers(b.page)],['Flying',()=>flying(b.page)],['Landing',()=>landings(b.page)],['Planes',()=>planes(b.page)],['Rules',()=>rulesWork(b.page)],['Difficulty',()=>difficulty(b)],['Ring course',()=>course(b.page)],['Aerobatic box',()=>routines(b.page)],['Screens',()=>screens()],['Cost',()=>cost(b.page)]]){ if(only.length&&!only.includes(name.toLowerCase())) continue; console.log(name); await fn(); }
+  for(const [name,fn] of [['Performance',()=>numbers(b.page)],['Flying',()=>flying(b.page)],['Landing',()=>landings(b.page)],['Planes',()=>planes(b.page)],['Rules',()=>rulesWork(b.page)],['Difficulty',()=>difficulty(b)],['Ring course',()=>course(b.page)],['Aerobatic box',()=>routines(b.page)],['Twin',()=>twins(b.page)],['Screens',()=>screens()],['Cost',()=>cost(b.page)]]){ if(only.length&&!only.includes(name.toLowerCase())) continue; console.log(name); await fn(); }
   check(!b.errors.length,'no errors in the page',b.errors.join(' | ')); await b.close();
   console.log(bad?bad+' failed':'all passed'); process.exit(bad?1:0);
 })().catch(e=>{ console.error(e); process.exit(1); });

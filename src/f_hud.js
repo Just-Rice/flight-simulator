@@ -107,11 +107,21 @@ function pointer(p,label){
   tag(x,y+66,label,'#ffd23f','#2b2100');
 }
 
+// coming down to land with the wheels still folded away
+function wheelsForgotten(){
+  if(!S.def.retract||!S.gearUp||S.onGround||S.crashed||rules.handling==='level') return false;
+  const h=S.pos[1]-surfaceHeight(S.pos[0],S.pos[2]); return h<170&&shown(S)*KT<S.def.speeds.approach+15&&S.vel[1]<-.8||h<60&&S.vel[1]<-1;
+}
+
 /* ---------- the one instruction shown at the top ---------- */
 function coaching(ias,agl,ap){
   const t=document.body.classList.contains('touching'), kn=S.def.speeds, own=S.def.tips||{};
   const c=(title,msg,keys='',tip='')=>({title,msg,keys,tip});
   if(S.out && !S.onGround) return c(S.out==='fuel'?'Out of fuel':'Engine failure','Glide at '+kn.approach+' knots and land',FLY,'Pick a runway or a flat field now, and do not pull up to stretch the glide.');
+  const sick=S.dead&&!S.onGround?S.dead.indexOf(0):-1, good=sick<0?'':SIDES[1-sick].toLowerCase(), far=!ap||ap.dist>1800;
+  if(sick>=0&&!(S.thr<.35)&&far&&(S.time<14||Math.abs(S.slip)>.07)) return c(SIDES[sick]+' engine is out',t?'Hold RUD '+(sick?'◀':'▶')+' to fly straight':'Hold '+good+' rudder to fly straight',t?'':hint([sick?'A':'D'],'hold'),'The working engine pushes the nose round. The more power, the more rudder.');
+  if(S.def.retract&&S.gearUp&&rules.handling!=='level'&&ap&&ap.dist<2600) return c('Landing · '+km(Math.max(ap.dist,0))+' to go','Wheels down',t?'':hint(['L'],'wheels'),'They take four seconds.');
+  if(S.def.retract&&!S.gearUp&&rules.handling!=='level'&&!S.onGround&&!ap&&!toLand()&&agl>40&&S.vel[1]>1&&game.mode!=='crash') return c('Airborne','Wheels up',t?'':hint(['L'],'wheels'),'The plane is faster without them in the wind.');
   if(S.landing && !S.landing.shown && S.onGround && S.thr<.8) return c('Touched down','Slow to a stop',t?'':hint(['S'],'power off')+hint(['Space'],'brake'),own.stop||'Hold the brake, and steer with small taps.');
   if(S.onGround){
     const name=game.mode==='rings' && game.ring<RINGS.length?'Ring course':'Takeoff';
@@ -209,7 +219,9 @@ function drawHud(){
   const pc=Math.round(S.thr*100), flaps=S.def.flaps[S.flaps].deg;
   put('powLbl',`Power ${pc}%`+(S.brake?' · brake on':'')+(rules.handling!=='easy'||assist?'':' · no assist'));
   const has=S.def.flaps.length>1; if(ui.flaps!==has){ ui.flaps=has; document.body.classList.toggle('noflaps',!has); }
-  put('flapLbl',has?`Flaps ${flaps}°  (F / V)`:'No flaps');
+  const folds=!!S.def.retract, legs=!folds?'':S.gearAt===0?'down':S.gearAt===1?'up':'moving'; if(ui.folding!==(folds&&!S.onGround)){ ui.folding=folds&&!S.onGround; document.body.classList.toggle('folding',ui.folding); }
+  if(folds) put('bWheels',S.gearUp?'WHEELS ▼':'WHEELS ▲');
+  put('flapLbl',(folds?'Wheels '+legs+(Hh>0&&W>900?' (L)':'')+' · ':'')+(has?`Flaps ${flaps}°  (F / V)`:'No flaps'));
   $('powFill').style.width=pc+'%';
   $('thrFill').style.height=(S.thr*100)+'%';
   put('thrLbl',pc+'%'); put('flapNow','Flaps '+flaps+'°');
@@ -221,11 +233,13 @@ function drawHud(){
   if(S.over) ui.over={say:S.over,until:now+600}; else if(ui.over&&(now>ui.over.until||S.onGround||S.broken)) ui.over=null;      // long enough to read
   const fast=ui.over&&ui.over.say==='TOO FAST', over=!ui.over?wings&&S.strain>.45&&!S.broken?'WEAK WING<small>Fly gently for a moment</small>':'':wings&&S.strain>.45?'WING BREAKING<small>'+(fast?'Power off, raise the nose gently':'Let go of the stick')+'</small>':
     ui.over.say+'<small>'+(fast?'Less power, raise the nose gently':'Ease off the stick')+'</small>';
-  if(bare) warn=S.broken?'BROKEN WING':wings?over:'';           // no instrument shows this, so Expert gets it too
+  const fold=wheelsForgotten()?'WHEELS UP<small>'+(touching?'Tap WHEELS ▼':'Press L to put them down')+'</small>':'';
+  if(bare) warn=S.broken?'BROKEN WING':wings&&over||fold;           // no instrument shows this, so Expert gets it too
   else if(S.broken) warn='BROKEN WING';
   else if(modern(S) && !S.onGround && S.alpha>.3 && Math.abs(turn)>.7) warn='SPIN<small>'+(touching?'Power off, stick up, RUD '+(turn<0?'◀':'▶'):'Power off, hold ↑ and '+(turn<0?'A':'D'))+'</small>';
   else if(over) warn=over;
   else if(S.stall) warn=document.body.classList.contains('touching')?'STALL<small>Push the stick up</small>':'STALL<small>Press ↑ to lower the nose</small>';
+  else if(fold) warn=fold;
   else if(!S.onGround && game.mode!=='crash' && sink>5 && agl/sink<4.5 && !(ap && ap.dist<600 && sink<7)) warn='PULL UP';
   show('warn',!!warn); if(warn) put('warn',warn,'innerHTML');
 }

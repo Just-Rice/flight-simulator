@@ -108,6 +108,8 @@ body.touching .touch{display:block}
 #thr .t{top:9px;font-size:13px}#thrLbl{bottom:11px;font-size:20px}
 .act{position:fixed;right:calc(94px + var(--sr));width:82px;height:48px;font-size:13px;font-weight:800;z-index:2}
 #bBrake{bottom:calc(14px + var(--sb))}
+#bWheels{display:none;bottom:calc(14px + var(--sb))}
+.folding #bWheels{display:block}.folding #bBrake{display:none}      /* in the air the brake is no use, on the ground the wheels stay down */
 #bFlapD{bottom:calc(68px + var(--sb))}
 #bFlapU{bottom:calc(122px + var(--sb))}
 .noflaps #bFlapD,.noflaps #bFlapU,.noflaps #flapNow{display:none}
@@ -307,6 +309,7 @@ body.menuopen .touch,body.menuopen #top,body.menuopen #ui,body.crashed .touch{di
   <button class="trm" id="trmD">TRIM ▼</button>
   <div id="thr"><div id="thrFill"></div><span class="t">POWER</span><span id="thrLbl">0%</span></div>
   <button class="act" id="bBrake">BRAKE</button>
+  <button class="act" id="bWheels">WHEELS</button>
   <button class="act" id="bFlapD">FLAPS +</button>
   <button class="act" id="bFlapU">FLAPS −</button>
   <div id="flapNow"></div>
@@ -331,7 +334,7 @@ body.menuopen .touch,body.menuopen #top,body.menuopen #ui,body.crashed .touch{di
     <div class="lbl">How to fly</div>
     <div class="how kb">
       <span><kbd>↓</kbd><kbd>↑</kbd>nose up / down</span><span><kbd>←</kbd><kbd>→</kbd>turn</span><span><kbd>W</kbd><kbd>S</kbd>power</span>
-      <span><kbd>A</kbd><kbd>D</kbd>rudder, steering</span><span><kbd>F</kbd><kbd>V</kbd>flaps</span><span><kbd>Space</kbd>brake</span><span id="howTrim" hidden><kbd>T</kbd><kbd>G</kbd>trim nose up / down</span><span><kbd>C</kbd>view</span><span><kbd>R</kbd>restart</span><span><kbd>Esc</kbd>pause</span>
+      <span><kbd>A</kbd><kbd>D</kbd>rudder, steering</span><span><kbd>F</kbd><kbd>V</kbd>flaps</span><span id="howWheels" hidden><kbd>L</kbd>wheels up / down</span><span><kbd>Space</kbd>brake</span><span id="howTrim" hidden><kbd>T</kbd><kbd>G</kbd>trim nose up / down</span><span><kbd>C</kbd>view</span><span><kbd>R</kbd>restart</span><span><kbd>Esc</kbd>pause</span>
     </div>
     <div class="how tc">Pull the stick <b>down</b> to climb, push it up to go down. Slide <b>POWER</b> for throttle. RUD steers on the ground.</div>
     <div class="opts"><button id="bAssist">Flight assist: ON</button><button id="bTime">Time: Day</button></div>
@@ -374,8 +377,8 @@ body.menuopen .touch,body.menuopen #top,body.menuopen #ui,body.crashed .touch{di
   </div>
 </div>
 <script>
-const DATA={"first":"classic","planes":{"aero":{"name":"Aerobatic","order":3,"model":"aero","paints":{"key":[0.6,0.02,0.03],"list":[["Red"],["Blue",[0.02,0.13,0.55]],["Green",[0.02,0.3,0.1]],["Orange",[0.9,0.28,0.01]],["Black",[0.03,0.03,0.035]]]},"mass":690,"wingArea":11,"gearHeight":1.27,"lift":{"atZero":0.1,"perRadian":4.4,"stallAngle":0.3,"warnAngle":0.255,"lowAngle":-0.3,"stallDrop":4.5,"stallFloor":0.55,"lowRise":3,"lowFloor":-1.1,"groundBoost":0.07,"groundHeight":9},"drag":{"atZero":0.036,"induced":0.085,"slip":0.35,"stalled":0.9,"broadside":0.6,"sideForce":0.6},"engine":{"thrust":4600,"power":160000,"rpm":{"idle":800,"power":1750,"speed":3}},"flaps":[{"deg":0,"lift":0,"drag":0}],"handling":{"speed":62,"most":2.2,"leastDamping":0.3,"pitch":7.5,"pitchStability":14,"trimAngle":0.045,"pitchDamping":5,"roll":17,"rollFromSlip":0.4,"rollDamping":5,"yaw":1.8,"yawStability":5.5,"yawDamping":2.2,"stallNoseDrop":6,"stallWobble":5},"shape":{"empty":620,"fuel":70,"burn":0.5,"inertia":[820,1180,430],"wing":{"span":6.4,"root":1.76,"tip":1.68,"at":[0.35,-0.06],"dihedral":0.5,"incidence":1,"washout":0.5,"zeroLift":-0.6,"stall":21,"tipStall":0,"twist":-0.05,"drag":0.012,"strips":6,"flap":[0.1,0.1],"aileron":[0.32,0.97],"aileronMost":25,"eff":1},"tail":{"span":2.3,"root":1.05,"tip":0.8,"at":[0.2,2.95],"incidence":-0.5,"strips":2,"up":28,"down":26,"share":0.55},"fin":{"height":1.1,"root":1.1,"tip":0.7,"at":[0.3,2.9],"strips":2,"rudder":28,"share":0.5},"body":{"drag":0.29,"side":[[-1.6,1],[0.2,1.5],[1.9,0.8]]},"props":[{"at":[0,-0.03,-2.46],"radius":0.98,"power":194000,"static":4700,"rpm":2700,"turn":1}],"wheels":[{"at":[-0.9,-1.27,-0.98],"brake":0.55},{"at":[0.9,-1.27,-0.98],"brake":0.55},{"at":[0,-0.35,3.25],"steer":20,"sag":0.03}],"hull":{"nose":[[0,-0.75,-2.4]],"tail":[],"wing":[[-2.9,-0.35,0],[2.9,-0.35,0]],"belly":[[0,-0.55,0]],"roof":[[0,1.1,-0.3],[0,1.2,3.1]]},"limits":{"speed":185,"g":[-6,7]}},"targets":{"stall":56,"stallFlaps":56,"climb":2800,"top":160,"ceiling":24500,"roll":240,"run":130},"ground":{"noseUpMost":0.24,"noseDrop":0.95,"steering":0.75,"rolling":0.02,"brakes":0.45},"landing":{"crashSink":9,"hardSink":5.5,"bounceSink":2.2,"bounce":0.22,"mostBank":18,"leastPitch":-8,"mostPitch":20},"collision":{"drop":0.8,"pad":0.4,"nose":2.3,"wing":[-2.6,-1.3,1.3,2.6],"tip":[2.9,0.4]},"parked":{"wing":[5.6,1],"body":[0.8,3.8],"bodyBack":1.2,"height":1.35},"speeds":{"scale":[30,200],"stall":56,"slow":64,"liftOff":62,"addPower":62,"approach":92,"approachFast":98,"cruise":150,"margin":25},"gauges":{"speed":200,"rpm":3500,"arcs":[[56,150,"#2ab34a"],[150,185,"#e8c21c"]]},"starts":{"approach":{"speed":38,"pitch":0.0,"power":0.3,"flaps":0},"cruise":{"speed":70,"pitch":0.01,"power":0.5,"flaps":0},"dive":{"speed":70,"pitch":-0.4,"power":1,"flaps":0,"stick":-0.12}},"sound":{"idle":44,"rise":78,"tone":620,"loud":1.1},"about":"Small, strong and very quick. Loops, rolls and flies upside down.","checklist":["Short bursts of rudder on takeoff, it is lively","Lift off at 62 knots","Enter a loop or a roll at 130 or more","Land at 70 to 75, there are no flaps"],"chase":{"back":10.5,"backTall":13,"up":1.7},"wreck":{"core":"cabin","heavy":{"cabin":{"thrown":0.35,"carried":0.6},"nose":{"thrown":0.55,"carried":1}},"burns":{"cabin":{"size":3.4,"smoke":1},"nose":{"size":2.4,"smoke":1},"wingL":{"size":1.8,"smoke":0.45},"wingR":{"size":1.8,"smoke":0.45},"tail":{"size":1.8,"smoke":0.45},"fin":{"size":1.8,"smoke":0.45}},"burnsOnWater":["wingL","wingR","cabin"],"scraps":[[0.6,0.03,0.03],[0.6,0.03,0.03],[0.85,0.85,0.85],[0.03,0.05,0.2],[0.35,0.36,0.38],[0.03,0.03,0.03]]},"cockpit":"sport","aerobatic":true,"special":{"mode":"box","name":"Aerobatic box","note":"Five figures, judged","best":"Best routine #"},"tips":{"roll":"It gains speed fast. Tiny taps on the rudder are enough.","lift":"A light touch: the nose comes up at once.","land":"There are no flaps, so come in at about 75 knots and let it settle."}},"bush":{"name":"Bush plane","order":2,"model":"bush","paints":{"key":[0.9,0.52,0.02],"list":[["Yellow"],["Red",[0.62,0.02,0.02]],["Forest green",[0.03,0.2,0.06]],["Sky blue",[0.1,0.38,0.75]],["White",[0.78,0.78,0.76]]]},"mass":900,"wingArea":16.9,"gearHeight":1.72,"lift":{"atZero":0.38,"perRadian":5,"stallAngle":0.31,"warnAngle":0.265,"lowAngle":-0.25,"stallDrop":4.5,"stallFloor":0.55,"lowRise":3,"lowFloor":-0.6,"groundBoost":0.07,"groundHeight":9},"drag":{"atZero":0.042,"induced":0.053,"slip":0.35,"stalled":0.9,"broadside":0.6,"sideForce":0.6},"engine":{"thrust":3600,"power":90000,"rpm":{"idle":700,"power":2000,"speed":6}},"flaps":[{"deg":0,"lift":0,"drag":0},{"deg":20,"lift":0.35,"drag":0.025},{"deg":40,"lift":0.65,"drag":0.07}],"handling":{"speed":42,"most":2.2,"leastDamping":0.3,"pitch":4.4,"pitchStability":14,"trimAngle":0.045,"pitchDamping":5,"roll":4.8,"rollFromSlip":0.9,"rollDamping":4,"yaw":1.3,"yawStability":5.5,"yawDamping":2.2,"stallNoseDrop":6,"stallWobble":5},"shape":{"empty":820,"fuel":80,"burn":0.3,"inertia":[1450,2150,1150],"wing":{"span":10.9,"root":1.6,"tip":1.5,"at":[1.15,-0.12],"dihedral":1,"incidence":1.5,"washout":2,"zeroLift":-3.4,"stall":23,"tipStall":0,"twist":-0.05,"drag":0.0105,"strips":6,"flap":[0.1,0.56],"aileron":[0.56,0.95],"aileronMost":18,"eff":0.56},"tail":{"span":3.1,"root":1.15,"tip":0.8,"at":[0.24,4],"incidence":-1.5,"strips":2,"up":34,"down":22,"share":0.55},"fin":{"height":1.35,"root":1.25,"tip":0.75,"at":[0.2,3.9],"strips":2,"rudder":25,"share":0.5},"body":{"drag":0.6,"side":[[-1.8,1.3],[0.2,2],[2.6,1.2]]},"props":[{"at":[0,-0.07,-2.72],"radius":1.06,"power":142000,"static":4300,"rpm":2500,"turn":1}],"wheels":[{"at":[-1.12,-1.72,-0.62],"brake":0.6,"sag":0.1},{"at":[1.12,-1.72,-0.62],"brake":0.6,"sag":0.1},{"at":[0,-0.57,4.44],"steer":22,"sag":0.05}],"hull":{"nose":[[0,-1.1,-2.72]],"tail":[],"wing":[[-5.45,1.1,0],[5.45,1.1,0]],"belly":[[0,-0.75,0]],"roof":[[0,1.4,-0.3],[0,1.5,4.3]]},"limits":{"speed":133,"g":[-1.9,3.8]}},"targets":{"stall":42,"stallFlaps":36,"climb":1300,"top":112,"ceiling":17000,"roll":65,"run":85},"ground":{"noseUpMost":0.24,"noseDrop":0.95,"steering":0.75,"rolling":0.02,"brakes":0.45},"landing":{"crashSink":9,"hardSink":5.5,"bounceSink":2.2,"bounce":0.22,"mostBank":18,"leastPitch":-8,"mostPitch":20},"collision":{"drop":0.8,"pad":0.4,"nose":2.6,"wing":[-4.8,-3.6,-2.4,-1.2,1.2,2.4,3.6,4.8],"tip":[5.3,1.2]},"parked":{"wing":[5.6,1],"body":[0.8,3.8],"bodyBack":1.2,"height":1.35},"speeds":{"scale":[20,130],"stall":38,"slow":44,"liftOff":45,"addPower":42,"approach":65,"approachFast":68,"cruise":100,"margin":18},"gauges":{"speed":160,"rpm":3500,"arcs":[[34,70,"#eee"],[40,105,"#2ab34a"],[105,133,"#e8c21c"]]},"starts":{"approach":{"speed":26,"pitch":-0.012,"power":0.3,"flaps":2},"cruise":{"speed":44,"pitch":0.035,"power":0.62,"flaps":0},"dive":{"speed":50,"pitch":-0.4,"power":1,"flaps":0,"stick":-0.5}},"sound":{"idle":31,"rise":47,"tone":360,"loud":1.15},"about":"Big tyres, big wing. Gets in and out of places no other plane can.","checklist":["Flaps 20° for a short takeoff","The tail lifts first, then the plane at 40 to 45 knots","Climb at 60, cruise at 95","Land at 45 to 50 with full flaps, stick back once it is down"],"chase":{"back":14.3,"backTall":18,"up":2.2},"wreck":{"core":"cabin","heavy":{"cabin":{"thrown":0.35,"carried":0.6},"nose":{"thrown":0.55,"carried":1}},"burns":{"cabin":{"size":3.4,"smoke":1},"nose":{"size":2.4,"smoke":1},"wingL":{"size":1.8,"smoke":0.45},"wingR":{"size":1.8,"smoke":0.45},"tail":{"size":1.8,"smoke":0.45},"fin":{"size":1.8,"smoke":0.45}},"burnsOnWater":["wingL","wingR","cabin"],"scraps":[[0.75,0.5,0.04],[0.75,0.5,0.04],[0.05,0.05,0.06],[0.35,0.36,0.38],[0.03,0.03,0.03]]},"cockpit":"bush","special":{"mode":"strip","name":"Bush strip","note":"Land short on dirt","best":"Shortest stop # m"},"tips":{"roll":"The tail comes up by itself. Small taps keep it straight.","lift":"It flies early. One step of flaps gets it off even sooner.","land":"Full flaps and about 50 knots. It floats a long way if you come in faster.","stop":"Hold the brake and keep the stick back, so the tail stays down."}},"classic":{"name":"Trainer","order":1,"model":"classic","paints":{"key":[0.55,0.03,0.03],"list":[["Red"],["Blue",[0.02,0.12,0.45]],["Green",[0.02,0.28,0.12]],["Orange",[0.85,0.3,0.01]],["Black",[0.03,0.03,0.035]]]},"mass":1100,"wingArea":16.2,"gearHeight":1.6,"lift":{"atZero":0.3,"perRadian":5,"stallAngle":0.28,"warnAngle":0.235,"lowAngle":-0.25,"stallDrop":4.5,"stallFloor":0.55,"lowRise":3,"lowFloor":-0.6,"groundBoost":0.07,"groundHeight":9},"drag":{"atZero":0.032,"induced":0.053,"slip":0.35,"stalled":0.9,"broadside":0.6,"sideForce":0.6},"engine":{"thrust":3200,"power":100000,"rpm":{"idle":700,"power":2000,"speed":6}},"flaps":[{"deg":0,"lift":0,"drag":0},{"deg":15,"lift":0.25,"drag":0.018},{"deg":30,"lift":0.5,"drag":0.05}],"handling":{"speed":50,"most":2.2,"leastDamping":0.3,"pitch":4.2,"pitchStability":14,"trimAngle":0.045,"pitchDamping":5,"roll":4.8,"rollFromSlip":0.9,"rollDamping":4,"yaw":1.3,"yawStability":5.5,"yawDamping":2.2,"stallNoseDrop":6,"stallWobble":5},"shape":{"empty":1030,"fuel":90,"burn":0.3,"inertia":[1900,2700,1350],"wing":{"span":11,"root":1.63,"tip":1.3,"at":[1.03,-0.13],"dihedral":1.7,"incidence":1.5,"washout":3,"zeroLift":-2.6,"stall":20,"tipStall":0,"twist":-0.05,"drag":0.0085,"strips":6,"flap":[0.12,0.53],"aileron":[0.54,0.92],"aileronMost":18},"tail":{"span":3.5,"root":1.1,"tip":0.8,"at":[0.24,4.4],"incidence":-1.5,"strips":2,"up":28,"down":22,"share":0.55},"fin":{"height":1.6,"root":1.35,"tip":0.85,"at":[0.3,4.3],"strips":2,"rudder":22,"share":0.5},"body":{"drag":0.34,"side":[[-2,1.5],[0.2,2.2],[2.8,1.3]]},"props":[{"at":[0,-0.08,-3.2],"radius":0.98,"power":125000,"static":3100,"rpm":2500,"turn":1}],"wheels":[{"at":[0,-1.6,-2.4],"steer":24},{"at":[-1.33,-1.6,0.5],"brake":1},{"at":[1.33,-1.6,0.5],"brake":1}],"hull":{"nose":[[0,-0.7,-3.1]],"tail":[[0,-0.35,5]],"wing":[[-5.5,1.1,0],[5.5,1.1,0]],"belly":[[0,-0.85,0]],"roof":[[0,1.2,-0.3],[0,1.85,4.7]]},"limits":{"speed":163,"g":[-1.9,3.8]}},"targets":{"stall":52,"stallFlaps":46,"climb":730,"top":126,"ceiling":14000,"roll":70,"run":240},"ground":{"noseUpMost":0.24,"noseDrop":0.95,"steering":0.75,"rolling":0.02,"brakes":0.45},"landing":{"crashSink":9,"hardSink":5.5,"bounceSink":2.2,"bounce":0.22,"mostBank":18,"leastPitch":-8,"mostPitch":20},"collision":{"drop":0.8,"pad":0.4,"nose":3,"wing":[-4.8,-3.6,-2.4,-1.2,1.2,2.4,3.6,4.8],"tip":[5.4,1.1]},"parked":{"wing":[5.6,1],"body":[0.8,3.8],"bodyBack":1.2,"height":1.35},"speeds":{"scale":[30,140],"stall":52,"slow":58,"liftOff":60,"addPower":55,"approach":82,"approachFast":85,"cruise":118,"margin":18},"gauges":{"speed":180,"rpm":3500,"arcs":[[45,85,"#eee"],[55,130,"#2ab34a"],[130,160,"#e8c21c"]]},"starts":{"approach":{"speed":33,"pitch":-0.012,"power":0.28,"flaps":2},"cruise":{"speed":52,"pitch":0.035,"power":0.62,"flaps":0},"dive":{"speed":56,"pitch":-0.4,"power":1,"flaps":0,"stick":-0.12}},"sound":{"idle":38,"rise":62,"tone":420,"loud":1},"about":"Easy to fly and forgiving. The plane to learn on.","checklist":["Full power, and steer with the rudder","Lift off at 60 knots","Climb at 75, cruise at 110","Land at 60 to 65 with full flaps"],"chase":{"back":14.5,"backTall":18,"up":2.2},"wreck":{"core":"cabin","heavy":{"cabin":{"thrown":0.35,"carried":0.6},"nose":{"thrown":0.55,"carried":1}},"burns":{"cabin":{"size":3.4,"smoke":1},"nose":{"size":2.4,"smoke":1},"wingL":{"size":1.8,"smoke":0.45},"wingR":{"size":1.8,"smoke":0.45},"tail":{"size":1.8,"smoke":0.45},"fin":{"size":1.8,"smoke":0.45}},"burnsOnWater":["wingL","wingR","cabin"],"scraps":[[0.85,0.86,0.88],[0.85,0.86,0.88],[0.55,0.03,0.03],[0.05,0.07,0.16],[0.35,0.36,0.38],[0.03,0.03,0.03]]}}},"world":{"airfields":[{"id":"home","name":"Home Field","label":"Home","x":0,"z":0,"elev":12,"len":1400,"w":36,"axis":"z","nums":["36","18"],"towerView":[175,34,-40],"clear":[[-30,-420,330,420]],"woods":{"seed":0,"count":260,"west":[165,150],"east":[345,110],"along":820},"apron":[[76,-135,188,268,0.035],[22,-70,76,-50,0.04],[22,210,76,230,0.04]],"lines":[[22,-60.25,100,-59.75],[22,219.75,100,220.25],[99.75,-60,100.25,220],[100,-2,122,-1.5],[100,53,122,53.5],[100,108,122,108.5],[100,163,122,163.5],[100,218,122,218.5]],"buildings":[{"type":"hangar","at":[222,110],"size":[32,30],"wall":[0.8,0.83,0.86],"roof":[0.55,0.62,0.72]},{"type":"hangar","at":[222,155],"size":[32,30],"wall":[0.86,0.84,0.78],"roof":[0.5,0.55,0.58]},{"type":"hangar","at":[222,200],"size":[32,30],"wall":[0.74,0.79,0.84],"roof":[0.64,0.22,0.18]},{"type":"tower","at":[175,-40]},{"type":"terminal","at":[150,-120]},{"type":"tank","at":[190,250]},{"type":"tank","at":[190,262]},{"type":"truck","at":[112,190]},{"type":"windsock","at":[-55,420]}],"parked":[{"plane":"classic","at":[117,26],"heading":-1.45,"paint":[0.02,0.1,0.38,1]},{"plane":"classic","at":[117,81],"heading":-1.7,"paint":[0.02,0.28,0.12,1]},{"plane":"classic","at":[118,136],"heading":-1.5,"paint":[0.8,0.38,0.01,1]}]},{"id":"east","name":"East Strip","label":"East","x":5200,"z":-3800,"elev":48,"len":900,"w":28,"axis":"x","nums":["09","27"],"towerView":[-60,30,90],"buildings":[{"type":"hut","at":[-120,82]}]},{"id":"pine","name":"Pine Island","label":"Pine Island","x":-1523,"z":2734,"elev":10,"len":340,"w":16,"axis":"z","dirt":true,"level":70,"cut":[26,34,280],"towerView":[34,9,60],"clear":[[10,20,62,120]],"buildings":[{"type":"cabin","at":[44,70]},{"type":"drums","at":[30,92]},{"type":"windsock","at":[-20,120]},{"type":"markers","at":[0,0],"size":[16,340]}]}],"landmarks":[{"type":"lighthouse","near":[-4300,4300]}],"starts":{"takeoff":{"field":"home","at":[0,660],"heading":0},"rings":{"field":"home","at":[0,660],"heading":0},"landing":{"field":"home","at":[0,3000],"heading":0,"glide":2600,"as":"approach"},"free":{"at":[-1500,2900],"heading":38,"above":260,"atLeast":380,"as":"cruise"},"strip":{"field":"pine","at":[0,1568],"heading":0,"glide":1500,"as":"approach"},"box":{"at":[-1500,1000],"heading":0,"above":0,"atLeast":480,"as":"cruise"},"crash":{"field":"home","at":[-95,1120],"heading":0,"height":125,"as":"dive"}},"box":{"at":[-1500,300],"half":900,"low":90,"high":1100},"rings":{"radius":38,"from":[0,20,0],"to":[0,20,500],"at":[[0,70,-1150],[0,160,-2200],[550,240,-3150],[1750,290,-3500],[2850,310,-2700],[3150,290,-1200],[2650,230,500],[1500,200,1900],[350,170,2900],[0,110,1900]]}}};
-const FILES={"assets/ground.webp":["kmYLJY4sl0cjBx38YnTTrfvDEODz73BBpchJ1r1+Rj4=",448476],"assets/normal.webp":["2lJM/I5fV54GKEXjL82y/Meg8Sa+aZBgF7h7wn/Qn8I=",83146],"assets/light.webp":["3vHlbgN0n/6xSI0dZGPMupz8jQefQSjN+tBPnqpV4cs=",66024],"assets/trees.webp":["YMQ9ggNk36JDv23wLM4pin2v25T31sdm48MvDCwrn90=",84700],"assets/treesn.webp":["oSt+60nW+qPyjZEC/rToiUxMqqQiCeweJd1OQBN8Dnw=",15540],"assets/boomA.webp":["pv8RIVLb1fn0vZOClNMNgwipaBAaPyGO9H/PJiHOb5A=",182250],"assets/boomB.webp":["8yNSlMVy/HTCi/oID0XKL+xIWluKXMyqEDUoYc2g9ks=",165518],"assets/boomC.webp":["S/iVA9IwQSL2eC6toNRUh4vKdiQTmOD3aBUG2XQmntM=",76366],"assets/fire.webp":["0937Y8jJbU1KpPVHXx1eeMA4meU4exKhhkqhkTsBnz8=",29180],"assets/puff.webp":["0JBlaeIeTa+8HMrOWtKdpFrU9Fd3lBxA6GQeEO5/ND0=",18796],"assets/puffa.webp":["TDx5/CrQ+wLDMeUaEa52tKTJjKuubogvo6uRHp6fU0w=",3454],"data/height.gz":["54uoG9Cob8ifYZduQaVKGhrIB7wGbTRzaZRXcXau3hA=",225377],"data/forest.gz":["DW/sGWPjoQ+Jzv9MoDzz0h+7GpN5mTWq4zH9g/ohhqw=",20569],"data/extra.gz":["8hRaACIUzPR7UhHE/obSBTHRMErAOlMkUZ/6x9Xwd2E=",15745],"data/houses.gz":["ddjT9Z0aKthtkl9obDFRoZhnwNTgUoH7EfimNoeUJ+M=",4420],"assets/aircraft/classic.json":["1E98O5mWWqUrf6sXvB51AjEsCr2DZVZOB64nqLDyEnw=",1532],"assets/aircraft/classic.bin.gz":["MXXW/UayHTlJbHdaW5rrtc1p7Dw0lOHgBftylk4stNs=",309908],"assets/aircraft/classic.webp":["1tEVCB4+pou+5tqB7oRI2fKoyzHqECjoBEDCIjgHtmI=",349220],"assets/aircraft/aero.json":["pqUonETEs6qMaQdFgaryMlOz7xhRDJLoQ1qC/cBXO4g=",3866],"assets/aircraft/aero.bin.gz":["ARMvFL4hdyoGPl2g5V8VU2geBGR+NzmHHa7+3253Zz0=",277723],"assets/aircraft/aero.webp":["fKoGQsqEvknCDXX2QcIT1MJ4J/LvoXQRRKM89rTFGO4=",309090],"assets/cockpits/sport.json":["0SNvV8pENKoUa/mhjvPvKIabSK2SIbYI8zumjekLOUc=",1340],"assets/cockpits/sport.bin.gz":["w+HVWde40VDoF2xPvlCINOWkzm+/qhMwT5GOS+qwZuk=",44817],"assets/cockpits/sport.webp":["YPRUT+vn5nYldI6F5iTG944ABFPqAAfEKK6PqYtKyvg=",99084],"assets/aircraft/bush.json":["X75h9eh4qAcwIF9iB7jIDLFVQ4w5Kt5KfWM+bIvaAyw=",3555],"assets/aircraft/bush.bin.gz":["HBFxHkume5Dj3o5i+7wk3gjvsovujm3gKIU1+SSMoZs=",238941],"assets/aircraft/bush.webp":["IMUmxBcAgTOD4rYkMf4Whpf0Ywl4T2bVi76V34Tt6Ms=",288028],"assets/cockpits/bush.json":["+ju6l5NKzRY3xDRdS4AGZeKqr5QMAghZ7pO/DDttSxg=",1308],"assets/cockpits/bush.bin.gz":["K6EqfV2YJxOmkVA0nxmY/fCWoxPgme4FejvByU4BkAY=",64460],"assets/cockpits/bush.webp":["s9I/ZzBsKUC5q02B56LlVRyEmlJOTYx9bbwkkocoITI=",107626]};
+const DATA={"first":"classic","planes":{"aero":{"name":"Aerobatic","order":3,"model":"aero","paints":{"key":[0.6,0.02,0.03],"list":[["Red"],["Blue",[0.02,0.13,0.55]],["Green",[0.02,0.3,0.1]],["Orange",[0.9,0.28,0.01]],["Black",[0.03,0.03,0.035]]]},"mass":690,"wingArea":11,"gearHeight":1.27,"lift":{"atZero":0.1,"perRadian":4.4,"stallAngle":0.3,"warnAngle":0.255,"lowAngle":-0.3,"stallDrop":4.5,"stallFloor":0.55,"lowRise":3,"lowFloor":-1.1,"groundBoost":0.07,"groundHeight":9},"drag":{"atZero":0.036,"induced":0.085,"slip":0.35,"stalled":0.9,"broadside":0.6,"sideForce":0.6},"engine":{"thrust":4600,"power":160000,"rpm":{"idle":800,"power":1750,"speed":3}},"flaps":[{"deg":0,"lift":0,"drag":0}],"handling":{"speed":62,"most":2.2,"leastDamping":0.3,"pitch":7.5,"pitchStability":14,"trimAngle":0.045,"pitchDamping":5,"roll":17,"rollFromSlip":0.4,"rollDamping":5,"yaw":1.8,"yawStability":5.5,"yawDamping":2.2,"stallNoseDrop":6,"stallWobble":5},"shape":{"empty":620,"fuel":70,"burn":0.5,"inertia":[820,1180,430],"wing":{"span":6.4,"root":1.76,"tip":1.68,"at":[0.35,-0.06],"dihedral":0.5,"incidence":1,"washout":0.5,"zeroLift":-0.6,"stall":21,"tipStall":0,"twist":-0.05,"drag":0.012,"strips":6,"flap":[0.1,0.1],"aileron":[0.32,0.97],"aileronMost":25,"eff":1},"tail":{"span":2.3,"root":1.05,"tip":0.8,"at":[0.2,2.95],"incidence":-0.5,"strips":2,"up":28,"down":26,"share":0.55},"fin":{"height":1.1,"root":1.1,"tip":0.7,"at":[0.3,2.9],"strips":2,"rudder":28,"share":0.5},"body":{"drag":0.29,"side":[[-1.6,1],[0.2,1.5],[1.9,0.8]]},"props":[{"at":[0,-0.03,-2.46],"radius":0.98,"power":194000,"static":4700,"rpm":2700,"turn":1}],"wheels":[{"at":[-0.9,-1.27,-0.98],"brake":0.55},{"at":[0.9,-1.27,-0.98],"brake":0.55},{"at":[0,-0.35,3.25],"steer":20,"sag":0.03}],"hull":{"nose":[[0,-0.75,-2.4]],"tail":[],"wing":[[-2.9,-0.35,0],[2.9,-0.35,0]],"belly":[[0,-0.55,0]],"roof":[[0,1.1,-0.3],[0,1.2,3.1]]},"limits":{"speed":185,"g":[-6,7]}},"targets":{"stall":56,"stallFlaps":56,"climb":2800,"top":160,"ceiling":24500,"roll":240,"run":130},"ground":{"noseUpMost":0.24,"noseDrop":0.95,"steering":0.75,"rolling":0.02,"brakes":0.45},"landing":{"crashSink":9,"hardSink":5.5,"bounceSink":2.2,"bounce":0.22,"mostBank":18,"leastPitch":-8,"mostPitch":20},"collision":{"drop":0.8,"pad":0.4,"nose":2.3,"wing":[-2.6,-1.3,1.3,2.6],"tip":[2.9,0.4]},"parked":{"wing":[5.6,1],"body":[0.8,3.8],"bodyBack":1.2,"height":1.35},"speeds":{"scale":[30,200],"stall":56,"slow":64,"liftOff":62,"addPower":62,"approach":92,"approachFast":98,"cruise":150,"margin":25},"gauges":{"speed":200,"rpm":3500,"arcs":[[56,150,"#2ab34a"],[150,185,"#e8c21c"]]},"starts":{"approach":{"speed":38,"pitch":0.0,"power":0.3,"flaps":0},"cruise":{"speed":70,"pitch":0.01,"power":0.5,"flaps":0},"dive":{"speed":70,"pitch":-0.4,"power":1,"flaps":0,"stick":-0.12}},"sound":{"idle":44,"rise":78,"tone":620,"loud":1.1},"about":"Small, strong and very quick. Loops, rolls and flies upside down.","checklist":["Short bursts of rudder on takeoff, it is lively","Lift off at 62 knots","Enter a loop or a roll at 130 or more","Land at 70 to 75, there are no flaps"],"chase":{"back":10.5,"backTall":13,"up":1.7},"wreck":{"core":"cabin","heavy":{"cabin":{"thrown":0.35,"carried":0.6},"nose":{"thrown":0.55,"carried":1}},"burns":{"cabin":{"size":3.4,"smoke":1},"nose":{"size":2.4,"smoke":1},"wingL":{"size":1.8,"smoke":0.45},"wingR":{"size":1.8,"smoke":0.45},"tail":{"size":1.8,"smoke":0.45},"fin":{"size":1.8,"smoke":0.45}},"burnsOnWater":["wingL","wingR","cabin"],"scraps":[[0.6,0.03,0.03],[0.6,0.03,0.03],[0.85,0.85,0.85],[0.03,0.05,0.2],[0.35,0.36,0.38],[0.03,0.03,0.03]]},"cockpit":"sport","aerobatic":true,"special":{"mode":"box","name":"Aerobatic box","note":"Five figures, judged","best":"Best routine #"},"tips":{"roll":"It gains speed fast. Tiny taps on the rudder are enough.","lift":"A light touch: the nose comes up at once.","land":"There are no flaps, so come in at about 75 knots and let it settle."}},"bush":{"name":"Bush plane","order":2,"model":"bush","paints":{"key":[0.9,0.52,0.02],"list":[["Yellow"],["Red",[0.62,0.02,0.02]],["Forest green",[0.03,0.2,0.06]],["Sky blue",[0.1,0.38,0.75]],["White",[0.78,0.78,0.76]]]},"mass":900,"wingArea":16.9,"gearHeight":1.72,"lift":{"atZero":0.38,"perRadian":5,"stallAngle":0.31,"warnAngle":0.265,"lowAngle":-0.25,"stallDrop":4.5,"stallFloor":0.55,"lowRise":3,"lowFloor":-0.6,"groundBoost":0.07,"groundHeight":9},"drag":{"atZero":0.042,"induced":0.053,"slip":0.35,"stalled":0.9,"broadside":0.6,"sideForce":0.6},"engine":{"thrust":3600,"power":90000,"rpm":{"idle":700,"power":2000,"speed":6}},"flaps":[{"deg":0,"lift":0,"drag":0},{"deg":20,"lift":0.35,"drag":0.025},{"deg":40,"lift":0.65,"drag":0.07}],"handling":{"speed":42,"most":2.2,"leastDamping":0.3,"pitch":4.4,"pitchStability":14,"trimAngle":0.045,"pitchDamping":5,"roll":4.8,"rollFromSlip":0.9,"rollDamping":4,"yaw":1.3,"yawStability":5.5,"yawDamping":2.2,"stallNoseDrop":6,"stallWobble":5},"shape":{"empty":820,"fuel":80,"burn":0.3,"inertia":[1450,2150,1150],"wing":{"span":10.9,"root":1.6,"tip":1.5,"at":[1.15,-0.12],"dihedral":1,"incidence":1.5,"washout":2,"zeroLift":-3.4,"stall":23,"tipStall":0,"twist":-0.05,"drag":0.0105,"strips":6,"flap":[0.1,0.56],"aileron":[0.56,0.95],"aileronMost":18,"eff":0.56},"tail":{"span":3.1,"root":1.15,"tip":0.8,"at":[0.24,4],"incidence":-1.5,"strips":2,"up":37,"down":22,"share":0.55},"fin":{"height":1.35,"root":1.25,"tip":0.75,"at":[0.2,3.9],"strips":2,"rudder":25,"share":0.5},"body":{"drag":0.6,"side":[[-1.8,1.3],[0.2,2],[2.6,1.2]]},"props":[{"at":[0,-0.07,-2.72],"radius":1.06,"power":142000,"static":4300,"rpm":2500,"turn":1}],"wheels":[{"at":[-1.12,-1.72,-0.62],"brake":0.6,"sag":0.1},{"at":[1.12,-1.72,-0.62],"brake":0.6,"sag":0.1},{"at":[0,-0.57,4.44],"steer":22,"sag":0.05}],"hull":{"nose":[[0,-1.1,-2.72]],"tail":[],"wing":[[-5.45,1.1,0],[5.45,1.1,0]],"belly":[[0,-0.75,0]],"roof":[[0,1.4,-0.3],[0,1.5,4.3]]},"limits":{"speed":133,"g":[-1.9,3.8]}},"targets":{"stall":42,"stallFlaps":36,"climb":1300,"top":112,"ceiling":17000,"roll":65,"run":85},"ground":{"noseUpMost":0.24,"noseDrop":0.95,"steering":0.75,"rolling":0.02,"brakes":0.45},"landing":{"crashSink":9,"hardSink":5.5,"bounceSink":2.2,"bounce":0.22,"mostBank":18,"leastPitch":-8,"mostPitch":20},"collision":{"drop":0.8,"pad":0.4,"nose":2.6,"wing":[-4.8,-3.6,-2.4,-1.2,1.2,2.4,3.6,4.8],"tip":[5.3,1.2]},"parked":{"wing":[5.6,1],"body":[0.8,3.8],"bodyBack":1.2,"height":1.35},"speeds":{"scale":[20,130],"stall":38,"slow":44,"liftOff":45,"addPower":42,"approach":65,"approachFast":68,"cruise":100,"margin":18},"gauges":{"speed":160,"rpm":3500,"arcs":[[34,70,"#eee"],[40,105,"#2ab34a"],[105,133,"#e8c21c"]]},"starts":{"approach":{"speed":26,"pitch":-0.012,"power":0.3,"flaps":2},"cruise":{"speed":44,"pitch":0.035,"power":0.62,"flaps":0},"dive":{"speed":50,"pitch":-0.4,"power":1,"flaps":0,"stick":-0.5}},"sound":{"idle":31,"rise":47,"tone":360,"loud":1.15},"about":"Big tyres, big wing. Gets in and out of places no other plane can.","checklist":["Flaps 20° for a short takeoff","The tail lifts first, then the plane at 40 to 45 knots","Climb at 60, cruise at 95","Land at 45 to 50 with full flaps, stick back once it is down"],"chase":{"back":14.3,"backTall":18,"up":2.2},"wreck":{"core":"cabin","heavy":{"cabin":{"thrown":0.35,"carried":0.6},"nose":{"thrown":0.55,"carried":1}},"burns":{"cabin":{"size":3.4,"smoke":1},"nose":{"size":2.4,"smoke":1},"wingL":{"size":1.8,"smoke":0.45},"wingR":{"size":1.8,"smoke":0.45},"tail":{"size":1.8,"smoke":0.45},"fin":{"size":1.8,"smoke":0.45}},"burnsOnWater":["wingL","wingR","cabin"],"scraps":[[0.75,0.5,0.04],[0.75,0.5,0.04],[0.05,0.05,0.06],[0.35,0.36,0.38],[0.03,0.03,0.03]]},"cockpit":"bush","special":{"mode":"strip","name":"Bush strip","note":"Land short on dirt","best":"Shortest stop # m"},"tips":{"roll":"The tail comes up by itself. Small taps keep it straight.","lift":"It flies early. One step of flaps gets it off even sooner.","land":"Full flaps and about 50 knots. It floats a long way if you come in faster.","stop":"Hold the brake and keep the stick back, so the tail stays down."}},"classic":{"name":"Trainer","order":1,"model":"classic","paints":{"key":[0.55,0.03,0.03],"list":[["Red"],["Blue",[0.02,0.12,0.45]],["Green",[0.02,0.28,0.12]],["Orange",[0.85,0.3,0.01]],["Black",[0.03,0.03,0.035]]]},"mass":1100,"wingArea":16.2,"gearHeight":1.6,"lift":{"atZero":0.3,"perRadian":5,"stallAngle":0.28,"warnAngle":0.235,"lowAngle":-0.25,"stallDrop":4.5,"stallFloor":0.55,"lowRise":3,"lowFloor":-0.6,"groundBoost":0.07,"groundHeight":9},"drag":{"atZero":0.032,"induced":0.053,"slip":0.35,"stalled":0.9,"broadside":0.6,"sideForce":0.6},"engine":{"thrust":3200,"power":100000,"rpm":{"idle":700,"power":2000,"speed":6}},"flaps":[{"deg":0,"lift":0,"drag":0},{"deg":15,"lift":0.25,"drag":0.018},{"deg":30,"lift":0.5,"drag":0.05}],"handling":{"speed":50,"most":2.2,"leastDamping":0.3,"pitch":4.2,"pitchStability":14,"trimAngle":0.045,"pitchDamping":5,"roll":4.8,"rollFromSlip":0.9,"rollDamping":4,"yaw":1.3,"yawStability":5.5,"yawDamping":2.2,"stallNoseDrop":6,"stallWobble":5},"shape":{"empty":1030,"fuel":90,"burn":0.3,"inertia":[1900,2700,1350],"wing":{"span":11,"root":1.63,"tip":1.3,"at":[1.03,-0.13],"dihedral":1.7,"incidence":1.5,"washout":3,"zeroLift":-2.6,"stall":20,"tipStall":0,"twist":-0.05,"drag":0.0085,"strips":6,"flap":[0.12,0.53],"aileron":[0.54,0.92],"aileronMost":18},"tail":{"span":3.5,"root":1.1,"tip":0.8,"at":[0.24,4.4],"incidence":-1.5,"strips":2,"up":28,"down":22,"share":0.55},"fin":{"height":1.6,"root":1.35,"tip":0.85,"at":[0.3,4.3],"strips":2,"rudder":22,"share":0.5},"body":{"drag":0.34,"side":[[-2,1.5],[0.2,2.2],[2.8,1.3]]},"props":[{"at":[0,-0.08,-3.2],"radius":0.98,"power":125000,"static":3100,"rpm":2500,"turn":1}],"wheels":[{"at":[0,-1.6,-2.4],"steer":24},{"at":[-1.33,-1.6,0.5],"brake":1},{"at":[1.33,-1.6,0.5],"brake":1}],"hull":{"nose":[[0,-0.7,-3.1]],"tail":[[0,-0.35,5]],"wing":[[-5.5,1.1,0],[5.5,1.1,0]],"belly":[[0,-0.85,0]],"roof":[[0,1.2,-0.3],[0,1.85,4.7]]},"limits":{"speed":163,"g":[-1.9,3.8]}},"targets":{"stall":52,"stallFlaps":46,"climb":730,"top":126,"ceiling":14000,"roll":70,"run":240},"ground":{"noseUpMost":0.24,"noseDrop":0.95,"steering":0.75,"rolling":0.02,"brakes":0.45},"landing":{"crashSink":9,"hardSink":5.5,"bounceSink":2.2,"bounce":0.22,"mostBank":18,"leastPitch":-8,"mostPitch":20},"collision":{"drop":0.8,"pad":0.4,"nose":3,"wing":[-4.8,-3.6,-2.4,-1.2,1.2,2.4,3.6,4.8],"tip":[5.4,1.1]},"parked":{"wing":[5.6,1],"body":[0.8,3.8],"bodyBack":1.2,"height":1.35},"speeds":{"scale":[30,140],"stall":52,"slow":58,"liftOff":60,"addPower":55,"approach":82,"approachFast":85,"cruise":118,"margin":18},"gauges":{"speed":180,"rpm":3500,"arcs":[[45,85,"#eee"],[55,130,"#2ab34a"],[130,160,"#e8c21c"]]},"starts":{"approach":{"speed":33,"pitch":-0.012,"power":0.28,"flaps":2},"cruise":{"speed":52,"pitch":0.035,"power":0.62,"flaps":0},"dive":{"speed":56,"pitch":-0.4,"power":1,"flaps":0,"stick":-0.12}},"sound":{"idle":38,"rise":62,"tone":420,"loud":1},"about":"Easy to fly and forgiving. The plane to learn on.","checklist":["Full power, and steer with the rudder","Lift off at 60 knots","Climb at 75, cruise at 110","Land at 60 to 65 with full flaps"],"chase":{"back":14.5,"backTall":18,"up":2.2},"wreck":{"core":"cabin","heavy":{"cabin":{"thrown":0.35,"carried":0.6},"nose":{"thrown":0.55,"carried":1}},"burns":{"cabin":{"size":3.4,"smoke":1},"nose":{"size":2.4,"smoke":1},"wingL":{"size":1.8,"smoke":0.45},"wingR":{"size":1.8,"smoke":0.45},"tail":{"size":1.8,"smoke":0.45},"fin":{"size":1.8,"smoke":0.45}},"burnsOnWater":["wingL","wingR","cabin"],"scraps":[[0.85,0.86,0.88],[0.85,0.86,0.88],[0.55,0.03,0.03],[0.05,0.07,0.16],[0.35,0.36,0.38],[0.03,0.03,0.03]]}},"twin":{"name":"Light twin","order":4,"model":"twin","paints":{"key":[0.02,0.05,0.16],"list":[["Navy"],["Red",[0.5,0.02,0.03]],["Green",[0.02,0.22,0.1]],["Gold",[0.6,0.36,0.04]],["Black",[0.03,0.03,0.035]]]},"mass":2400,"wingArea":18.5,"gearHeight":1.65,"lift":{"atZero":0.28,"perRadian":5.1,"stallAngle":0.29,"warnAngle":0.245,"lowAngle":-0.25,"stallDrop":4.5,"stallFloor":0.55,"lowRise":3,"lowFloor":-0.6,"groundBoost":0.07,"groundHeight":9},"drag":{"atZero":0.027,"induced":0.05,"slip":0.35,"stalled":0.9,"broadside":0.6,"sideForce":0.6,"gear":0.022},"engine":{"thrust":9000,"power":345000,"rpm":{"idle":700,"power":1750,"speed":2.5}},"flaps":[{"deg":0,"lift":0,"drag":0},{"deg":15,"lift":0.28,"drag":0.018},{"deg":35,"lift":0.58,"drag":0.06}],"handling":{"speed":68,"most":2.2,"leastDamping":0.3,"pitch":3.9,"pitchStability":14,"trimAngle":0.045,"pitchDamping":5,"roll":4.6,"rollFromSlip":0.9,"rollDamping":4,"yaw":1.4,"yawStability":5.5,"yawDamping":2.2,"stallNoseDrop":6,"stallWobble":5},"shape":{"empty":2150,"fuel":250,"burn":0.3,"inertia":[5200,8800,5600],"wing":{"span":11.5,"root":1.95,"tip":1.25,"at":[-0.1,-0.05],"dihedral":4,"incidence":1.5,"washout":2.5,"zeroLift":-2.4,"stall":20,"tipStall":0,"twist":-0.05,"drag":0.0085,"strips":6,"flap":[0.16,0.56],"aileron":[0.56,0.95],"aileronMost":20},"tail":{"span":4.4,"root":1.25,"tip":0.85,"at":[0.5,4.9],"incidence":-1.5,"strips":2,"up":28,"down":20,"share":0.55},"fin":{"height":1.75,"root":1.6,"tip":0.95,"at":[0.5,4.7],"strips":2,"rudder":27,"share":0.5},"body":{"drag":0.33,"side":[[-2.4,1.7],[0.2,2.6],[3.1,1.6]],"gear":0.3},"props":[{"at":[-1.98,-0.12,-2.64],"radius":1.0,"power":224000,"static":4900,"rpm":2500,"turn":1},{"at":[1.98,-0.12,-2.64],"radius":1.0,"power":224000,"static":4900,"rpm":2500,"turn":-1}],"wheels":[{"at":[0,-1.65,-2.58],"steer":22},{"at":[-1.98,-1.65,0.62],"brake":1},{"at":[1.98,-1.65,0.62],"brake":1}],"hull":{"nose":[[0,-0.5,-3.9]],"tail":[[0,-0.1,5.3]],"wing":[[-5.75,0.1,0],[5.75,0.1,0]],"belly":[[0,-0.8,-0.3],[-1.98,-0.6,-1],[1.98,-0.6,-1]],"roof":[[0,1.1,-0.3],[0,2.2,5.1]]},"limits":{"speed":226,"g":[-1.9,3.8]}},"targets":{"stall":72,"stallFlaps":64,"climb":1750,"top":200,"ceiling":20000,"roll":58,"run":320},"ground":{"noseUpMost":0.24,"noseDrop":0.95,"steering":0.75,"rolling":0.02,"brakes":0.45},"landing":{"crashSink":9,"hardSink":5.5,"bounceSink":2.2,"bounce":0.22,"mostBank":18,"leastPitch":-8,"mostPitch":20},"collision":{"drop":0.8,"pad":0.4,"nose":3.8,"wing":[-5,-3.75,-2.5,-1.25,1.25,2.5,3.75,5],"tip":[5.6,0.1]},"parked":{"wing":[5.6,1],"body":[0.8,3.8],"bodyBack":1.2,"height":1.35},"speeds":{"scale":[40,230],"stall":70,"slow":78,"liftOff":80,"addPower":76,"approach":110,"approachFast":118,"cruise":185,"margin":22},"gauges":{"speed":240,"rpm":3500,"arcs":[[64,120,"#eee"],[72,190,"#2ab34a"],[190,226,"#e8c21c"]]},"starts":{"approach":{"speed":51,"pitch":-0.01,"power":0.25,"flaps":1},"cruise":{"speed":82,"pitch":0.02,"power":0.54,"flaps":0,"wheels":"up"},"dive":{"speed":66,"pitch":-0.4,"power":1,"flaps":0,"stick":-0.12},"single":{"speed":58,"pitch":0.03,"power":0.75,"flaps":0,"wheels":"up"}},"sound":{"idle":34,"rise":58,"tone":380,"loud":1.1},"about":"Two engines and wheels that fold away. The fastest way across the islands.","checklist":["Lift off at 80 knots, then fold the wheels away","Climb at 110, cruise at 185","If an engine stops, hold the rudder on the other side","Wheels down early, and land at 85 to 90 with full flaps"],"chase":{"back":15.5,"backTall":19,"up":2.3},"wreck":{"core":"cabin","heavy":{"cabin":{"thrown":0.35,"carried":0.6},"nose":{"thrown":0.45,"carried":0.8},"engL":{"thrown":0.55,"carried":1},"engR":{"thrown":0.55,"carried":1}},"burns":{"cabin":{"size":3.4,"smoke":1},"nose":{"size":1.6,"smoke":0.45},"wingL":{"size":2,"smoke":0.45},"wingR":{"size":2,"smoke":0.45},"tail":{"size":1.8,"smoke":0.45},"fin":{"size":1.6,"smoke":0.45},"engL":{"size":2.6,"smoke":1},"engR":{"size":2.6,"smoke":1}},"burnsOnWater":["wingL","wingR","cabin"],"scraps":[[0.85,0.86,0.88],[0.85,0.86,0.88],[0.02,0.05,0.16],[0.02,0.3,0.32],[0.35,0.36,0.38],[0.03,0.03,0.03]]},"cockpit":"twin","retract":true,"belly":0.85,"special":{"mode":"engine","name":"One engine out","note":"Bring it home","best":"Best score #"},"tips":{"lift":"Wait for 80 knots, then a gentle pull.","land":"Wheels down first. Keep about 95 knots, then 85 over the runway."}}},"world":{"airfields":[{"id":"home","name":"Home Field","label":"Home","x":0,"z":0,"elev":12,"len":1400,"w":36,"axis":"z","nums":["36","18"],"towerView":[175,34,-40],"clear":[[-30,-420,330,420]],"woods":{"seed":0,"count":260,"west":[165,150],"east":[345,110],"along":820},"apron":[[76,-135,188,268,0.035],[22,-70,76,-50,0.04],[22,210,76,230,0.04]],"lines":[[22,-60.25,100,-59.75],[22,219.75,100,220.25],[99.75,-60,100.25,220],[100,-2,122,-1.5],[100,53,122,53.5],[100,108,122,108.5],[100,163,122,163.5],[100,218,122,218.5]],"buildings":[{"type":"hangar","at":[222,110],"size":[32,30],"wall":[0.8,0.83,0.86],"roof":[0.55,0.62,0.72]},{"type":"hangar","at":[222,155],"size":[32,30],"wall":[0.86,0.84,0.78],"roof":[0.5,0.55,0.58]},{"type":"hangar","at":[222,200],"size":[32,30],"wall":[0.74,0.79,0.84],"roof":[0.64,0.22,0.18]},{"type":"tower","at":[175,-40]},{"type":"terminal","at":[150,-120]},{"type":"tank","at":[190,250]},{"type":"tank","at":[190,262]},{"type":"truck","at":[112,190]},{"type":"windsock","at":[-55,420]}],"parked":[{"plane":"classic","at":[117,26],"heading":-1.45,"paint":[0.02,0.1,0.38,1]},{"plane":"classic","at":[117,81],"heading":-1.7,"paint":[0.02,0.28,0.12,1]},{"plane":"classic","at":[118,136],"heading":-1.5,"paint":[0.8,0.38,0.01,1]}]},{"id":"east","name":"East Strip","label":"East","x":5200,"z":-3800,"elev":48,"len":900,"w":28,"axis":"x","nums":["09","27"],"towerView":[-60,30,90],"buildings":[{"type":"hut","at":[-120,82]}]},{"id":"pine","name":"Pine Island","label":"Pine Island","x":-1523,"z":2734,"elev":10,"len":340,"w":16,"axis":"z","dirt":true,"level":70,"cut":[26,34,280],"towerView":[34,9,60],"clear":[[10,20,62,120]],"buildings":[{"type":"cabin","at":[44,70]},{"type":"drums","at":[30,92]},{"type":"windsock","at":[-20,120]},{"type":"markers","at":[0,0],"size":[16,340]}]}],"landmarks":[{"type":"lighthouse","near":[-4300,4300]}],"starts":{"takeoff":{"field":"home","at":[0,660],"heading":0},"rings":{"field":"home","at":[0,660],"heading":0},"landing":{"field":"home","at":[0,3000],"heading":0,"glide":2600,"as":"approach"},"free":{"at":[-1500,2900],"heading":38,"above":260,"atLeast":380,"as":"cruise"},"strip":{"field":"pine","at":[0,1568],"heading":0,"glide":1500,"as":"approach"},"box":{"at":[-1500,1000],"heading":0,"above":0,"atLeast":480,"as":"cruise"},"engine":{"field":"home","at":[-700,5200],"heading":20,"height":330,"as":"single","dead":0},"crash":{"field":"home","at":[-95,1120],"heading":0,"height":125,"as":"dive"}},"box":{"at":[-1500,300],"half":900,"low":90,"high":1100},"rings":{"radius":38,"from":[0,20,0],"to":[0,20,500],"at":[[0,70,-1150],[0,160,-2200],[550,240,-3150],[1750,290,-3500],[2850,310,-2700],[3150,290,-1200],[2650,230,500],[1500,200,1900],[350,170,2900],[0,110,1900]]}}};
+const FILES={"assets/ground.webp":["kmYLJY4sl0cjBx38YnTTrfvDEODz73BBpchJ1r1+Rj4=",448476],"assets/normal.webp":["2lJM/I5fV54GKEXjL82y/Meg8Sa+aZBgF7h7wn/Qn8I=",83146],"assets/light.webp":["3vHlbgN0n/6xSI0dZGPMupz8jQefQSjN+tBPnqpV4cs=",66024],"assets/trees.webp":["YMQ9ggNk36JDv23wLM4pin2v25T31sdm48MvDCwrn90=",84700],"assets/treesn.webp":["oSt+60nW+qPyjZEC/rToiUxMqqQiCeweJd1OQBN8Dnw=",15540],"assets/boomA.webp":["pv8RIVLb1fn0vZOClNMNgwipaBAaPyGO9H/PJiHOb5A=",182250],"assets/boomB.webp":["8yNSlMVy/HTCi/oID0XKL+xIWluKXMyqEDUoYc2g9ks=",165518],"assets/boomC.webp":["S/iVA9IwQSL2eC6toNRUh4vKdiQTmOD3aBUG2XQmntM=",76366],"assets/fire.webp":["0937Y8jJbU1KpPVHXx1eeMA4meU4exKhhkqhkTsBnz8=",29180],"assets/puff.webp":["0JBlaeIeTa+8HMrOWtKdpFrU9Fd3lBxA6GQeEO5/ND0=",18796],"assets/puffa.webp":["TDx5/CrQ+wLDMeUaEa52tKTJjKuubogvo6uRHp6fU0w=",3454],"data/height.gz":["54uoG9Cob8ifYZduQaVKGhrIB7wGbTRzaZRXcXau3hA=",225377],"data/forest.gz":["DW/sGWPjoQ+Jzv9MoDzz0h+7GpN5mTWq4zH9g/ohhqw=",20569],"data/extra.gz":["8hRaACIUzPR7UhHE/obSBTHRMErAOlMkUZ/6x9Xwd2E=",15745],"data/houses.gz":["ddjT9Z0aKthtkl9obDFRoZhnwNTgUoH7EfimNoeUJ+M=",4420],"assets/aircraft/classic.json":["1E98O5mWWqUrf6sXvB51AjEsCr2DZVZOB64nqLDyEnw=",1532],"assets/aircraft/classic.bin.gz":["MXXW/UayHTlJbHdaW5rrtc1p7Dw0lOHgBftylk4stNs=",309908],"assets/aircraft/classic.webp":["1tEVCB4+pou+5tqB7oRI2fKoyzHqECjoBEDCIjgHtmI=",349220],"assets/aircraft/aero.json":["pqUonETEs6qMaQdFgaryMlOz7xhRDJLoQ1qC/cBXO4g=",3866],"assets/aircraft/aero.bin.gz":["ARMvFL4hdyoGPl2g5V8VU2geBGR+NzmHHa7+3253Zz0=",277723],"assets/aircraft/aero.webp":["fKoGQsqEvknCDXX2QcIT1MJ4J/LvoXQRRKM89rTFGO4=",309090],"assets/cockpits/sport.json":["0SNvV8pENKoUa/mhjvPvKIabSK2SIbYI8zumjekLOUc=",1340],"assets/cockpits/sport.bin.gz":["w+HVWde40VDoF2xPvlCINOWkzm+/qhMwT5GOS+qwZuk=",44817],"assets/cockpits/sport.webp":["YPRUT+vn5nYldI6F5iTG944ABFPqAAfEKK6PqYtKyvg=",99084],"assets/aircraft/bush.json":["X75h9eh4qAcwIF9iB7jIDLFVQ4w5Kt5KfWM+bIvaAyw=",3555],"assets/aircraft/bush.bin.gz":["HBFxHkume5Dj3o5i+7wk3gjvsovujm3gKIU1+SSMoZs=",238941],"assets/aircraft/bush.webp":["IMUmxBcAgTOD4rYkMf4Whpf0Ywl4T2bVi76V34Tt6Ms=",288028],"assets/cockpits/bush.json":["+ju6l5NKzRY3xDRdS4AGZeKqr5QMAghZ7pO/DDttSxg=",1308],"assets/cockpits/bush.bin.gz":["K6EqfV2YJxOmkVA0nxmY/fCWoxPgme4FejvByU4BkAY=",64460],"assets/cockpits/bush.webp":["s9I/ZzBsKUC5q02B56LlVRyEmlJOTYx9bbwkkocoITI=",107626],"assets/aircraft/twin.json":["MWpRsBA8KCNBaNkGOw/iU/ZGuW3+HvBpoIifaE+t3GI=",5782],"assets/aircraft/twin.bin.gz":["GXOWwIY++hvzNVMykCsrAAi8KsY4wQoSLAFq6sj0iPY=",400537],"assets/aircraft/twin.webp":["O8YnctqEkN6K+4bkLdgMO67YUKemvcv61PqV+L8+M2A=",305620],"assets/cockpits/twin.json":["xG14MnDoQ6pJEmHZJzhZQanBY3qd+t3JPlQ0l5s1Z20=",1854],"assets/cockpits/twin.bin.gz":["Rz8ZEC5wDuf75ysO2Ub0emr/elWKWDJvZgrh/uXqyG8=",73967],"assets/cockpits/twin.webp":["QE9HUBVuBVc97UJC/jvMH+WwyS+sFJMdb+VM0qTzPUg=",109694]};
 </script>
 <script>
 'use strict';
@@ -1407,7 +1410,7 @@ function buildModel(info,raw,tex){
     return {ranges:L.ranges,vao:vao([[vb,0,3,gl.FLOAT,false,32,0],[vb,1,3,gl.FLOAT,false,32,12],[vb,2,2,gl.FLOAT,false,32,24]],ib)};
   });
   M.joined={}; for(const n of M.names) if(M.parts[n].with) (M.joined[M.parts[n].with]=M.joined[M.parts[n].with]||[]).push(n);      // parts that stay with another one in a crash
-  for(const p of info.props) Object.assign(M.parts[p.part],{spin:p});
+  info.props.forEach((p,i)=>Object.assign(M.parts[p.part],{spin:{...p,i}}));
   const named=list=>new Set(M.names.filter(n=>list.some(w=>w.endsWith('*')?n.startsWith(w.slice(0,-1)):n===w)));
   M.spinning=new Set(info.props.map(p=>p.part)); M.hidden=named(info.hide); M.hiddenFast=new Set([...M.hidden,...M.spinning]);
   // the part each light is fixed to: the one whose box it is in, or closest to
@@ -1446,14 +1449,14 @@ function drawPiece(prog,M,lod,name,model){ drawPart(prog,lod,name,model); for(co
 const onScreen=(size,dist,fov)=>size/(Math.max(dist,1)*2*Math.tan(fov/2));
 function lodFor(M,dist,fov){ const k=onScreen(M.size,dist,fov); return M.lods[Math.min(M.lods.length-1,k>.16?0:k>.05?1:2)]; }
 const TOO_SMALL=.0005;      // under half a pixel: not worth drawing. The tower camera zooms in, so distance alone says nothing
-// whole aircraft; skip = set of part names
+// whole aircraft; prop = how far each propeller has turned, skip = set of part names
 function drawAircraft(prog,M,lod,model,surf,prop,skip){
   gl.bindVertexArray(lod.vao);
   for(const name of M.names){
     if(skip&&skip.has(name)) continue;
     let m=model; const s=M.parts[name].spin;
     if(surf&&surf[name]) m=mMul(model,surf[name]);
-    if(s) m=mMul(model,hinge(s.c,add(s.c,[0,0,1]),prop*s.turn));
+    if(s) m=mMul(model,hinge(s.c,add(s.c,[0,0,1]),(prop?prop[s.i]||0:0)*s.turn));
     drawPart(prog,lod,name,m);
   }
 }
@@ -1531,7 +1534,8 @@ function drawGauges(screen,s,dials){
   s.rpm.forEach((rpm,k)=>{ if(at[2+k]) dial(at[2+k],262,s.rpm.length>1?(k?'RIGHT RPM':'LEFT RPM'):'RPM x100',()=>{ const n=dials.rpm/500; ticks(n,-2.4,4.8,Array.from({length:n+1},(_,i)=>String(i*5))); needle(-2.4+rpm/dials.rpm*4.8,60,4,'#ff8b5c'); }); });
   g.textAlign='center'; g.font='bold 20px sans-serif';
   if(at[0]>160){ g.fillStyle='#9aa0a8'; g.fillText('FLAPS',72,150); g.fillStyle='#8fd0ff'; g.font='bold 36px sans-serif'; g.fillText(s.flaps+'°',72,190); }
-  if(w-at[2]<200) return;
+  if(at[3]&&s.gear!=null){ g.fillStyle='#9aa0a8'; g.fillText('WHEELS',at[3],50); [[0,80],[-34,128],[34,128]].forEach(([x,y])=>{ g.fillStyle=s.gear===0?'#35e06f':s.gear===1?'#16241b':'#ff4a3a'; g.beginPath(); g.arc(at[3]+x,y,15,0,7); g.fill(); g.strokeStyle='#565b63'; g.lineWidth=3; g.stroke(); }); }      // green: down and safe, red: moving, dark: up
+  if(at[3]||w-at[2]<200) return;       // no room for the radios beside a fourth column
   g.fillStyle='#25282e'; g.fillRect(900,40,96,272); g.fillStyle='#9aa0a8'; g.font='bold 14px sans-serif';
   ['COM 118.30','NAV 110.50','XPDR 1200'].forEach((t,i)=>{ g.fillStyle='#07090b'; g.fillRect(906,56+i*66,84,34); g.fillStyle='#ffa940'; g.fillText(t,948,78+i*66); });
 }
@@ -1959,7 +1963,7 @@ function newAircraft(id){ const a={ctl:{pitch:0,roll:0,yaw:0}}; become(a,id); re
 function become(a,id){ a.plane=id; a.def=PLANES[id]; a.model=MODELS[a.def.model]; return a; }
 function refresh(a){
   Object.assign(a,{pos:[0,0,0], q:[0,0,0,1], vel:[0,0,0], w:[0,0,0], thr:0, flaps:0, brake:false, onGround:false, crashed:false, stall:false, airTime:0, accY:0,
-    landing:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, propAng:a.propAng||0, paint:a.paint||0, gearUp:false, gearAt:0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null, pushed:0, wild:0,
+    landing:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, turned:a.def.shape?a.def.shape.props.map(()=>0):[0], paint:a.paint||0, gearUp:false, gearAt:0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null, pushed:0, wild:0,
     trim:0, hold:null, fuel:fuelOf(a.def), out:'', dead:null, strain:0, over:'', wind:null, swirl:0, margin:1, wing:null, broken:false, ease:null, floor:-1e9});
   a.ctl.pitch=a.ctl.roll=a.ctl.yaw=0;
   return a;
@@ -1979,6 +1983,8 @@ function place(a,st){
   const y = st.atLeast ? Math.max(st.atLeast,surfaceHeight(x,z)+st.above) : st.height ? f.elev+st.height : f.elev+d.gearHeight+(st.glide?Math.tan(3*DEG)*st.glide:0);
   refresh(a);
   a.pos=[x,y,z]; a.q=qEuler(hdg,pitch,0); a.thr=how.power; a.flaps=how.flaps; a.holdStick=how.stick||0;
+  a.gearUp=how.wheels==='up'; a.gearAt=+a.gearUp;
+  if(st.dead!=null&&d.shape.props.length>1) a.dead=d.shape.props.map((_,i)=>+(i!==st.dead));
   const gamma = st.glide ? -3*DEG : st.as==='dive' ? pitch : 0;
   a.vel=[Math.sin(hdg)*Math.cos(gamma)*speed, Math.sin(gamma)*speed, -Math.cos(hdg)*Math.cos(gamma)*speed];
   a.onGround=!speed; a.airTime=a.onGround?0:10; a.flown=!a.onGround;
@@ -2032,10 +2038,26 @@ function crash(a,why,kind){
 function step(dt){
   const flying=!S.crashed;
   weather.t+=dt;
-  for(const a of aircraft){ if(!a.crashed){ windAt(a,a.pos[1]-surfaceHeight(a.pos[0],a.pos[2])); engines(a,dt); } fly(a,dt); ease(a,dt); }
+  for(const a of aircraft){ if(!a.crashed){ windAt(a,a.pos[1]-surfaceHeight(a.pos[0],a.pos[2])); engines(a,dt); undercarriage(a,dt); } fly(a,dt); ease(a,dt); }
   if(flying && game.mode==='rings') rings();
   if(flying && game.mode==='box') judge(S,dt);
 }
+// wheels that fold away: four seconds up or down. On Relaxed they look after themselves
+function undercarriage(a,dt){
+  if(!a.def.retract) return;
+  if(a===S&&rules.handling==='level'&&!a.onGround){
+    const v=shown(a)*KT, near=a.def.speeds.approach, h=a.pos[1]-surfaceHeight(a.pos[0],a.pos[2]); if(h>70&&v>near+14) a.gearUp=true; else if(h<45||v<near+6) a.gearUp=false;
+  }
+  a.gearAt=clamp(a.gearAt+(a.gearUp?dt:-dt)/4,0,1);
+}
+function moveWheels(){
+  if(paused||S.crashed||!S.def.retract) return;
+  if(S.onGround) return toast('The wheels stay down on the ground');
+  S.gearUp=!S.gearUp; toast(S.gearUp?'Wheels up':'Wheels down'); sound.clank(S.pos,.35);
+}
+// how much of its power is left, and which way the working engines push the nose: 1 = all of it on the right, turning it left
+const powerLeft=a=>a.dead?a.dead.reduce((p,q)=>p+q,0)/a.dead.length:1;
+const uneven=a=>a.dead?a.dead.reduce((p,q,i)=>p+q*Math.sign(a.def.shape.props[i].at[0]),0):0;
 // Easy handling: one set of totals for the whole plane. The other levels work it out from the plane's shape, in e1_physics.js
 function fly(a,dt){
   if(a.crashed) return;
@@ -2057,7 +2079,7 @@ function fly(a,dt){
   if(wing>aS){ cl=Math.max(L.stallFloor, L.atZero+flap.lift+L.perRadian*aS-(wing-aS)*L.stallDrop); cdStall=(wing-aS)*D.stalled; }
   if(wing<low) cl=Math.max(L.lowFloor, cl+(low-wing)*L.lowRise);
   if(agl<L.groundHeight) cl*=1+L.groundBoost*(1-Math.max(agl,0)/L.groundHeight);       // ground effect
-  const cd=D.atZero+flap.drag+D.induced*cl*cl+cdStall+D.slip*beta*beta+(Math.abs(alpha)>.6?D.broadside:0);
+  const cd=D.atZero+flap.drag+(D.gear||0)*(1-a.gearAt)+D.induced*cl*cl+cdStall+D.slip*beta*beta+(Math.abs(alpha)>.6?D.broadside:0);
   const qS=.5*AIR.rho*V*V*d.wingArea, weight=d.mass*AIR.g;
   let F=[0,0,0], lift=0;
   if(V>1){
@@ -2067,7 +2089,7 @@ function fly(a,dt){
     F=add(mul(ld,lift), mul(vd,-qS*cd));
     F[0]-=qS*D.sideForce*beta;
   }
-  if(!a.out) F[2]-=a.thr*Math.min(E.thrust,E.power/Math.max(V,1));
+  if(!a.out) F[2]-=a.thr*powerLeft(a)*Math.min(E.thrust,E.power/Math.max(V,1));
   const Fw=qRot(a.q,F);
   a.gload=lift/weight;
   Fw[1]-=weight;
@@ -2118,7 +2140,9 @@ function fly(a,dt){
     // angular accelerations in body axes: x = pitch up, y = yaw left, z = roll left
     const p=-a.w[2], r=-a.w[1];
     let pAcc = eta*(C.roll*da - C.rollFromSlip*beta) - C.rollDamping*damp*p;
-    const rAcc = eta*(C.yaw*dr + C.yawStability*beta) - C.yawDamping*damp*r;
+    // one engine pushes the nose round; Relaxed holds most of that by itself
+    const swing=a.dead&&!a.out?uneven(a)*a.thr*(level?.1:.45):0;
+    const rAcc = eta*(C.yaw*dr + C.yawStability*beta) - C.yawDamping*damp*r - swing;
     let qAcc=pitchAcc;
     if(alpha>aS){ qAcc-=(alpha-aS)*C.stallNoseDrop; pAcc+=Math.sin(a.time*5.3)*(alpha-aS)*C.stallWobble; }
     a.w[0]+=qAcc*dt; a.w[1]+=-rAcc*dt; a.w[2]+=-pAcc*dt;
@@ -2150,7 +2174,7 @@ function fly(a,dt){
 
 function contact(a,dt){
   const x=a.pos[0], z=a.pos[2], terr=terrainHeight(x,z), ground=Math.max(0,terr), T=a.def.landing;
-  const floor=a.floor=ground+a.def.gearHeight;
+  const folded=a.gearAt>.5, floor=a.floor=ground+(folded?a.def.belly:a.def.gearHeight);
   const slope=Math.hypot(terrainHeight(x+8,z)-terr, terrainHeight(x,z+8)-terr)/8;
   if(terr<.1 && a.pos[1]<floor+1 && slowOnGround(a)) return bump(a,'water');   // at taxi speed, roll right to the water's edge and stop
   // creeping onto ground too steep to stand on, whether or not the wheels have quite reached it
@@ -2160,6 +2184,7 @@ function contact(a,dt){
     if(terr<.5 && !slowOnGround(a)) return crash(a,'You hit the water.','water');
     if(!a.onGround && a.airTime>.4){
       if(vs<-T.crashSink) return crash(a,'You dived into the ground.');
+      if(folded) return crash(a,WHEELS_UP);
       if(vs<-hardest(a)) return crash(a,'You touched down at '+Math.round(-vs*196.85)+' feet per minute, too hard for the gear.');
       if(Math.abs(at.roll)>T.mostBank*DEG) return crash(a,'A wingtip hit the ground. Level the wings before touchdown.');
       if(at.pitch<T.leastPitch*DEG) return crash(a,'You hit nose first.');
@@ -2219,6 +2244,7 @@ function poseOf(a){
   if(!turned&&Math.abs(up)<1e-5) return a;
   const at=attitude(a.q); return {pos:[a.pos[0],a.pos[1]+up,a.pos[2]],q:turned?qEuler(at.hdg+h,at.pitch+p,at.roll+r):a.q};
 }
+const WHEELS_UP='The wheels were still up.';
 const hardest=a=>a.def.landing.hardSink*(a===S?rules.landing/LINES.landing.by[NORMAL]:1);
 function stopped(a,high){
   const l=a.landing;
@@ -2233,7 +2259,7 @@ function touchdown(a,vs,rw){
 }
 function landed(l){
   crashes=0;
-  const title = !l.rw ? 'Down off the runway' : l.fpm<120?'Butter landing':l.fpm<300?'Smooth landing':l.fpm<600?'Firm landing':'Hard landing';
+  let title = !l.rw ? 'Down off the runway' : l.fpm<120?'Butter landing':l.fpm<300?'Smooth landing':l.fpm<600?'Firm landing':'Hard landing';
   let text='Touchdown at '+l.fpm+' ft/min'+(l.rw?', '+l.off.toFixed(1)+' m from the centreline of '+l.rw.name+'.':'.');
   if(game.ringTime!=null) text+=' Ring course time: '+fmt(game.ringTime)+'.';
   // softness and the centreline make the score, the difficulty multiplies it
@@ -2244,6 +2270,7 @@ function landed(l){
     if(!(best<=ran)) saveBest('strip',game.rank,ran); showBest();
     return showResult('Stopped in '+ran+' m',text,true,best?best<=ran?'Your shortest is '+best+' m':'Your shortest yet, was '+best+' m':'Now try to stop shorter');
   }
+  if(game.mode==='engine'&&S.dead&&l.rw){ const was=bests('engine',game.rank)[S.plane]||0; if(pts>was) saveBest('engine',game.rank,pts); showBest(); title='Home on one engine'; }
   const x=SCORE[game.rank]; showResult(title,text,true,'Score '+pts+(x===1?'':' (\u00d7'+x+' for '+LEVEL_NAMES[LEVELS[game.rank]]+')')+(pts>old?old?' \u00b7 your best yet':'':' \u00b7 best '+old));
   if(rules.fuel==='burns'&&l.rw&&S.def.shape){ S.fuel=ration(S); if(S.out==='fuel') S.out=''; }      // filled up again after a landing on a runway
 }
@@ -2393,9 +2420,9 @@ function aero(def,c,out=AERO){
 const shown=a=>{ const v=len(a.wind?sub(a.vel,a.wind):a.vel); return modern(a)?v*Math.sqrt(airAt(a.pos[1])/SEA):v; };
 const massOf=a=>a.def.shape.empty+(a.fuel??a.def.shape.fuel);
 // What it takes to hold a steady path: the angle to the air, the elevator, and the power (or the climb, when the power is given).
-// guess: an earlier answer for a speed close to this one
-function steady(def,{speed,height=0,flaps=0,thr=null,climb=0,mass=def.shape.empty+def.shape.fuel,guess=null}){
-  const c={v:[0,0,0],w:[0,0,0],elev:0,ail:0,rud:0,flap:def.flaps[flaps],thr:thr??.5,rho:airAt(height),height:1e3,quirks:0}, W=mass*AIR.g, out={F:[0,0,0],M:[0,0,0],load:[0,0]};
+// guess: an earlier answer for a speed close to this one; gear: how far the wheels are out
+function steady(def,{speed,height=0,flaps=0,thr=null,climb=0,mass=def.shape.empty+def.shape.fuel,guess=null,gear=def.retract?0:1}){
+  const c={v:[0,0,0],w:[0,0,0],elev:0,ail:0,rud:0,flap:def.flaps[flaps],thr:thr??.5,rho:airAt(height),height:1e3,quirks:0,gear}, W=mass*AIR.g, out={F:[0,0,0],M:[0,0,0],load:[0,0]};
   const x=guess?[guess.alpha,guess.elev,thr===null?guess.thr:guess.climb]:[.05,0,thr===null?.5:climb];
   const miss=x=>{ c.v=[0,-Math.sin(x[0])*speed,-Math.cos(x[0])*speed]; c.elev=x[1]; const g=thr===null?climb:x[2]; c.thr=thr===null?clamp(x[2],0,1.5):thr; aero(def,c,out); const th=x[0]+g;
     return [(out.F[1]-W*Math.cos(th))/W, (-out.F[2]-W*Math.sin(th))/W, out.M[0]/W]; };
@@ -2413,7 +2440,7 @@ function steady(def,{speed,height=0,flaps=0,thr=null,climb=0,mass=def.shape.empt
 // at other speeds and powers the propeller's pull to one side comes back.
 function rigOf(def){
   const s=def.shape; if(s.rig) return s.rig;
-  const V=def.speeds.cruise*.92/KT, t=steady(def,{speed:V}), c={v:[0,-Math.sin(t.alpha)*V,-Math.cos(t.alpha)*V],w:[0,0,0],elev:t.elev,ail:0,rud:0,flap:def.flaps[0],thr:t.thr,rho:SEA,height:1e3,quirks:1}, out={F:[0,0,0],M:[0,0,0],load:[0,0]};
+  const V=def.speeds.cruise*.92/KT, t=steady(def,{speed:V}), c={v:[0,-Math.sin(t.alpha)*V,-Math.cos(t.alpha)*V],w:[0,0,0],elev:t.elev,ail:0,rud:0,flap:def.flaps[0],thr:t.thr,rho:SEA,height:1e3,quirks:1,gear:def.retract?0:1}, out={F:[0,0,0],M:[0,0,0],load:[0,0]};
   const turn=(ail,rud)=>{ c.ail=ail; c.rud=rud; aero(def,c,out); return [out.M[1],out.M[2]]; }, [y,z]=turn(0,0), [ya,za]=turn(.1,0), [yr,zr]=turn(0,.1);
   const a=(ya-y)*10, b=(yr-y)*10, e=(za-z)*10, g=(zr-z)*10, det=a*g-b*e;
   return Object.defineProperty(s,'rig',{value:{ail:(-y*g+z*b)/det,rud:(-z*a+y*e)/det},enumerable:false}).rig;
@@ -2441,7 +2468,7 @@ function flyReal(a,dt){
   const at=attitude(a.q), ground=surfaceHeight(a.pos[0],a.pos[2]), va=sub(a.vel,wind), V=len(va), vb=qRot(qConj(a.q),va);
   a.alpha=V>2?Math.atan2(-vb[1],-vb[2]):at.pitch; a.slip=V>2?Math.asin(clamp(vb[0]/V,-1,1)):0;
   pilot(a,c,at,V,rho,real,dt);
-  c.flap=d.flaps[a.flaps]; c.thr=a.thr*(a.out?0:1); c.alive=a.dead; c.rho=rho; c.quirks=real?1:0; c.lost=a.lost; c.height=a.pos[1]+s.wing.at[0]-ground;
+  c.flap=d.flaps[a.flaps]; c.thr=a.thr*(a.out?0:1); c.alive=a.dead; c.rho=rho; c.quirks=real?1:0; c.lost=a.lost; c.gear=1-a.gearAt; c.height=a.pos[1]+s.wing.at[0]-ground;
   const n=2, h=dt/n, steer=(real?ctl.yaw:clamp(ctl.yaw+ctl.roll,-1,1))/(1+V/9);
   let touching=0, hull=null, sinkAt=0, up=0;
   for(let k=0;k<n;k++){
@@ -2452,7 +2479,7 @@ function flyReal(a,dt){
     touching=0;
     if(a.pos[1]-ground<8){
       const f=qRot(a.q,[0,0,-1]);
-      for(const w of G.list){
+      if(a.gearAt<.5) for(const w of G.list){
         const r=qRot(a.q,w.at), x=a.pos[0]+r[0], z=a.pos[2]+r[2], deep=surfaceHeight(x,z)-a.pos[1]-r[1];
         if(deep<=0) continue;
         touching++;
@@ -2498,10 +2525,13 @@ function pilot(a,c,at,V,rho,real,dt){
     // Standard: let go of the stick and the nose stays where it was left, the rudder keeps the turn tidy, and a stall is met half way
     const free=Math.abs(e)<.05&&a.airTime>.5;
     if(free){ if(a.hold===null) a.hold=clamp(at.pitch+a.w[0]*.25,-.6,.5); a.hold-=Math.max(0,.12-a.margin)*2.5*dt; const want=clamp((a.hold-at.pitch)*2.2,-.35,.35)/Math.max(.35,Math.abs(Math.cos(at.roll)))*(a.def.aerobatic&&at.u[1]<0?-1:1); a.trim=clamp(a.trim+(want-a.w[0])*.9*heavy*dt,-.9,.9); e=clamp((want-a.w[0])*1.1,-.7,.7); }
-    else { a.hold=null; if(!a.onGround) a.trim=clamp(a.trim+e*.16*clamp((1700-q)/1100,.1,1)*dt,-.9,.9); }        // the trim follows the hand, less so at speed
-    const near=clamp((.045-a.margin)*9,0,.75); if(!a.onGround&&near>0){ e=Math.min(e,1)-near*(1+Math.max(0,e)); }
+    else { a.hold=null; if(!a.onGround) a.trim=clamp(a.trim+(e>0?e*clamp(a.margin*12,0,1):e)*.16*clamp((1700-q)/1100,.1,1)*dt,-.9,.9); }        // the trim follows the hand, less so at speed, and never further into a stall
+    if(!a.onGround&&a.margin<0&&a.trim>0) a.trim*=Math.exp(-1.5*dt);
+    const near=clamp((.045-a.margin+Math.max(0,a.w[0]-.15)*.1)*9,0,.75);        // looks a tenth of a second ahead, or a strong tail would swing it in and out of the stall
+    if(!a.onGround&&near>0){ e=Math.min(e,1)-near*(1+Math.max(0,e)); }
     c.elev=clamp(a.trim+e*heavy,-1,1);
     c.ail=clamp(l*Math.max(heavy,.35)+(Math.abs(l)<.05&&!a.onGround?clamp(a.w[2]*.6,-.3,.3):0),-1,1);
+    if(!a.onGround&&a.margin<0) r*=clamp(1+a.margin*9,0,1);         // a stalled wing and full rudder would make a spin
     c.rud=clamp(r+(a.onGround||Math.abs(r)>.05?0:clamp(a.slip*2.4,-.8,.8)),-1,1);
   }
 }
@@ -2523,7 +2553,7 @@ function settle(a,dt,touching,sink,hull,G){
       if(sink>T.crashSink) return crash(a,'You dived into the ground.');
       if(sink>hardest(a)) return crash(a,'You touched down at '+Math.round(sink*196.85)+' feet per minute, too hard for the gear.');
     }
-    if(hull) return crash(a,KNOCKS[hull]);
+    if(hull) return crash(a,a.gearAt>.5&&(hull==='belly'||hull==='nose')?WHEELS_UP:KNOCKS[hull]);
     if(!rw && slope>.16 && !slow) return crash(a,'You flew into the hillside.');
     if(!a.onGround && a.flown && a.airTime>1.5) touchdown(a,-sink,rw);
     a.onGround=true; a.airTime=0;
@@ -2546,17 +2576,17 @@ function ready(a,gamma){
   const d=a.def, V=len(a.vel);
   a.trim=0; a.hold=null; a.holdStick=0;
   if(V<5){ const G=gearOf(d); if(G.rest) a.q=qMul(a.q,qAxis(1,0,0,G.rest)); a.pos[1]+=G.height-d.gearHeight; a.trim=takeoffTrim(a); return; }
-  const t=steady(d,{speed:V,height:a.pos[1],flaps:a.flaps,climb:gamma,mass:massOf(a)});
+  const t=steady(d,{speed:V,height:a.pos[1],flaps:a.flaps,climb:gamma,mass:massOf(a),gear:1-a.gearAt});
   if(!t.ok) return;
   const hdg=attitude(a.q).hdg; a.q=qEuler(hdg,t.alpha+gamma,0); a.trim=t.elev; a.thr=clamp(t.thr,0,1);
 }
-const takeoffTrim=a=>{ const t=steady(a.def,{speed:a.def.speeds.liftOff*1.2/KT,flaps:a.flaps,thr:1,mass:massOf(a)}); return t.ok?t.elev:0; };
+const takeoffTrim=a=>{ const t=steady(a.def,{speed:a.def.speeds.liftOff*1.2/KT,flaps:a.flaps,thr:1,mass:massOf(a),gear:1}); return t.ok?t.elev:0; };
 // changing the handling in the middle of a flight: take over at the speed and attitude it has now
 function takeOver(a){
   if(!modern(a)||a.crashed) return;
   a.hold=null; a.air=null;
   if(a.onGround){ const G=gearOf(a.def), at=attitude(a.q); if(at.pitch<G.rest*.5){ a.q=qEuler(at.hdg,G.rest,0); a.pos[1]+=G.height-a.def.gearHeight; } }
-  const V=len(a.wind?sub(a.vel,a.wind):a.vel), t=V>20&&!a.onGround?steady(a.def,{speed:V,height:a.pos[1],flaps:a.flaps,thr:a.thr,mass:massOf(a)}):null;
+  const V=len(a.wind?sub(a.vel,a.wind):a.vel), t=V>20&&!a.onGround?steady(a.def,{speed:V,height:a.pos[1],flaps:a.flaps,thr:a.thr,mass:massOf(a),gear:1-a.gearAt}):null;
   a.trim=t?(t.ok?clamp(t.elev,-.8,.8):0):takeoffTrim(a);
 }
 
@@ -2568,12 +2598,15 @@ function setFailure(from=0){
   const r=rules.failures; game.failAt=r==='never'?0:Math.random()<(r==='rare'?.06:.2)?from+20+Math.random()*220:0;
   if(!from&&rules.fuel==='burns'&&S.def.shape) S.fuel=ration(S);
 }
+const SIDES=['Left','Right'];
 function engines(a,dt){
   const s=a.def.shape; if(!s) return;
-  if(a===S&&game.failAt&&!a.out&&a.time>game.failAt&&rules.failures!=='never'&&!a.onGround){ game.failAt=0; a.out='failed'; toast('Engine failure \u00b7 find somewhere to land'); }
+  if(a===S&&game.failAt&&!a.out&&a.time>game.failAt&&rules.failures!=='never'&&!a.onGround){ game.failAt=0;
+    if(s.props.length>1&&!a.dead){ const i=Math.random()<.5?0:1; a.dead=s.props.map((_,k)=>+(k!==i)); toast(SIDES[i]+' engine failed \u00b7 hold '+SIDES[1-i].toLowerCase()+' rudder'); }
+    else if(!a.dead){ a.out='failed'; toast('Engine failure \u00b7 find somewhere to land'); } }
   if(a!==S||rules.fuel!=='burns'){ if(a.out==='fuel') a.out=''; return; }
   if(a.out) return;
-  const kw=s.props.reduce((p,q)=>p+q.power,0)/1000;
+  const kw=s.props.reduce((p,q)=>p+q.power,0)/1000*powerLeft(a);
   const before=a.fuel, low=ration(a)*.2; a.fuel=Math.max(0,a.fuel-(.06+.94*a.thr)*kw*s.burn/3600*dt);
   if(a===S&&before>low&&a.fuel<=low) toast('Fuel is low \u00b7 land soon');
   if(a.fuel<=0){ a.out='fuel'; if(a===S) toast('Out of fuel \u00b7 find somewhere to land'); }
@@ -2666,6 +2699,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyM') toggleMute();
   if(e.code==='KeyF') setFlaps(1);
   if(e.code==='KeyV') setFlaps(-1);
+  if(e.code==='KeyL') moveWheels();
 });
 addEventListener('keyup',e=>{
   if(e.key==='Meta'){ for(const k in keys) keys[k]=false; }   // macOS drops other key releases while Cmd is held
@@ -2720,6 +2754,7 @@ hold('trmD',()=>touch.trim=-1,()=>touch.trim=0);
 hold('bBrake',()=>touch.brake=true,()=>touch.brake=false);
 tap('bFlapD',()=>setFlaps(1));
 tap('bFlapU',()=>setFlaps(-1));
+tap('bWheels',moveWheels);
 if(matchMedia('(pointer: coarse)').matches) document.body.classList.add('touching');
 addEventListener('touchstart',()=>document.body.classList.add('touching'),{passive:true});
 document.addEventListener('gesturestart',e=>e.preventDefault());
@@ -2792,7 +2827,7 @@ const sound={
     this.o1.frequency.setTargetAtTime(f,t,.1); this.o2.frequency.setTargetAtTime(two?turns>1?f*1.017+.4:f:f*.503,t,.1); this.lp.frequency.setTargetAtTime(n.tone,t,.1);
     this.eg.gain.setTargetAtTime(live?on?(.14+S.thr*.2)*n.loud*(two&&turns<2?.7:1):.02:0,t,S.crashed?.02:on?.1:.5);
     this.wg.gain.setTargetAtTime(live?Math.min(.5,V*V/14000):0,t,.1);
-    this.hg.gain.setTargetAtTime(live&&S.stall&&(S.time*5%1)<.55?.12:0,t,.01);
+    this.hg.gain.setTargetAtTime(live&&(S.stall?(S.time*5%1)<.55:wheelsForgotten()&&(S.time*2%1)<.5)?.12:0,t,.01);
     this.cg.gain.setTargetAtTime(live&&S.over&&rules.strain==='damage'?(S.time*9%1<.6?.5+Math.min(1,S.strain)*.9:.1):0,t,.015);
     const near=menuOpen?[]:FX.wrecks.filter(w=>w.fires.some(x=>x.fade>.1)).map(w=>this.dist(w.impact));      // the closest burning wreck
     this.fg.gain.setTargetAtTime(near.length?.5/(1+Math.min(...near)/45):0,t,.3);
@@ -2970,11 +3005,21 @@ function pointer(p,label){
   tag(x,y+66,label,'#ffd23f','#2b2100');
 }
 
+// coming down to land with the wheels still folded away
+function wheelsForgotten(){
+  if(!S.def.retract||!S.gearUp||S.onGround||S.crashed||rules.handling==='level') return false;
+  const h=S.pos[1]-surfaceHeight(S.pos[0],S.pos[2]); return h<170&&shown(S)*KT<S.def.speeds.approach+15&&S.vel[1]<-.8||h<60&&S.vel[1]<-1;
+}
+
 /* ---------- the one instruction shown at the top ---------- */
 function coaching(ias,agl,ap){
   const t=document.body.classList.contains('touching'), kn=S.def.speeds, own=S.def.tips||{};
   const c=(title,msg,keys='',tip='')=>({title,msg,keys,tip});
   if(S.out && !S.onGround) return c(S.out==='fuel'?'Out of fuel':'Engine failure','Glide at '+kn.approach+' knots and land',FLY,'Pick a runway or a flat field now, and do not pull up to stretch the glide.');
+  const sick=S.dead&&!S.onGround?S.dead.indexOf(0):-1, good=sick<0?'':SIDES[1-sick].toLowerCase(), far=!ap||ap.dist>1800;
+  if(sick>=0&&!(S.thr<.35)&&far&&(S.time<14||Math.abs(S.slip)>.07)) return c(SIDES[sick]+' engine is out',t?'Hold RUD '+(sick?'◀':'▶')+' to fly straight':'Hold '+good+' rudder to fly straight',t?'':hint([sick?'A':'D'],'hold'),'The working engine pushes the nose round. The more power, the more rudder.');
+  if(S.def.retract&&S.gearUp&&rules.handling!=='level'&&ap&&ap.dist<2600) return c('Landing · '+km(Math.max(ap.dist,0))+' to go','Wheels down',t?'':hint(['L'],'wheels'),'They take four seconds.');
+  if(S.def.retract&&!S.gearUp&&rules.handling!=='level'&&!S.onGround&&!ap&&!toLand()&&agl>40&&S.vel[1]>1&&game.mode!=='crash') return c('Airborne','Wheels up',t?'':hint(['L'],'wheels'),'The plane is faster without them in the wind.');
   if(S.landing && !S.landing.shown && S.onGround && S.thr<.8) return c('Touched down','Slow to a stop',t?'':hint(['S'],'power off')+hint(['Space'],'brake'),own.stop||'Hold the brake, and steer with small taps.');
   if(S.onGround){
     const name=game.mode==='rings' && game.ring<RINGS.length?'Ring course':'Takeoff';
@@ -3072,7 +3117,9 @@ function drawHud(){
   const pc=Math.round(S.thr*100), flaps=S.def.flaps[S.flaps].deg;
   put('powLbl',`Power ${pc}%`+(S.brake?' · brake on':'')+(rules.handling!=='easy'||assist?'':' · no assist'));
   const has=S.def.flaps.length>1; if(ui.flaps!==has){ ui.flaps=has; document.body.classList.toggle('noflaps',!has); }
-  put('flapLbl',has?`Flaps ${flaps}°  (F / V)`:'No flaps');
+  const folds=!!S.def.retract, legs=!folds?'':S.gearAt===0?'down':S.gearAt===1?'up':'moving'; if(ui.folding!==(folds&&!S.onGround)){ ui.folding=folds&&!S.onGround; document.body.classList.toggle('folding',ui.folding); }
+  if(folds) put('bWheels',S.gearUp?'WHEELS ▼':'WHEELS ▲');
+  put('flapLbl',(folds?'Wheels '+legs+(Hh>0&&W>900?' (L)':'')+' · ':'')+(has?`Flaps ${flaps}°  (F / V)`:'No flaps'));
   $('powFill').style.width=pc+'%';
   $('thrFill').style.height=(S.thr*100)+'%';
   put('thrLbl',pc+'%'); put('flapNow','Flaps '+flaps+'°');
@@ -3084,11 +3131,13 @@ function drawHud(){
   if(S.over) ui.over={say:S.over,until:now+600}; else if(ui.over&&(now>ui.over.until||S.onGround||S.broken)) ui.over=null;      // long enough to read
   const fast=ui.over&&ui.over.say==='TOO FAST', over=!ui.over?wings&&S.strain>.45&&!S.broken?'WEAK WING<small>Fly gently for a moment</small>':'':wings&&S.strain>.45?'WING BREAKING<small>'+(fast?'Power off, raise the nose gently':'Let go of the stick')+'</small>':
     ui.over.say+'<small>'+(fast?'Less power, raise the nose gently':'Ease off the stick')+'</small>';
-  if(bare) warn=S.broken?'BROKEN WING':wings?over:'';           // no instrument shows this, so Expert gets it too
+  const fold=wheelsForgotten()?'WHEELS UP<small>'+(touching?'Tap WHEELS ▼':'Press L to put them down')+'</small>':'';
+  if(bare) warn=S.broken?'BROKEN WING':wings&&over||fold;           // no instrument shows this, so Expert gets it too
   else if(S.broken) warn='BROKEN WING';
   else if(modern(S) && !S.onGround && S.alpha>.3 && Math.abs(turn)>.7) warn='SPIN<small>'+(touching?'Power off, stick up, RUD '+(turn<0?'◀':'▶'):'Power off, hold ↑ and '+(turn<0?'A':'D'))+'</small>';
   else if(over) warn=over;
   else if(S.stall) warn=document.body.classList.contains('touching')?'STALL<small>Push the stick up</small>':'STALL<small>Press ↑ to lower the nose</small>';
+  else if(fold) warn=fold;
   else if(!S.onGround && game.mode!=='crash' && sink>5 && agl/sink<4.5 && !(ap && ap.dist<600 && sink<7)) warn='PULL UP';
   show('warn',!!warn); if(warn) put('warn',warn,'innerHTML');
 }
@@ -3228,7 +3277,7 @@ const countsAs=()=>{ const r=rankOf(rules); return 'Times and scores count as '+
 function showLevel(){
   document.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.level===level));
   $('levelNote').textContent=level==='custom'?countsAs():LEVEL_NOTES[level];
-  $('howTrim').hidden=rules.handling!=='real'; document.body.classList.toggle('trims',rules.handling==='real');
+  $('howTrim').hidden=rules.handling!=='real'; $('howWheels').hidden=!S.def.retract; document.body.classList.toggle('trims',rules.handling==='real');
   for(const k in LINES) $('set-'+k).value=String(rules[k]);
   $('customNote').textContent=(level==='custom'?'':'The same as '+LEVEL_NAMES[level]+'. ')+countsAs()+' The easiest line decides.';
   labels(); showBest();
@@ -3241,7 +3290,7 @@ function changeRules(change){
     game.rank=Math.min(game.rank,rankOf(rules));
     if(rules.wind!==was.wind) newWeather(attitude(S.q).hdg);
     if(rules.fuel!==was.fuel){ if(rules.fuel==='burns') S.fuel=ration(S); else refuel(S); }
-    if(rules.failures!==was.failures){ if(rules.failures==='never'&&S.out==='failed') S.out=''; setFailure(S.time); }
+    if(rules.failures!==was.failures){ if(rules.failures==='never'){ if(S.out==='failed') S.out=''; if(game.mode!=='engine') S.dead=null; } setFailure(S.time); }
     if(rules.handling!==was.handling) takeOver(S);
   }
   showLevel();
@@ -3438,7 +3487,7 @@ const matrixOf=a=>{ const p=poseOf(a); return mModel(p.q,p.pos); };
 
 function drawCasters(prog,propProg,treeProg,shadowVP,focus,surf,nShards){
   prog.use().m('uVP',shadowVP).f('uEye',0,0,0);
-  for(const a of aircraft) if(!a.crashed&&nearby(a,focus)) drawAircraft(prog,a.model,a.model.lods[0],matrixOf(a),surf.get(a),a.propAng,a.lost);
+  for(const a of aircraft) if(!a.crashed&&nearby(a,focus)) drawAircraft(prog,a.model,a.model.lods[0],matrixOf(a),surf.get(a),a.turned,a.lost);
   for(const w of FX.wrecks) if(Math.hypot(w.impact[0]-focus[0],w.impact[2]-focus[2])<120){ const lod=w.model.lods[0]; gl.bindVertexArray(lod.vao); for(const b of w.bodies) drawPiece(prog,w.model,lod,b.name,bodyModel(b)); }
   for(const b of FX.loose) if(Math.hypot(b.p[0]-focus[0],b.p[2]-focus[2])<120){ const lod=b.model.lods[0]; gl.bindVertexArray(lod.vao); drawPiece(prog,b.model,lod,b.name,bodyModel(b)); }
   for(const k of parked) if(Math.hypot(k.p[0]-focus[0],k.p[2]-focus[2])<120) drawParked(prog,k);
@@ -3546,11 +3595,11 @@ function render(dt){
 
   // aircraft and wreckage
   const far2=p=>Math.hypot(p[0]-c.eye[0],p[1]-c.eye[1],p[2]-c.eye[2]), paintOf=(M,c)=>{ pPlane.t('uTex',2,M.tex); if(c) pPlane.f('uPaint',...c.to,2).f('uKey',...c.key); else pPlane.f('uPaint',0,0,0,0); return pPlane; };
-  const fast=a=>started && a.thr>.18 && !a.out, skip=a=>new Set([...a.lost,...(fast(a)?a.model.spinning:[])]);
+  const fast=(a,i)=>started && a.thr>.18 && running(a,i), skip=a=>new Set([...a.lost,...a.model.info.props.filter((_,i)=>fast(a,i)).map(p=>p.part)]);
   common(pPlane,c.eye,sm).m('uVP',vp).f('uPaint',0,0,0,0).f('uChar',0).f('uHeat',0).f('uAlpha',1);
   for(const k of parked) if(Math.hypot(k.p[0]-c.eye[0],k.p[2]-c.eye[2])<2500){ const M=MODELS[k.def.model]; paintOf(M).f('uPaint',k.paint); drawParked(pPlane,k,lodFor(M,far2(k.p),c.fov)); }
   pPlane.f('uPaint',0,0,0,0);
-  if(!paused) for(const a of flying) a.propAng+=dt*(a.out?Math.min(len(a.vel)*.28,16):a.thr>.01?14+a.thr*60:0);
+  if(!paused) for(const a of flying) a.model.info.props.forEach((_,i)=>a.turned[i]=(a.turned[i]||0)+dt*(!running(a,i)?Math.min(len(a.vel)*.28,16):a.thr>.01?14+a.thr*60:0));
   for(const b of FX.loose){ const d=far2(b.p), lod=lodFor(b.model,d,c.fov); if(onScreen(5,d,c.fov)<TOO_SMALL) continue; paintOf(b.model,b.paint); gl.bindVertexArray(lod.vao); drawPiece(pPlane,b.model,lod,b.name,bodyModel(b)); }
   for(const w of FX.wrecks){
     const d=far2(w.impact), lod=lodFor(w.model,d-30,c.fov); if(onScreen(60,d,c.fov)<TOO_SMALL) continue;
@@ -3561,7 +3610,7 @@ function render(dt){
   }
   for(const a of flying){
     const d=far2(a.pos); if(inside&&a===S||onScreen(a.model.size,d,c.fov)<TOO_SMALL) continue;
-    paintOf(a.model,schemeOf(a)); drawAircraft(pPlane,a.model,lodFor(a.model,d,c.fov),matrixOf(a),surf.get(a),a.propAng,skip(a));
+    paintOf(a.model,schemeOf(a)); drawAircraft(pPlane,a.model,lodFor(a.model,d,c.fov),matrixOf(a),surf.get(a),a.turned,skip(a));
   }
 
   drawGates(at,vp);          // before the cockpit, which covers them like everything else outside
@@ -3571,7 +3620,7 @@ function render(dt){
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const cvp=mMul(mPersp(c.fov,asp,.08,60),vm), M=S.model;
     paintOf(M,schemeOf(S)).m('uVP',cvp);
-    drawAircraft(pPlane,M,M.lods[0],model,surf.get(S),S.propAng,new Set([...M.hidden,...skip(S)]));
+    drawAircraft(pPlane,M,M.lods[0],model,surf.get(S),S.turned,new Set([...M.hidden,...skip(S)]));
     const own=pitOf(S.def), screen=own?own.screen:Cockpit; let room=model;
     if(own){ room=mModel(q,add(pos,qRot(q,M.info.eye))); paintOf(own); drawAircraft(pPlane,own,own.lods[0],room,leversOf(S),0,null); }
     else {     // the built-in cockpit moves with the pilot's eye, so it fits any plane that uses it
@@ -3583,7 +3632,7 @@ function render(dt){
     }
     if(gaugeTick++%3===0){
       const d=S.def, rpm=d.engine.rpm, V=len(S.vel);
-      drawGauges(screen,{ias:shown(S)*KT,alt:(S.pos[1]-d.gearHeight)*FT,vs:S.vel[1]*196.85,pitch:at.pitch,roll:at.roll,hdg:at.hdg,rpm:M.info.props.map((_,i)=>running(S,i)?S.thr*rpm.power+rpm.idle+V*rpm.speed:V*9),flaps:d.flaps[S.flaps].deg,gear:S.gearAt},d.gauges);
+      drawGauges(screen,{ias:shown(S)*KT,alt:(S.pos[1]-d.gearHeight)*FT,vs:S.vel[1]*196.85,pitch:at.pitch,roll:at.roll,hdg:at.hdg,rpm:M.info.props.map((_,i)=>running(S,i)?S.thr*rpm.power+rpm.idle+V*rpm.speed:V*9),flaps:d.flaps[S.flaps].deg,gear:d.retract?S.gearAt:null,gear:S.gearAt},d.gauges);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,screen.tex);
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,screen.canvas); gl.generateMipmap(gl.TEXTURE_2D);
     }
@@ -3592,14 +3641,14 @@ function render(dt){
     gl.bindVertexArray(screen.panel); gl.drawArrays(gl.TRIANGLES,0,6);
   }
   // propellers turning too fast to see become a faint disc
-  const spinning=flying.filter(a=>fast(a)&&onScreen(2,far2(a.pos),c.fov)>TOO_SMALL);
+  const spinning=flying.filter(a=>a.model.info.props.some((_,i)=>fast(a,i))&&onScreen(2,far2(a.pos),c.fov)>TOO_SMALL);
   if(spinning.length){
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.colorMask(true,true,true,false); gl.bindVertexArray(null);
     common(pDisc,c.eye);
-    for(const a of spinning) for(const p of a.model.info.props){
+    for(const a of spinning) for(const [i,p] of a.model.info.props.entries()){ if(!fast(a,i)) continue;
       const own=inside&&a===S, pv=own?mMul(mPersp(c.fov,asp,.08,60),vm):vp, disc=mT(p.c); disc[0]=disc[5]=p.r;
-      pDisc.m('uVP',mMul(pv,mMul(matrixOf(a),disc))).f('uA',own?.10:.24).f('uAng',a.propAng*.37); gl.drawArrays(gl.TRIANGLES,0,6);
+      pDisc.m('uVP',mMul(pv,mMul(matrixOf(a),disc))).f('uA',own?.10:.24).f('uAng',a.turned[i]*.37); gl.drawArrays(gl.TRIANGLES,0,6);
     }
     gl.colorMask(true,true,true,true); gl.depthMask(true); gl.disable(gl.BLEND);
   }

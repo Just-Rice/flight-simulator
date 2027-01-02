@@ -108,6 +108,8 @@ body.touching .touch{display:block}
 #thr .t{top:9px;font-size:13px}#thrLbl{bottom:11px;font-size:20px}
 .act{position:fixed;right:calc(94px + var(--sr));width:82px;height:48px;font-size:13px;font-weight:800;z-index:2}
 #bBrake{bottom:calc(14px + var(--sb))}
+#bWheels{display:none;bottom:calc(14px + var(--sb))}
+.folding #bWheels{display:block}.folding #bBrake{display:none}      /* in the air the brake is no use, on the ground the wheels stay down */
 #bFlapD{bottom:calc(68px + var(--sb))}
 #bFlapU{bottom:calc(122px + var(--sb))}
 .noflaps #bFlapD,.noflaps #bFlapU,.noflaps #flapNow{display:none}
@@ -307,6 +309,7 @@ body.menuopen .touch,body.menuopen #top,body.menuopen #ui,body.crashed .touch{di
   <button class="trm" id="trmD">TRIM ▼</button>
   <div id="thr"><div id="thrFill"></div><span class="t">POWER</span><span id="thrLbl">0%</span></div>
   <button class="act" id="bBrake">BRAKE</button>
+  <button class="act" id="bWheels">WHEELS</button>
   <button class="act" id="bFlapD">FLAPS +</button>
   <button class="act" id="bFlapU">FLAPS −</button>
   <div id="flapNow"></div>
@@ -331,7 +334,7 @@ body.menuopen .touch,body.menuopen #top,body.menuopen #ui,body.crashed .touch{di
     <div class="lbl">How to fly</div>
     <div class="how kb">
       <span><kbd>↓</kbd><kbd>↑</kbd>nose up / down</span><span><kbd>←</kbd><kbd>→</kbd>turn</span><span><kbd>W</kbd><kbd>S</kbd>power</span>
-      <span><kbd>A</kbd><kbd>D</kbd>rudder, steering</span><span><kbd>F</kbd><kbd>V</kbd>flaps</span><span><kbd>Space</kbd>brake</span><span id="howTrim" hidden><kbd>T</kbd><kbd>G</kbd>trim nose up / down</span><span><kbd>C</kbd>view</span><span><kbd>R</kbd>restart</span><span><kbd>Esc</kbd>pause</span>
+      <span><kbd>A</kbd><kbd>D</kbd>rudder, steering</span><span><kbd>F</kbd><kbd>V</kbd>flaps</span><span id="howWheels" hidden><kbd>L</kbd>wheels up / down</span><span><kbd>Space</kbd>brake</span><span id="howTrim" hidden><kbd>T</kbd><kbd>G</kbd>trim nose up / down</span><span><kbd>C</kbd>view</span><span><kbd>R</kbd>restart</span><span><kbd>Esc</kbd>pause</span>
     </div>
     <div class="how tc">Pull the stick <b>down</b> to climb, push it up to go down. Slide <b>POWER</b> for throttle. RUD steers on the ground.</div>
     <div class="opts"><button id="bAssist">Flight assist: ON</button><button id="bTime">Time: Day</button></div>

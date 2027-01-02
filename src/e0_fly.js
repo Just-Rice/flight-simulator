@@ -6,7 +6,7 @@ function newAircraft(id){ const a={ctl:{pitch:0,roll:0,yaw:0}}; become(a,id); re
 function become(a,id){ a.plane=id; a.def=PLANES[id]; a.model=MODELS[a.def.model]; return a; }
 function refresh(a){
   Object.assign(a,{pos:[0,0,0], q:[0,0,0,1], vel:[0,0,0], w:[0,0,0], thr:0, flaps:0, brake:false, onGround:false, crashed:false, stall:false, airTime:0, accY:0,
-    landing:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, propAng:a.propAng||0, paint:a.paint||0, gearUp:false, gearAt:0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null, pushed:0, wild:0,
+    landing:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, turned:a.def.shape?a.def.shape.props.map(()=>0):[0], paint:a.paint||0, gearUp:false, gearAt:0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null, pushed:0, wild:0,
     trim:0, hold:null, fuel:fuelOf(a.def), out:'', dead:null, strain:0, over:'', wind:null, swirl:0, margin:1, wing:null, broken:false, ease:null, floor:-1e9});
   a.ctl.pitch=a.ctl.roll=a.ctl.yaw=0;
   return a;
@@ -26,6 +26,8 @@ function place(a,st){
   const y = st.atLeast ? Math.max(st.atLeast,surfaceHeight(x,z)+st.above) : st.height ? f.elev+st.height : f.elev+d.gearHeight+(st.glide?Math.tan(3*DEG)*st.glide:0);
   refresh(a);
   a.pos=[x,y,z]; a.q=qEuler(hdg,pitch,0); a.thr=how.power; a.flaps=how.flaps; a.holdStick=how.stick||0;
+  a.gearUp=how.wheels==='up'; a.gearAt=+a.gearUp;
+  if(st.dead!=null&&d.shape.props.length>1) a.dead=d.shape.props.map((_,i)=>+(i!==st.dead));
   const gamma = st.glide ? -3*DEG : st.as==='dive' ? pitch : 0;
   a.vel=[Math.sin(hdg)*Math.cos(gamma)*speed, Math.sin(gamma)*speed, -Math.cos(hdg)*Math.cos(gamma)*speed];
   a.onGround=!speed; a.airTime=a.onGround?0:10; a.flown=!a.onGround;
@@ -79,10 +81,26 @@ function crash(a,why,kind){
 function step(dt){
   const flying=!S.crashed;
   weather.t+=dt;
-  for(const a of aircraft){ if(!a.crashed){ windAt(a,a.pos[1]-surfaceHeight(a.pos[0],a.pos[2])); engines(a,dt); } fly(a,dt); ease(a,dt); }
+  for(const a of aircraft){ if(!a.crashed){ windAt(a,a.pos[1]-surfaceHeight(a.pos[0],a.pos[2])); engines(a,dt); undercarriage(a,dt); } fly(a,dt); ease(a,dt); }
   if(flying && game.mode==='rings') rings();
   if(flying && game.mode==='box') judge(S,dt);
 }
+// wheels that fold away: four seconds up or down. On Relaxed they look after themselves
+function undercarriage(a,dt){
+  if(!a.def.retract) return;
+  if(a===S&&rules.handling==='level'&&!a.onGround){
+    const v=shown(a)*KT, near=a.def.speeds.approach, h=a.pos[1]-surfaceHeight(a.pos[0],a.pos[2]); if(h>70&&v>near+14) a.gearUp=true; else if(h<45||v<near+6) a.gearUp=false;
+  }
+  a.gearAt=clamp(a.gearAt+(a.gearUp?dt:-dt)/4,0,1);
+}
+function moveWheels(){
+  if(paused||S.crashed||!S.def.retract) return;
+  if(S.onGround) return toast('The wheels stay down on the ground');
+  S.gearUp=!S.gearUp; toast(S.gearUp?'Wheels up':'Wheels down'); sound.clank(S.pos,.35);
+}
+// how much of its power is left, and which way the working engines push the nose: 1 = all of it on the right, turning it left
+const powerLeft=a=>a.dead?a.dead.reduce((p,q)=>p+q,0)/a.dead.length:1;
+const uneven=a=>a.dead?a.dead.reduce((p,q,i)=>p+q*Math.sign(a.def.shape.props[i].at[0]),0):0;
 // Easy handling: one set of totals for the whole plane. The other levels work it out from the plane's shape, in e1_physics.js
 function fly(a,dt){
   if(a.crashed) return;
@@ -104,7 +122,7 @@ function fly(a,dt){
   if(wing>aS){ cl=Math.max(L.stallFloor, L.atZero+flap.lift+L.perRadian*aS-(wing-aS)*L.stallDrop); cdStall=(wing-aS)*D.stalled; }
   if(wing<low) cl=Math.max(L.lowFloor, cl+(low-wing)*L.lowRise);
   if(agl<L.groundHeight) cl*=1+L.groundBoost*(1-Math.max(agl,0)/L.groundHeight);       // ground effect
-  const cd=D.atZero+flap.drag+D.induced*cl*cl+cdStall+D.slip*beta*beta+(Math.abs(alpha)>.6?D.broadside:0);
+  const cd=D.atZero+flap.drag+(D.gear||0)*(1-a.gearAt)+D.induced*cl*cl+cdStall+D.slip*beta*beta+(Math.abs(alpha)>.6?D.broadside:0);
   const qS=.5*AIR.rho*V*V*d.wingArea, weight=d.mass*AIR.g;
   let F=[0,0,0], lift=0;
   if(V>1){
@@ -114,7 +132,7 @@ function fly(a,dt){
     F=add(mul(ld,lift), mul(vd,-qS*cd));
     F[0]-=qS*D.sideForce*beta;
   }
-  if(!a.out) F[2]-=a.thr*Math.min(E.thrust,E.power/Math.max(V,1));
+  if(!a.out) F[2]-=a.thr*powerLeft(a)*Math.min(E.thrust,E.power/Math.max(V,1));
   const Fw=qRot(a.q,F);
   a.gload=lift/weight;
   Fw[1]-=weight;
@@ -165,7 +183,9 @@ function fly(a,dt){
     // angular accelerations in body axes: x = pitch up, y = yaw left, z = roll left
     const p=-a.w[2], r=-a.w[1];
     let pAcc = eta*(C.roll*da - C.rollFromSlip*beta) - C.rollDamping*damp*p;
-    const rAcc = eta*(C.yaw*dr + C.yawStability*beta) - C.yawDamping*damp*r;
+    // one engine pushes the nose round; Relaxed holds most of that by itself
+    const swing=a.dead&&!a.out?uneven(a)*a.thr*(level?.1:.45):0;
+    const rAcc = eta*(C.yaw*dr + C.yawStability*beta) - C.yawDamping*damp*r - swing;
     let qAcc=pitchAcc;
     if(alpha>aS){ qAcc-=(alpha-aS)*C.stallNoseDrop; pAcc+=Math.sin(a.time*5.3)*(alpha-aS)*C.stallWobble; }
     a.w[0]+=qAcc*dt; a.w[1]+=-rAcc*dt; a.w[2]+=-pAcc*dt;
@@ -197,7 +217,7 @@ function fly(a,dt){
 
 function contact(a,dt){
   const x=a.pos[0], z=a.pos[2], terr=terrainHeight(x,z), ground=Math.max(0,terr), T=a.def.landing;
-  const floor=a.floor=ground+a.def.gearHeight;
+  const folded=a.gearAt>.5, floor=a.floor=ground+(folded?a.def.belly:a.def.gearHeight);
   const slope=Math.hypot(terrainHeight(x+8,z)-terr, terrainHeight(x,z+8)-terr)/8;
   if(terr<.1 && a.pos[1]<floor+1 && slowOnGround(a)) return bump(a,'water');   // at taxi speed, roll right to the water's edge and stop
   // creeping onto ground too steep to stand on, whether or not the wheels have quite reached it
@@ -207,6 +227,7 @@ function contact(a,dt){
     if(terr<.5 && !slowOnGround(a)) return crash(a,'You hit the water.','water');
     if(!a.onGround && a.airTime>.4){
       if(vs<-T.crashSink) return crash(a,'You dived into the ground.');
+      if(folded) return crash(a,WHEELS_UP);
       if(vs<-hardest(a)) return crash(a,'You touched down at '+Math.round(-vs*196.85)+' feet per minute, too hard for the gear.');
       if(Math.abs(at.roll)>T.mostBank*DEG) return crash(a,'A wingtip hit the ground. Level the wings before touchdown.');
       if(at.pitch<T.leastPitch*DEG) return crash(a,'You hit nose first.');
@@ -266,6 +287,7 @@ function poseOf(a){
   if(!turned&&Math.abs(up)<1e-5) return a;
   const at=attitude(a.q); return {pos:[a.pos[0],a.pos[1]+up,a.pos[2]],q:turned?qEuler(at.hdg+h,at.pitch+p,at.roll+r):a.q};
 }
+const WHEELS_UP='The wheels were still up.';
 const hardest=a=>a.def.landing.hardSink*(a===S?rules.landing/LINES.landing.by[NORMAL]:1);
 function stopped(a,high){
   const l=a.landing;
@@ -280,7 +302,7 @@ function touchdown(a,vs,rw){
 }
 function landed(l){
   crashes=0;
-  const title = !l.rw ? 'Down off the runway' : l.fpm<120?'Butter landing':l.fpm<300?'Smooth landing':l.fpm<600?'Firm landing':'Hard landing';
+  let title = !l.rw ? 'Down off the runway' : l.fpm<120?'Butter landing':l.fpm<300?'Smooth landing':l.fpm<600?'Firm landing':'Hard landing';
   let text='Touchdown at '+l.fpm+' ft/min'+(l.rw?', '+l.off.toFixed(1)+' m from the centreline of '+l.rw.name+'.':'.');
   if(game.ringTime!=null) text+=' Ring course time: '+fmt(game.ringTime)+'.';
   // softness and the centreline make the score, the difficulty multiplies it
@@ -291,6 +313,7 @@ function landed(l){
     if(!(best<=ran)) saveBest('strip',game.rank,ran); showBest();
     return showResult('Stopped in '+ran+' m',text,true,best?best<=ran?'Your shortest is '+best+' m':'Your shortest yet, was '+best+' m':'Now try to stop shorter');
   }
+  if(game.mode==='engine'&&S.dead&&l.rw){ const was=bests('engine',game.rank)[S.plane]||0; if(pts>was) saveBest('engine',game.rank,pts); showBest(); title='Home on one engine'; }
   const x=SCORE[game.rank]; showResult(title,text,true,'Score '+pts+(x===1?'':' (\u00d7'+x+' for '+LEVEL_NAMES[LEVELS[game.rank]]+')')+(pts>old?old?' \u00b7 your best yet':'':' \u00b7 best '+old));
   if(rules.fuel==='burns'&&l.rw&&S.def.shape){ S.fuel=ration(S); if(S.out==='fuel') S.out=''; }      // filled up again after a landing on a runway
 }
