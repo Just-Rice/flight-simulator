@@ -8,7 +8,7 @@ ORANGE, SKY = (214, 92, 24), (150, 164, 172)
 
 def fighter():
     c = Craft('fighter', 'Prop fighter')
-    c.fuselage([[-3.02, .33, -.36, .30, 2], [-2.9, .37, -.41, .33, 2.1], [-2.3, .41, -.50, .38, 2.3], [-1.4, .43, -.56, .42, 2.4], [-.6, .44, -.58, .45, 2.4], [.2, .44, -.58, .47, 2.4], [1.2, .42, -.52, .56, 2.3], [2.2, .36, -.38, .52, 2.2], [3.4, .24, -.14, .42, 2.1], [4.6, .13, .06, .34, 2.1], [5.35, .05, .17, .29, 2], [5.6, .02, .21, .26, 2]], (-1.05, 1.7), 60, pit=(-.30, .86, .36))
+    c.fuselage([[-3.02, .33, -.36, .30, 2], [-2.9, .37, -.41, .33, 2.1], [-2.3, .41, -.50, .38, 2.3], [-1.4, .43, -.56, .42, 2.4], [-.6, .44, -.58, .45, 2.4], [.2, .44, -.58, .47, 2.4], [1.2, .42, -.52, .56, 2.3], [2.2, .36, -.38, .52, 2.2], [3.4, .24, -.14, .42, 2.1], [4.6, .13, .06, .34, 2.1], [5.35, .05, .17, .29, 2], [5.6, .02, .21, .26, 2]], (-1.05, 1.7), 60, pit=(-.30, .86, 'open'))
     c.canopy([[-.58, .03, .36, .39, 2], [-.42, .22, .42, .58, 2.1], [-.05, .31, .43, .86, 2.1], [.35, .33, .44, .96, 2.1], [.85, .31, .46, .94, 2.1], [1.5, .22, .50, .80, 2], [2.1, .10, .50, .60, 2], [2.35, .03, .47, .52, 2]])
     w = [[0, -1.05, 2.55, -.44, .15, .018], [.9, -1.02, 2.35, -.40, .15, .018], [1.3, -.92, 2.15, -.36, .145, .018], [5.35, -.42, 1.12, .10, .11, .015]]
     c.wings('wing', w, ail=(3.25, 5.0, .76), flap=(.62, 3.18, .76), tip=.26, root=.40)
@@ -24,7 +24,7 @@ def fighter():
         specs=dict(mass=3050, maxMass=3600, S=18.6, span=10.7, power=1060000, stall=82, cruise=270, vne=430, climb=3400, ceiling=38000, flaps=[0, 15, 35], gLimit=[-4, 8], retract=True, tailwheel=True))
     return c
 def fighter_paint(b, M, out, v):
-    p = Paint(b, (128, 142, 154)); f = p.fus; X, Y, Z = p.ax, p.y, p.z; w = p.is_('wing?', 'ail?', 'flap?'); tl = p.is_('stab?', 'elev?'); ff = p.is_('fin', 'rud'); allb = f+w+tl+ff+p.is_('belly', 'canopy')
+    p = Paint(b, (128, 142, 154)); f = p.fus; X, Y, Z = p.ax, p.y, p.z; w = p.is_('wing?', 'ail?', 'flap*'); tl = p.is_('stab?', 'elev?'); ff = p.is_('fin', 'rud'); allb = f+w+tl+ff+p.is_('belly', 'canopy')
     if v == 'enemy': nose, K, cols = ORANGE, 'diamond', (ORANGE, BLACK); p.camo([(118, 110, 76), (74, 82, 62)], 1.7); p.put((160, 168, 168), allb*(1-ff)*p.aa(-p.ny*.3-.12, .05))
     elif v == 'ace': nose, K, cols = (186, 24, 26), 'diamond', ((232, 186, 48), BLACK); p.put((34, 35, 39), allb); p.put((186, 24, 26), f*p.aa(.045-np.abs(Y-np.interp(Z, [-3, 1, 5.6], [-.05, .05, .25])))); p.put((186, 24, 26), ff*p.aa(Y-1.05-(Z-4.6)*.4)); p.put((232, 186, 48), ff*p.aa(.03-np.abs(Y-1.0-(Z-4.6)*.4))); p.put((186, 24, 26), (w+tl)*p.aa(X-np.where(w > 0, 4.6, 1.5)))
     else: nose, K, cols = (24, 74, 158), 'chevron', ((24, 74, 158), WHITE); p.put((82, 98, 112), allb*(1-ff)*p.aa(p.ny*.3-.10, .05)); p.put((196, 206, 212), allb*(1-ff)*p.aa(-p.ny*.3-.12, .05)); p.put((24, 74, 158), ff*p.aa(Y-1.12-(Z-4.6)*.4)); p.put(WHITE, ff*p.aa(.04-np.abs(Y-1.05-(Z-4.6)*.4))); p.put((232, 186, 38), w*p.aa(.05-np.abs(X-4.75)))
@@ -41,7 +41,7 @@ def fighter_paint(b, M, out, v):
 
 def interceptor():
     c = Craft('interceptor', 'Interceptor')
-    c.fuselage([[-4.25, .03, -.18, -.10, 2], [-4.1, .14, -.30, .02, 2], [-3.5, .30, -.44, .18, 2.1], [-2.6, .43, -.56, .34, 2.3], [-1.6, .50, -.62, .46, 2.4], [-.4, .53, -.64, .56, 2.4], [.8, .54, -.60, .60, 2.3], [1.7, .46, -.50, .50, 2.2], [2.2, .34, -.37, .36, 2.1], [2.42, .27, -.30, .28, 2]], (-1.9, 1.0), 56, pit=(-2.17, -1.01, .36))
+    c.fuselage([[-4.25, .03, -.18, -.10, 2], [-4.1, .14, -.30, .02, 2], [-3.5, .30, -.44, .18, 2.1], [-2.6, .43, -.56, .34, 2.3], [-1.6, .50, -.62, .46, 2.4], [-.4, .53, -.64, .56, 2.4], [.8, .54, -.60, .60, 2.3], [1.7, .46, -.50, .50, 2.2], [2.2, .34, -.37, .36, 2.1], [2.42, .27, -.30, .28, 2]], (-1.9, 1.0), 56, pit=(-2.17, -1.01, 'open'))
     c.canopy([[-2.52, .03, .28, .31, 2], [-2.3, .22, .36, .54, 2.1], [-1.9, .32, .40, .86, 2.1], [-1.45, .34, .44, .98, 2.1], [-.9, .31, .50, .94, 2], [-.2, .20, .54, .78, 2], [.35, .06, .56, .62, 2]])
     w = [[0, -.95, 2.35, .0, .13, .010], [1.9, -.55, 1.95, .03, .125, .010], [5.3, .62, 1.0, .20, .10, .010]]; c.wings('wing', w, ail=(3.3, 4.95, .74), flap=(.60, 1.50, .76), tip=.24, root=.42)
     boom = [[-.95, .04, -.06, .06, 2], [-.75, .15, -.17, .17, 2], [-.2, .24, -.29, .25, 2.3], [.8, .25, -.35, .26, 2.5], [2.1, .22, -.34, .24, 2.5], [3.0, .16, -.19, .17, 2.1], [4.2, .13, -.13, .14, 2], [5.3, .07, -.07, .08, 2], [5.5, .02, -.02, .02, 2]]
@@ -57,7 +57,7 @@ def interceptor():
         specs=dict(mass=3600, maxMass=4200, S=18.5, span=10.6, power=1340000, stall=95, cruise=320, vne=470, climb=4300, ceiling=41000, flaps=[0, 15, 35], gLimit=[-3, 7], retract=True))
     return c
 def interceptor_paint(b, M, out, v):
-    p = Paint(b, (74, 84, 98)); f = p.fus; X, Y, Z = p.ax, p.y, p.z; w = p.is_('wing?', 'ail?', 'flap?'); bm = p.is_('boom?'); fn = p.is_('finL', 'finR', 'rudL', 'rudR'); st = p.is_('stab', 'elev'); every = f+w+bm+st+p.is_('intake?', 'canopy')
+    p = Paint(b, (74, 84, 98)); f = p.fus; X, Y, Z = p.ax, p.y, p.z; w = p.is_('wing?', 'ail?', 'flap*'); bm = p.is_('boom?'); fn = p.is_('finL', 'finR', 'rudL', 'rudR'); st = p.is_('stab', 'elev'); every = f+w+bm+st+p.is_('intake?', 'canopy')
     p.camo([(92, 100, 110), (56, 64, 78)], 1.9); p.put((168, 176, 180), every*p.aa(-p.ny*.3-.10, .05)); p.put(ORANGE, p.is_('nose')*p.aa(-3.75-Z)); p.put(ORANGE, bm*p.aa(.14-np.abs(Z-3.4))); p.put(ORANGE, fn*p.aa(Y-.95-(Z-4.9)*.3)); p.put(BLACK, fn*p.aa(.03-np.abs(Y-.90-(Z-4.9)*.3))); p.put(ORANGE, w*p.aa(X-4.7-(Z-1)*.2)); p.put(BLACK, w*p.aa(.03-np.abs(X-4.62-(Z-1)*.2)))
     for sx in (-1, 1): p.badge('diamond', (ORANGE, BLACK), p.x, Z, sx*3.45, .78, .46, w*(np.abs(p.ny) > .3)); p.badge('diamond', (ORANGE, BLACK), Z, Y, 4.98, .42, .26, fn*(sx*p.nx > 0))
     p.sides('93', -2.55, -1.85, -.20, .16, (226, 222, 208), f.astype(bool)); p.frames((-3.4, -2.55, -1.75, -.9, .0, .9, 1.7), f); p.ln(Y+.14, f); p.frames((-.4, .6, 1.6, 2.6, 3.9), bm); p.ribs(np.arange(.7, 5.1, .44), p.is_('wing?')); p.corrug(Y, np.arange(.2, 1.2, .16), p.is_('rud?')); p.corrug(p.x, np.arange(-1.5, 1.6, .22), p.is_('elev'))
@@ -92,7 +92,7 @@ def bomber():
         specs=dict(mass=17000, maxMass=24000, S=102, span=29.8, power=4*895000, stall=88, cruise=190, vne=305, climb=1100, ceiling=27000, flaps=[0, 20, 40], retract=True))
     return c
 def bomber_paint(b, M, out, v):
-    p = Paint(b, (98, 102, 80)); f = p.fus; X, Y, Z = p.ax, p.y, p.z; w = p.is_('wing?', 'ail?', 'flap?'); e = p.is_('eng?'); st = p.is_('stab?', 'elev?'); fn = p.is_('finL', 'finR', 'rudL', 'rudR'); p.camo([(122, 114, 80), (70, 78, 62)], 4.2); p.put((56, 62, 68), (f+w+e+st+p.is_('bay?'))*p.aa(-p.ny*.6-.18, .12))
+    p = Paint(b, (98, 102, 80)); f = p.fus; X, Y, Z = p.ax, p.y, p.z; w = p.is_('wing?', 'ail?', 'flap*'); e = p.is_('eng?'); st = p.is_('stab?', 'elev?'); fn = p.is_('finL', 'finR', 'rudL', 'rudR'); p.camo([(122, 114, 80), (70, 78, 62)], 4.2); p.put((56, 62, 68), (f+w+e+st+p.is_('bay?'))*p.aa(-p.ny*.6-.18, .12))
     p.put(ORANGE, f*p.aa(.38-np.abs(Z-7.1))); p.put(BLACK, f*p.aa(.05-np.abs(np.abs(Z-7.1)-.45))); p.put(ORANGE, fn*p.aa(Y-2.15)); p.put(BLACK, fn*p.aa(.06-np.abs(Y-2.08))); p.put(ORANGE, w*p.aa(X-13.6)); zf = np.where(X > 6.2, -3.35, -4.25); p.put(ORANGE, e*p.aa(zf+.34-Z))
     for sx in (-1, 1): p.badge('diamond', (ORANGE, BLACK), p.x, Z, sx*11.2, .55, 1.05, w*(np.abs(p.ny) > .3)); p.badge('diamond', (ORANGE, BLACK), Z, Y, 4.9, .36, .74, f*(sx*p.x > 0)); p.badge('diamond', (ORANGE, BLACK), Z, Y, 9.75, 1.54, .50, fn*(sx*p.nx > 0))
     p.sides('B-612', -4.0, -1.5, .15, .75, (226, 214, 180), f.astype(bool)); [p.pipe((x+.45, h-.48, z0+1.6), (x+.52, h-.62, z0+2.3), .09, f'eng{i}') for i, (x, z0, h) in enumerate(((-8.2, -3.35, .33), (-4.3, -4.25, .0), (4.3, -4.25, .0), (8.2, -3.35, .33)))]

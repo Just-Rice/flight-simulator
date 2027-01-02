@@ -150,7 +150,7 @@ void main(){
     vec3 s=texture(uTex,vUV+vec2(i,j)*uPx).rgb;
     float w=uFirst>0.5?1.0/(1.0+max(s.r,max(s.g,s.b))*0.25):1.0; c+=s*w; ws+=w;
   }
-  c/=ws; if(uFirst>0.5) c=min(max(c-vec3(1.15),vec3(0.0)),vec3(3.5));
+  c/=ws; if(uFirst>0.5){ float m=max(c.r,max(c.g,c.b)); c*=clamp(m-1.15,0.0,3.5)/max(m,0.001); }      // all three colours by the same amount, or orange would glow red
   o=vec4(min(c,vec3(40.0)),1.0);
 }`);
 const pUp=program(POSTVS,`in vec2 vUV; out vec4 o; uniform sampler2D uTex; uniform vec2 uPx;

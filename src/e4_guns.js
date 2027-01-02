@@ -184,12 +184,17 @@ function falling(a,dt){
   const d=a.downed; d.t+=dt; if(a!==S||d.out){ a.thr=d.how==='engine'?0:a.thr*Math.exp(-dt); a.ctl.pitch*=Math.exp(-3*dt); a.ctl.yaw*=Math.exp(-3*dt); a.ctl.roll+=((a.seat||.12)-a.ctl.roll)*dt*.8; a.flaps=0; }
   if(!d.out&&d.t>(a===S?1.4:.9)){ d.out=true; if(a.pos[1]-floorAt(a.pos)>40) bail(a); }
 }
+// where the smoke comes from: the engine that is worst hit and still there, or the middle of the plane
+function burns(a,middle){
+  const H=a.hurt, P=a.model.info.props, i=H.e.reduce((b,v,k)=>!a.lost.has(P[k].part)&&(b<0||v>H.e[b])?k:b,-1);
+  return i<0||H.body>H.e[i]?middle:a.def.shape.props[i].at;
+}
 // smoke from what is hit, and flames when it burns
 function trail(a,dt){
   const H=a.hurt, out=a.downed, far=seenFrom(a.pos); if(far>5000) return;
   H.puff-=dt; const bad=Math.max(wholeEngine(a),H.body*.9); if(bad<.35&&!a.burning&&!out||H.puff>0) return;
   const hot=a.burning||out; H.puff=(hot?.045:.14-.07*bad)*(far>1500?2:1);
-  const i=H.e.reduce((b,v,k)=>v>H.e[b]?k:b,0), at=H.body>H.e[i]?[0,0,0]:a.def.shape.props[i].at, dark=hot||bad>.7?.05:.28;
+  const at=burns(a,[0,0,0]), dark=hot||bad>.7?.05:.28;
   FX.puff({p:add(a.pos,qRot(a.q,[at[0]+rnd(.3,-.3),at[1]+rnd(.3,-.3),at[2]+.8])),v:mul(a.vel,.12),life:hot?rnd(5,3):rnd(3,1.6),s0:hot?2:1,s1:hot?rnd(8,5.5):rnd(4.4,2.8),a:hot?.62:.25+.3*bad,col:[dark,dark,dark*1.02],drag:1.3,rise:.35,wind:.6,fadeIn:.05});
   if(a.burning) FX.spark(add(a.pos,qRot(a.q,at)),add(mul(a.vel,.6),mul(rndDir(),5)),rnd(.7,.3),rnd(.8,.5));
 }
@@ -201,7 +206,7 @@ function drawArms(eye){
   for(const s of shots) if(s.lit){ const d=len(sub(s.p,eye)), v=len(s.v), w=Math.max(.09,d*.0019); sprite(4,s.p,w,Math.min(16,4+s.t*90),0,s.v[0]/v,s.v[1]/v,s.v[2]/v,clamp(1.5-s.t,0,1),s.by.team?1:0,1); }
   for(const r of rockets) if(!r.bomb){ sprite(3,sub(r.p,mul(r.d,1)),3.2,3.2,0,1,.55,.16,r.t<ROCKET.burn?1.6:.25); }
   for(const a of aircraft) if(a.def.arms&&a.struck>a.time-.03&&!a.crashed&&!(a===S&&cam.mode===1)){ const list=a.firing&&a.def.arms.guns.length?a.def.arms.guns:[]; list.forEach((g,i)=>{ if((a.gunAt+i)%2) sprite(3,add(a.pos,qRot(a.q,[g[0],g[1],g[2]-.5])),1.5,1.5,0,1,.62,.22,1.6); }); }
-  for(const a of aircraft) if(a.burning&&!a.crashed){ const H=a.hurt, i=H.e.reduce((b,v,k)=>v>H.e[b]?k:b,0), at=H.body>H.e[i]?[0,.2,.2]:a.def.shape.props[i].at, back=norm(mul(a.vel,-1)); for(let k=0;k<4;k++){ const p=add(add(a.pos,qRot(a.q,at)),mul(back,k*1.1)), s=2.4-k*.35; sprite(2,sub(p,[0,s*.5,0]),s,s*1.5,0,1,1,1,.85-k*.17,(T*24+k*7)%24,1.05,k%2); } sprite(3,a.pos,9,9,0,1,.42,.08,.3); }
+  for(const a of aircraft) if(a.burning&&!a.crashed){ const at=burns(a,[0,.2,.2]), back=norm(mul(a.vel,-1)); for(let k=0;k<4;k++){ const p=add(add(a.pos,qRot(a.q,at)),mul(back,k*1.1)), s=2.4-k*.35; sprite(2,sub(p,[0,s*.5,0]),s,s*1.5,0,1,1,1,.85-k*.17,(T*24+k*7)%24,1.05,k%2); } sprite(3,a.pos,9,9,0,1,.42,.08,.3); }
 }
 // balloons, targets, parachutes and rockets
 function drawItems(prog,eye,fov){

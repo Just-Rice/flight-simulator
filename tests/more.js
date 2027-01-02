@@ -56,10 +56,14 @@ async function several(){
     // more wrecks than can be shown: the oldest goes, the player's stays
     const at=x=>{ const a=place(newAircraft('classic'),DATA.world.starts.crash); a.pos=[x,13,500]; aircraft.push(a); crash(a,'test'); return a; };
     S.vel=[0,-99,0]; crash(S,'test'); for(const x of [-300,-400,-500,-600]) at(x); o.most=FX.wrecks.length; o.kept=FX.wrecks.includes(S.wreck); frameOnce();
+    // once everything has come to rest, no wing stands on its tip
+    for(let i=0;i<60*15;i++) FX.update(1/60,1/60); const pieces=FX.wrecks.flatMap(w=>w.bodies), long=b=>{ const k=b.e.indexOf(Math.max(...b.e)); return Math.max(...b.e)>3*Math.min(...b.e)?Math.abs(qRot(b.q,[0,1,2].map(i=>+(i===k)))[1]):0; };
+    const ashore=pieces.filter(b=>landAt(b.p)>.5); o.still=ashore.filter(b=>b.asleep).length/ashore.length; o.awake=ashore.filter(b=>!b.asleep).map(b=>[b.name,...b.p.map(Math.round),+len(b.v).toFixed(2),+len(b.w).toFixed(2)]); o.upright=pieces.filter(b=>long(b)>.9).map(b=>b.name);
     const burnt=()=>treeChunks.reduce((n,c)=>{ for(let i=0;i<c.n;i++) if(c.data[i*8+6]) n++; return n; },0);
     start('takeoff'); paused=true; o.clean=FX.wrecks.length===0&&aircraft.length===1&&burnt()===0; frameOnce(); o.gl=gl.getError(); return o; });
   check(r.same,'other aircraft do not disturb the player\'s flight'); check(r.both.every(Boolean)&&r.wrecks===2&&r.own,'two different planes crash at once',JSON.stringify(r)); check(r.mine,'their crashes are not the player\'s');
   check(r.marks===2&&r.lit&&r.fires,'both wrecks burn, glow and scorch the ground',JSON.stringify(r)); check(r.most===4&&r.kept,'a fifth wreck replaces the oldest, never the player\'s own',JSON.stringify(r));
+  check(r.still>.9&&!r.upright.length,'the pieces come to rest, and none stands on its end',JSON.stringify(r));
   check(r.clean,'a new flight clears everything away'); check(!r.gl,'no graphics error',r.gl); check(!b.errors.length,'no errors in the page',b.errors.join(' | ')); await b.close();
 }
 

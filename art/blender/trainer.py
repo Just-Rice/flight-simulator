@@ -12,14 +12,8 @@ class Trainer(Craft):
         co = np.empty(len(me.vertices)*3); me.vertices.foreach_get('co', co); self.V = [tuple(v) for v in co.reshape(-1, 3)]
         fp = np.empty(len(me.polygons), int); me.attributes['part'].data.foreach_get('value', fp); R = json.load(open(ROOT+'/assets/aircraft/classic.json'))['lods'][0]['ranges']; me.calc_loop_triangles(); t = np.bincount([fp[q.polygon_index] for q in me.loop_triangles], minlength=len(self.names))
         assert [R[n][1]//3 for n in self.names] == list(t), 'parts differ from the game model'
-        V = np.array(self.V); w, c = (np.isin(fp, [self.names.index(n) for n in k]) for k in (('wingL', 'wingR'), ('cabin',))); a = np.array([(np.abs(V[list(q.vertices), 0]).max(), V[list(q.vertices), 2].mean()) for q in me.polygons]); fp[w & (a[:, 0] < .65)] = self.pid('wingC'); z = V[:, 2]; z0 = float(z[np.abs(z+1.2).argmin()]); fp[c & (a[:, 1] > z0)] = self.pid('cabinC')        # what the cockpit view hides
-        self.F = [tuple(q.vertices) for q in me.polygons]; self.FP = fp.tolist(); v, f = len(self.V), len(self.F); self.bulkhead(z0)
-        uv = me.uv_layers[0].uv; im = np.asarray(Image.open(ROOT+'/art/plane_paint.png').convert('RGB')).sum(2); at = [tuple(uv[i].vector) for q, p in zip(me.polygons, fp) if self.names[p] == 'gearN' for i in q.loop_indices]; dark = min(at, key=lambda t: im[int((1-t[1])*(im.shape[0]-1)), int(t[0]*(im.shape[1]-1))])
-        bm = bmesh.new(); bm.from_mesh(me); la, lu = bm.faces.layers.int['part'], bm.loops.layers.uv[0]; [x.__setitem__(la, int(p)) for x, p in zip(bm.faces, fp)]; nv = [bm.verts.new(p) for p in self.V[v:]]
-        for q, p in zip(self.F[f:], self.FP[f:]):
-            x = bm.faces.new([nv[i-v] for i in q]); x[la] = p
-            for l in x.loops: l[lu].uv = dark        # the new wall takes its colour from a tyre
-        bm.to_mesh(me); bm.free()
+        V = np.array(self.V); w = np.isin(fp, [self.names.index(n) for n in ('wingL', 'wingR')]); fp[w & np.array([np.abs(V[list(q.vertices), 0]).max() < .65 for q in me.polygons])] = self.pid('wingC')        # what the cockpit view hides
+        self.F = [tuple(q.vertices) for q in me.polygons]; self.FP = fp.tolist(); bm = bmesh.new(); bm.from_mesh(me); la = bm.faces.layers.int['part']; [x.__setitem__(la, int(p)) for x, p in zip(bm.faces, fp)]; bm.to_mesh(me); bm.free()
         return ob
 def trainer():
     c = Trainer('trainer', 'Trainer'); R = json.load(open(ROOT+'/assets/aircraft/classic.json'))['lods'][0]['ranges']
@@ -31,9 +25,9 @@ def trainer():
 def trainer_paint(b, M, out, v):
     if not v: shutil.copy(ROOT+'/assets/aircraft/classic.webp', out); return
     src = np.array(Image.open(ROOT+'/assets/aircraft/classic.webp').convert('RGBA').resize((b['pos'].shape[1],)*2, Image.LANCZOS)).astype(float)[::-1]; p = Paint(b); ao = (.42+.58*np.clip(p.ao*1.12, 0, 1)**1.1)[..., None]; A = src[..., 3]; X, Y, Z = p.ax, p.y, p.z
-    O, Bk = (236, 104, 26), (30, 31, 33); w = p.is_('wing?', 'ail?', 'flap?'); p.put(O, p.part >= 0); p.put(WHITE, w*p.aa(.55-np.abs(X-3.6))); p.put(Bk, w*p.aa(.05-np.abs(np.abs(X-3.6)-.60))); p.put(Bk, p.fus*p.aa(.16-np.abs(np.abs(Z-2.9)-.26))); p.put(WHITE, p.is_('fin', 'rud')*p.aa(Y-1.35)); p.sides('DRONE', .1, 1.3, -.32, -.05, WHITE)
+    O, Bk = (208, 86, 22), (30, 31, 33); w = p.is_('wing?', 'ail?', 'flap?'); p.put(O, p.part >= 0); p.put(WHITE, w*p.aa(.55-np.abs(X-3.6))); p.put(Bk, w*p.aa(.05-np.abs(np.abs(X-3.6)-.60))); p.put(Bk, p.fus*p.aa(.16-np.abs(np.abs(Z-2.9)-.26))); p.put(WHITE, p.is_('fin', 'rud')*p.aa(Y-1.35)); p.sides('DRONE', .1, 1.3, -.32, -.05, WHITE)
     for sx in (-1, 1): p.badge('diamond', (WHITE, Bk), p.x, Z, sx*4.75, -.05, .30, w*(np.abs(p.ny) > .3))
-    metal = w*(np.abs(A-190) < 30)*(X > .6)+p.fus*(Z < 1.6)*(Z > -2.4)*(Y > .3)*(np.abs(A-190) < 30); A = np.where(metal > 0, 255, A); k = np.clip((A-242)/8, 0, 1)[..., None]; C = src[..., :3]*(1-k)+p.C*ao*k; im = np.concatenate([C, A[..., None]], -1).clip(0, 255).astype(np.uint8)[::-1]; Image.fromarray(im, 'RGBA').resize((1024, 1024), Image.LANCZOS).save(out, quality=84, alpha_quality=80, method=6, exact=True); print('  ', os.path.basename(out), os.path.getsize(out)//1024, 'KB')
+    A = np.where(w*(X > .6)*(X < 5.42)+p.fus*(np.abs(Z-.16) < .09)*(np.abs(Y-.08) < .04) > 0, 255, A); k = np.clip((A-242)/8, 0, 1)[..., None]; C = src[..., :3]*(1-k)+p.C*ao*k; im = np.concatenate([C, A[..., None]], -1).clip(0, 255).astype(np.uint8)[::-1]; Image.fromarray(im, 'RGBA').resize((1024, 1024), Image.LANCZOS).save(out, quality=84, alpha_quality=80, method=6, exact=True); print('  ', os.path.basename(out), os.path.getsize(out)//1024, 'KB')
 
 def helicopter():
     c = Craft('helicopter', 'Helicopter'); from kit import vec

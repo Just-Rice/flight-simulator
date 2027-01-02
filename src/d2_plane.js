@@ -150,13 +150,14 @@ function buildCockpit(){
   m.box(0,.388,-.665,1.24,.05,.025,trim);
   m.box(0,.56,-.9,.008,.0,.0,dark);
   m.box(0,.455,-.90,.05,.06,.05,trim);                      // compass
-  m.quad([-.64,-.5,-.70],[.64,-.5,-.70],[.64,-.04,-.70],[-.64,-.04,-.70],dark);
+  m.quad([-.64,-.5,-.70],[.64,-.5,-.70],[.64,.385,-.70],[-.64,.385,-.70],dark);
   m.quad([-.64,1.01,-.47],[-.64,1.01,.9],[.64,1.01,.9],[.64,1.01,-.47],trim);
+  m.quad([-.64,-.38,.9],[.64,-.38,.9],[.64,-.38,-1.0],[-.64,-.38,-1.0],trim);                 // floor, just above where the wing struts start
   for(const s of [-.27,.27]) m.box(s,-.05,.55,.42,.5,.1,seat);
   const d=new Float32Array(16); affine(d,0,0,0,0,0);
   Cockpit.frame=instanced(m,d,true);
   Object.assign(Cockpit,screenFor(1024,[232,512,792]));
-  const q=[[-.62,-.04,-.695,0,1],[.62,-.04,-.695,1,1],[.62,.385,-.695,1,0],[-.62,.385,-.695,0,0]];
+  const q=[[-.62,-.077,-.695,0,1],[.62,-.077,-.695,1,1],[.62,.348,-.695,1,0],[-.62,.348,-.695,0,0]];        // just low enough for the hood to leave the dials free
   const v=[]; for(const i of [0,1,2,0,2,3]) v.push(...q[i]);
   const b=buffer(new Float32Array(v));
   Cockpit.panel=vao([[b,0,3,gl.FLOAT,false,20,0],[b,1,2,gl.FLOAT,false,20,12]]);
@@ -179,13 +180,12 @@ function drawGauges(screen,s,dials){
     g.save(); g.translate(x,y);
     g.fillStyle='#35383e'; g.beginPath(); g.arc(0,0,80,0,7); g.fill();
     g.fillStyle='#0a0b0d'; g.beginPath(); g.arc(0,0,72,0,7); g.fill();
-    draw();
-    g.fillStyle='#9aa0a8'; g.font='bold 13px sans-serif'; g.textAlign='center'; g.fillText(label,0,34);
-    g.restore();
+    g.fillStyle='#9aa0a8'; g.font='bold 11px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; label.split('\n').forEach((t,i)=>g.fillText(t,0,20+i*11));      // small enough to stay inside the ring of numbers
+    draw(); g.restore();
   };
-  const ticks=(n,a0,sweep,labels)=>{ g.strokeStyle='#e8e8e8'; g.fillStyle='#e8e8e8'; g.font='bold 14px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  const ticks=(n,a0,sweep,labels)=>{ g.strokeStyle='#e8e8e8'; g.fillStyle='#e8e8e8'; g.font='bold 13px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
     for(let i=0;i<=n;i++){ const a=a0+sweep*i/n; g.lineWidth=2; g.beginPath(); g.moveTo(Math.sin(a)*62,-Math.cos(a)*62); g.lineTo(Math.sin(a)*70,-Math.cos(a)*70); g.stroke();
-      if(labels&&labels[i]!==undefined) g.fillText(labels[i],Math.sin(a)*49,-Math.cos(a)*49); } };
+      if(labels&&labels[i]!==undefined) g.fillText(labels[i],Math.sin(a)*50,-Math.cos(a)*50); } };
   const needle=(a,len,w,col='#fff')=>{ g.strokeStyle=col; g.lineWidth=w; g.lineCap='round'; g.beginPath(); g.moveTo(-Math.sin(a)*12,Math.cos(a)*12); g.lineTo(Math.sin(a)*len,-Math.cos(a)*len); g.stroke(); g.fillStyle='#555'; g.beginPath(); g.arc(0,0,6,0,7); g.fill(); };
   dial(at[0],90,'AIRSPEED',()=>{
     const top=dials.speed, n=top/20;
@@ -196,12 +196,12 @@ function drawGauges(screen,s,dials){
     g.fillStyle='#3d86d8'; g.fillRect(-120,-220+off,240,220); g.fillStyle='#8a5a32'; g.fillRect(-120,off,240,220);
     g.strokeStyle='#fff'; g.lineWidth=2; for(let d=-30;d<=30;d+=10){ const y=off-d*2.4, w=d?16:110; g.beginPath(); g.moveTo(-w,y); g.lineTo(w,y); g.stroke(); }
     g.restore(); g.strokeStyle='#ffd23f'; g.lineWidth=5; g.beginPath(); g.moveTo(-40,0); g.lineTo(-14,0); g.lineTo(0,9); g.lineTo(14,0); g.lineTo(40,0); g.stroke(); });
-  dial(at[2],90,'ALTITUDE ft',()=>{ ticks(10,0,6.2832*0.9999,['0','1','2','3','4','5','6','7','8','9']); needle(s.alt/10000*6.2832,38,6); needle((s.alt%1000)/1000*6.2832,62,3); });
-  dial(at[0],262,'VERT SPEED',()=>{ ticks(8,-4.71-0,6.2832*.75,['2','1.5','1','.5','0','.5','1','1.5','2']); needle(-1.57+clamp(s.vs,-2000,2000)/2000*2.356,60,4); });
+  dial(at[2],90,'ALTITUDE\nft',()=>{ ticks(10,0,6.2832*0.9999,['0','1','2','3','4','5','6','7','8','9']); needle(s.alt/10000*6.2832,38,6); needle((s.alt%1000)/1000*6.2832,62,3); });
+  dial(at[0],262,'VERT\nSPEED',()=>{ ticks(8,-3.927,6.2832*.75,['2','1.5','1','.5','0','.5','1','1.5','2']); needle(-1.57+clamp(s.vs,-2000,2000)/2000*2.356,60,4); });
   dial(at[1],262,'HEADING',()=>{ g.save(); g.rotate(-s.hdg); g.fillStyle='#e8e8e8'; g.font='bold 17px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
     for(let i=0;i<12;i++){ const a=i/12*6.2832; g.save(); g.rotate(a); g.fillText(['N','3','6','E','12','15','S','21','24','W','30','33'][i],0,-54); g.restore(); } g.restore();
     g.fillStyle='#ffd23f'; g.beginPath(); g.moveTo(0,-34); g.lineTo(9,8); g.lineTo(0,2); g.lineTo(-9,8); g.fill(); });
-  s.rpm.forEach((rpm,k)=>{ if(at[2+k]) dial(at[2+k],262,s.rpm.length>1?(k?'RIGHT RPM':'LEFT RPM'):'RPM x100',()=>{ const n=dials.rpm/500; ticks(n,-2.4,4.8,Array.from({length:n+1},(_,i)=>String(i*5))); needle(-2.4+rpm/dials.rpm*4.8,60,4,'#ff8b5c'); }); });
+  s.rpm.forEach((rpm,k)=>{ if(at[2+k]) dial(at[2+k],262,s.rpm.length>1?(k?'RIGHT\nRPM':'LEFT\nRPM'):'RPM\nx100',()=>{ const n=dials.rpm/500; ticks(n,-2.4,4.8,Array.from({length:n+1},(_,i)=>String(i*5))); needle(-2.4+rpm/dials.rpm*4.8,60,4,'#ff8b5c'); }); });
   g.textAlign='center'; g.font='bold 20px sans-serif';
   if(at[0]>160){ g.fillStyle='#9aa0a8'; g.fillText('FLAPS',72,150); g.fillStyle='#8fd0ff'; g.font='bold 36px sans-serif'; g.fillText(s.flaps+'°',72,190); }
   if(at[3]&&s.gear!=null){ g.fillStyle='#9aa0a8'; g.fillText('WHEELS',at[3],50); [[0,80],[-34,128],[34,128]].forEach(([x,y])=>{ g.fillStyle=s.gear===0?'#35e06f':s.gear===1?'#16241b':'#ff4a3a'; g.beginPath(); g.arc(at[3]+x,y,15,0,7); g.fill(); g.strokeStyle='#565b63'; g.lineWidth=3; g.stroke(); }); }      // green: down and safe, red: moving, dark: up

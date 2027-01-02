@@ -76,7 +76,7 @@ def ordnance():
     with c.item('flare', .4): c.lathe('flare', (0, 0, -.12), [(0, .02), (.02, .03), (.22, .03), (.24, .02)], 12)
     with c.item('droptank', .4): c.blob('droptank', (0, 0, 0), (.26, .26, 1.35), 20, 14); c.box('droptank', (0, .30, 0), (.05, .14, .5)); [c.plate('droptank', [(s*.15, 0, .85), (s*.42, 0, 1.15), (s*.42, 0, 1.35), (s*.06, 0, 1.25)], .012) for s in (-1, 1)]
     with c.item('crate', .4): c.block('crate', (0, .10, 0), (1.1, .9, 1.1)); [c.block('crate', (s*.45, 0, 0), (.12, .10, 1.1)) for s in (-1, 1)]
-    with c.item('mailbag', .4): c.spin('mailbag', (0, 0, 0), [(0, .21), (.03, .26), (.18, .31), (.36, .29), (.50, .17), (.56, .08), (.60, .07), (.66, .12), (.72, .13)], 16, ez=.75)
+    with c.item('mailbag', .4): c.spin('mailbag', (0, 0, 0), [(0, .21), (.03, .26), (.18, .31), (.36, .29), (.50, .17), (.56, .08), (.60, .07), (.66, .12), (.72, .13)], 16, ez=.75); c.spin('mailbag.band', (0, 0, 0), [(.24, .308), (.30, .302)], 16, ez=.75); c.spin('mailbag.rope', (0, 0, 0), [(.552, .096), (.58, .088), (.606, .082)], 16, ez=.75)
     with c.item('firebucket', .4): c.spin('firebucket', (0, -.8, 0), [(0, .35), (.1, .52), (.8, .62), (.82, .62), (.82, .58), (.64, .555)], 20); [c.rod('firebucket.ropes', (.60*math.cos(a), .01, .60*math.sin(a)), (0, 1.5, 0), .008) for a in np.arange(4)*math.pi/2]      # open at the top; the last ring is the water
     return c
 def ordnance_paint(p, L):
@@ -85,7 +85,7 @@ def ordnance_paint(p, L):
     m, x, y, z = L('bomb*'); p.put((84, 92, 72), m); m = L('bomb')[0]; p.put((214, 176, 44), m*p.aa(.025-np.abs(z+.48))); p.put(ORANGE, m*p.aa(-.70-z)); p.put((200, 60, 40), L('flare')[0])
     m, x, y, z = L('droptank'); p.put((188, 192, 196), m); p.ln(z+.5, m); p.ln(z-.5, m); p.ln(y, m*(np.abs(z) < 1.1)*(np.abs(x) > .1))
     m, x, y, z = L('crate'); p.put((164, 124, 78), m); lines(p, m*(y > .1), np.where(np.abs(p.ny) > .5, x, y), .15, .012, .45, .025); q = np.abs(y-.55)*1.222; e = np.maximum(np.minimum(np.abs(x), q), np.minimum(np.abs(z), np.maximum(np.abs(x), q))); p.put((128, 92, 54), m*(y > .1)*p.aa(e-.43))
-    m, x, y, z = L('mailbag'); p.put((150, 128, 92), m, MATTE); p.put((180, 44, 36), m*p.aa(.03-np.abs(y-.27)), MATTE); p.put((70, 58, 42), m*p.aa(.028-np.abs(y-.58)), MATTE)
+    p.put((150, 128, 92), L('mailbag')[0], MATTE); p.put((180, 44, 36), L('mailbag.band')[0], MATTE); p.put((70, 58, 42), L('mailbag.rope')[0], MATTE)
     m, x, y, z = L('firebucket'); p.put((226, 84, 28), m, MATTE); p.put(WHITE, m*p.aa(.05-np.abs(y+.30))*(np.hypot(x, z) > .5+.1*(y+.8)), MATTE); p.put((40, 84, 104), m*(np.abs(y+.16) < .01)*(p.ny > .8), GLASS); p.put((60, 62, 64), L('firebucket.ropes')[0], METAL)
 
 # ------------------------------------------------------------------ combat
@@ -119,7 +119,7 @@ def combat():
 def combat_paint(p, L):
     m, x, y, z = L('balloon'); r = np.hypot(x, z); wedge = lambda r: p.aa(np.sin(np.arctan2(z, x)*6)*r/6); p.put((222, 52, 40), m, MATTE); p.put(WHITE, m*wedge(r)*p.aa(2.15-np.abs(y)), MATTE); p.put((60, 62, 64), L('balloon.foot')[0], MATTE)
     m, x, y, z = L('parachute'); p.put((236, 232, 220), m, MATTE); p.put(ORANGE, m*wedge(np.hypot(x, z)), MATTE); p.put((206, 202, 190), L('parachute.lines')[0], MATTE); m, x, y, z = L('parachute.pilot'); r = np.hypot(x, z); p.put((92, 98, 70), m, MATTE); p.put((230, 230, 232), m*p.aa(y-.37)*(r < .17)); p.put((26, 28, 30), m*p.aa(np.minimum(.055-np.abs(y-.47), .10-np.abs(x)))*(z < -.03), GLASS); p.put(ORANGE, m*p.aa(.13-np.abs(y-.10))*(r < .235), MATTE)
-    for n in ('aagun*', 'radartruck*', 'bunker'): m, x, y, z = L(n); p.put((104, 106, 78) if n != 'bunker' else (150, 148, 138), m, MATTE); p.camo([(78, 86, 62), (128, 118, 82)] if n != 'bunker' else [(136, 134, 122)], 2.3, mask=m)
+    for n in ('aagun*', 'radartruck*', 'bunker'): m, x, y, z = L(n); p.put((104, 106, 78) if n != 'bunker' else (150, 148, 138), m, MATTE); p.camo([(78, 86, 62), (128, 118, 82)] if n != 'bunker' else [(136, 134, 122)], 1.0 if n == 'radartruck*' else 2.3, mask=m)
     m, x, y, z = L('aagun.barrel'); p.put((58, 60, 62), m*p.aa(-.3-z), METAL); m, x, y, z = L('bunker'); p.put(BLACK, m*p.aa(np.minimum(.16-np.abs(y-1.58), 1.6-np.abs(x)))*(z < -3.3), MATTE); door(p, m*(z > 3), x, 'z+', 0, 1.2, 2.0, leaves=1, col=(90, 92, 88), glass=False)
     m, x, y, z = L('radartruck'); p.put((30, 31, 33), m*(y < 1.09), MATTE); p.glass(np.minimum(.95-np.abs(x), .33-np.abs(y-2.05)), m*(z < -3.2), .03); p.glass(np.minimum(.45-np.abs(z+2.7), .32-np.abs(y-2.05)), m*(np.abs(x) > .9)*(z < -1.7), .03); p.put((250, 246, 226), m*(z < -3.3)*(y > 1.1)*p.aa(.10-np.hypot(np.abs(x)-.85, y-1.36)), GLASS); p.wheels((92, 94, 74))
     m, x, y, z = L('radartruck.dish'); p.put((120, 124, 110), m, MATTE); f = m*(np.abs(p.nz) > .8); lines(p, f*(np.abs(x) < 2.05), x, .35, .05, .4); lines(p, f, y, .325, .05, .4, 3.5)
@@ -144,7 +144,7 @@ def airfield():
         j = 'jetbridge'; c.spin(j, (0, 0, 0), [(0, .6), (1, .6), (3.2, .6)], 16); c.spin(j, (0, 3.2, 0), [(0, 2.1), (3.0, 2.1), (3.3, 1.6)], 20); a = j+'.arm'; c.block(a, (0, 3.5, -9), (2.3, 2.5, 15)); c.block(a, (0, 3.3, -18), (3.2, 2.9, 3.4)); b = j+'.legs'; [c.block(b, (s*1.1, .9, -14.5), (.25, 2.7, .3)) for s in (-1, 1)]; c.block(b, (0, .75, -14.5), (2.8, .35, .5)); [c.block(b, (s*1.1, .36, -14.5), (.12, .5, .16)) for s in (-1, 1)]
         [c.wheel(j+'.wheels', (s*1.1+k*.24, .40, -14.5), .40, .24, 18) for s in (-1, 1) for k in (-1, 1)]; [c.moves(q, hinge=[[0, 0, 0], [0, 1, 0]], control='spin', gain=1) for q in (a, b, j+'.wheels')]
     with c.item('fueltank', 3):
-        f = 'fueltank'; [c.spin(f, (0, 0, z), [(.6, 3.6), (5.4, 3.6), (6.1, 2.2), (6.3, .3)], 28) for z in (-4.4, 4.4)]; c.block(f+'.slab', (0, 0, 0), (9.5, .7, 18)); l = f+'.ladder'
+        f = 'fueltank'; [c.spin(f, (0, 0, z), [(.6, 3.6), (5.4, 3.6), (6.1, 2.2), (6.3, .3)], 28) for z in (-4.4, 4.4)]; [c.spin(f+'.band', (0, 0, z), [(3.55, 3.63), (4.25, 3.63)], 28) for z in (-4.4, 4.4)]; c.block(f+'.slab', (0, 0, 0), (9.5, .7, 18)); l = f+'.ladder'
         for z in (-4.4, 4.4): [c.rod(l, (3.82, .6, z+s*.24), (3.82, 6.2, z+s*.24), .035, 4) for s in (-1, 1)]; [c.rod(l, (3.82, y, z-.24), (3.82, y, z+.24), .022) for y in np.arange(1.0, 5.6, .36)]; [c.rod(l, (3.55, y, z+s*.24), (3.82, y, z+s*.24), .03) for y in (1.4, 3.2, 5.2) for s in (-1, 1)]
     with c.item('floodlight', 3, paint=2): f = 'floodlight'; c.bar(f, (0, 0, 0), (0, 16, 0), .22, .12, 10); c.block(f, (0, 15.6, -.15), (3.0, .25, .25)); [tilted(c, f+'.lamps', (x, 15.95, -.42), (.55, .55, .36), -.62) for x in (-1.2, -.4, .4, 1.2)]; [c.bar(f, (x, 15.75, -.15), (x, 15.95, -.40), .05, n=5) for x in (-1.2, -.4, .4, 1.2)]
     return c
@@ -159,7 +159,7 @@ def airfield_paint(p, L):
     m, x, y, z = L('terminal.sign'); p.put((24, 62, 92), m, MATTE); p.decal('ISLAND AIRPORT', -12, 12, 3.72, 5.58, WHITE, (m > 0) & (z > 0) & (p.nz > .8), x, y); p.decal('ISLAND AIRPORT', -12, 12, 7.72, 9.58, WHITE, (m > 0) & (z < 0) & (p.nz < -.8), x, y, True)
     m, x, y, z = L('jetbridge*'); p.put((206, 210, 212), m, MATTE); q = L('jetbridge')[0]; lines(p, q*(y > 3.25)*(np.abs(p.ny) < .5), np.arctan2(z, x)*2.1, 2.1*math.pi/9, .10, .12); p.put((232, 176, 44), q*p.aa(1-y)*(y < 1.02), MATTE); p.put((232, 176, 44), L('jetbridge.legs')[0], MATTE); q = L('jetbridge.arm')[0]; lines(p, q*(z > -16.4), z, .75, .09, .12)
     p.glass(np.minimum(.55-np.abs((z/2) % 1-.5)*2, .35-np.abs(y-5.0)), q*(np.abs(p.nx) > .8)*(z < -2)*(z > -16), .07); p.put((44, 46, 50), q*(z < -19.5)*(p.nz < -.8)*p.aa(np.minimum(1.35-np.abs(x), np.minimum(y-3.45, 5.95-y))), MATTE)
-    m, x, y, z = L('fueltank'); p.put((232, 234, 234), m); p.put((196, 44, 36), m*p.aa(.35-np.abs(y-3.9))); p.put(CONC, L('fueltank.slab')[0], MATTE); p.put((150, 154, 158), L('fueltank.ladder')[0], METAL); p.put((150, 154, 158), L('floodlight')[0], METAL); m = L('floodlight.lamps')[0]; p.put((92, 96, 100), m, METAL); p.put((255, 246, 214), m*(p.nz*math.cos(.62)+p.ny*math.sin(.62) < -.9), GLASS); p.wheels()
+    p.put((232, 234, 234), L('fueltank')[0]); p.put((196, 44, 36), L('fueltank.band')[0]); p.put(CONC, L('fueltank.slab')[0], MATTE); p.put((150, 154, 158), L('fueltank.ladder')[0], METAL); p.put((150, 154, 158), L('floodlight')[0], METAL); m = L('floodlight.lamps')[0]; p.put((92, 96, 100), m, METAL); p.put((255, 246, 214), m*(p.nz*math.cos(.62)+p.ny*math.sin(.62) < -.9), GLASS); p.wheels()
 
 # ------------------------------------------------------------------ vehicles
 def vehicles():
@@ -210,7 +210,7 @@ def harbour():
     with c.item('lighthouse', 3, light=[0, 24.6, 0], paint=1.4):
         l = 'lighthouse'; c.spin(l+'.rock', (0, -2, 0), [(0, 6), (2.2, 5.2), (2.6, 4.9)], 20); c.spin(l+'.rock', (5.7, -2, 0), [(0, 5.0), (2.0, 4.4), (2.45, 4.1)], 18); c.spin(l, (0, .5, 0), [(0, 3.3), (7, 2.75), (14, 2.3), (21.5, 2.0)], 24); c.spin(l+'.gallery', (0, 21.8, 0), [(0, 2.0), (.3, 3.0), (.6, 3.0)], 24); c.spin(l+'.lamp', (0, 22.4, 0), [(0, 1.55), (2.9, 1.55)], 12); c.spin(l+'.cap', (0, 25.3, 0), [(0, 2.0), (1.5, .7), (2.3, .12), (3.4, .05)], 16)
         h = l+'.house'; c.block(h, (5.2, .3, 0), (5.5, 2.9, 5), 1); c.prism(l+'.roof', [(-3, 3.2), (0, 5.2), (3, 3.2)], 2.4, 8.2, 1, 'x')
-    with c.item('buoy', 3, light=[0, 3.3, 0], paint=2.6): c.spin('buoy', (0, -.5, 0), [(0, .6), (.15, 1), (.9, 1), (1.05, .7)], 20); c.lattice('buoy', (0, .5, 0), 2.3, 1.1, .4, 2, .05); c.spin('buoy.lamp', (0, 2.8, 0), [(0, .28), (.5, .28), (.6, .1)], 14)
+    with c.item('buoy', 3, light=[0, 3.3, 0], paint=2.6): c.spin('buoy', (0, -.5, 0), [(0, .6), (.15, 1), (.9, 1), (1.05, .7)], 20); c.spin('buoy.band', (0, -.5, 0), [(.45, 1.012), (.75, 1.012)], 20); c.lattice('buoy', (0, .5, 0), 2.3, 1.1, .4, 2, .05); c.spin('buoy.lamp', (0, 2.8, 0), [(0, .28), (.5, .28), (.6, .1)], 14)
     return c
 def harbour_paint(p, L):
     wood = (146, 122, 94)
@@ -225,7 +225,7 @@ def harbour_paint(p, L):
     p.put(T, L('ferry.funnel')[0]); m, x, y, z = L('ferry.funnel'); p.put((40, 42, 46), m*p.aa(y-11.6)); m, x, y, z = L('fishingboat'); p.put((232, 234, 230), m); p.put((34, 104, 152), m*p.aa(1.0-y)*(np.abs(p.ny) < .95)); p.put((150, 52, 42), m*p.aa(-y)); p.put((158, 128, 92), m*(p.ny > .7), MATTE); m = L('fishingboat.house')[0]; p.put((232, 234, 230), m); walls(p, m, x, (0, -1.2, 2.1, 2.55), .95, .9, .22, .16, 2.28, 3.22, .1, frame=.05); p.put((196, 198, 196), L('fishingboat.rig')[0]); p.put((236, 126, 40), L('fishingboat.fishbox')[0], MATTE)
     m, x, y, z = L('sailboat'); p.put((246, 247, 246), m); p.put((26, 52, 104), m*p.aa(.12-np.abs(y-.62))*(np.abs(p.ny) < .8)); p.put((150, 52, 42), m*p.aa(-y)); p.put((176, 140, 98), m*(p.ny > .8)*(y < 1.2), MATTE); p.put((204, 206, 208), L('sailboat.rig')[0], METAL); s = L('sailboat.sails')[0]; p.put((248, 246, 238), s, MATTE); lines(p, s, y, 1.25, .035, .16); p.put((208, 52, 44), s*p.aa(.35-np.abs(y-8.2)), MATTE)
     m, x, y, z = L('lighthouse'); p.put((240, 240, 236), m, MATTE); bands(p, m, (198, 44, 38), y, 7.0, 3.5, 1.75); p.put(CONC, L('lighthouse.rock')[0], MATTE); p.put((40, 44, 48), L('lighthouse.gallery')[0]); m = L('lighthouse.lamp')[0]; p.put((60, 62, 66), m); u, w_ = facet(x, z, 12); p.put(WARM, m*p.aa(np.minimum(w_-.07-np.abs(u), 1.25-np.abs(y-23.85)))*(np.abs(p.ny) < .5), GLASS); p.put((198, 44, 38), L('lighthouse.cap')[0]); p.put((158, 74, 52), L('lighthouse.roof')[0], MATTE)
-    m, x, y, z = L('lighthouse.house'); p.put((240, 240, 236), m, MATTE); walls(p, m*(x > 3.4), x, (5.2, 0, 5.5, 5), 1.7, 2.4, .75, 1.2, .7, 3.1, .3, frame=.1, doors=[('z+', 6.0, 1.0, 2.1, .46, 1, (120, 52, 40))]); m, x, y, z = L('buoy'); p.put((206, 46, 38), m); p.put(WHITE, m*p.aa(.15-np.abs(y-.1))); p.put((255, 210, 90), L('buoy.lamp')[0], GLASS)
+    m, x, y, z = L('lighthouse.house'); p.put((240, 240, 236), m, MATTE); walls(p, m*(x > 3.4), x, (5.2, 0, 5.5, 5), 1.7, 2.4, .75, 1.2, .7, 3.1, .3, frame=.1, doors=[('z+', 6.0, 1.0, 2.1, .46, 1, (120, 52, 40))]); m, x, y, z = L('buoy'); p.put((206, 46, 38), m); p.put(WHITE, L('buoy.band')[0]); p.put((255, 210, 90), L('buoy.lamp')[0], GLASS)
 
 # ------------------------------------------------------------------ city and town
 def city():
@@ -255,10 +255,10 @@ def town():
         for i in range(1, 10):
             for x in (-10, 0, 10):
                 for s in (-1, 1): c.loft([(r+[x, 0, 0])*[1, 1, s] for r in (q(2.2, 6.8, 8.4, 3.2*i-.12), q(2.2, 6.8, 8.4, 3.2*i+1.0), q(2.1, 6.9, 8.3, 3.2*i+1.0), q(2.1, 6.9, 8.3, 3.2*i+.04))], f+'.balconies')      # open at the top, floor level with the room behind
-    with c.item('townhall', 6):
+    with c.item('townhall', 14):
         t = 'townhall'; c.block(t, (0, 0, 0), (40, 14, 20)); c.prism(t+'.roof', [(-10.6, 14), (0, 19), (10.6, 14)], -20.6, 20.6, 1, 'x'); c.block(t+'.tower', (0, 13, 0), (8.5, 19, 8.5)); c.spin(t+'.spire', (0, 32, 0), [(0, 6.3), (13, .2)], 4, turn=math.pi/4)
         [c.spin(t+'.portico', (x, 0, 12.6), [(0, 1.0), (.3, 1.0), (.35, .75), (6.1, .62), (6.4, .9)], 14) for x in (-15, -9, -3, 3, 9, 15)]; c.block(t+'.portico', (0, 6.4, 11.5), (34, 1.0, 4)); c.block(t+'.portico', (0, 0, 11.9), (36, .25, 4.2))
-    with c.item('stadium', 6, paint=.75):
+    with c.item('stadium', 14, paint=.75):
         n = 56; q = np.arange(n)/n*2*np.pi; R = lambda a, b, y, e: np.stack([np.sign(np.cos(q))*np.abs(np.cos(q))**(2/e)*a, np.full(n, y), np.sign(np.sin(q))*np.abs(np.sin(q))**(2/e)*b], 1)
         c.loft([R(82, 63, 0, 2.8), R(86, 67, 14, 2.8), R(84, 65, 21, 2.8), R(72, 53, 22, 3.2), R(73, 54, 20, 3.2), R(80, 61, 17, 3), R(61.5, 43, 1.4, 6), R(59.5, 41, .4, 6)], 'stadium')      # round a pitch of 105 by 68 m
     with c.item('warehouse', 6): [c.prism('warehouse', [(-9+18*i-9, 0), (-9+18*i-9, 8), (18*i-9, 11), (18*i, 8), (18*i, 0)], -20, 20, 1) for i in (0, 1)]
@@ -315,7 +315,7 @@ def landmarks_paint(p, L):
     p.put((168, 190, 200), L('watertower')[0]); m, x, y, z = L('watertower.tank'); p.put(WHITE, m); p.put((36, 104, 142), m*p.aa(.8-np.abs(y-24))); m, x, y, z = L('temple*'); p.put((214, 200, 170), m, MATTE); p.camo([(194, 178, 146), (172, 164, 132)], 3.1, mask=m); m, x, y, z = L('temple'); lines(p, m*(y > 1.55)*(np.abs(p.ny) < .6), y, .95, .07, .14); m, x, y, z = L('temple.fallen'); lines(p, m, (x+3)*.905+(z-4)*.424, 1.2, .07, .14)
     m, x, y, z = L('racepylon'); p.put(WHITE, m, MATTE); bands(p, m, (226, 46, 40), y, 6.6, 3.3, 1.65); p.put((40, 120, 200), L('racegate*')[0], MATTE); m, x, y, z = L('racegate'); a = np.arctan2(y-11, x); p.put(WHITE, m*p.aa(np.sin(a*14)*9/14), MATTE)
     p.put((178, 62, 44), L('bridge')[0], MATTE); p.put(CONC, L('bridge.feet')[0], MATTE); m, x, y, z = L('bridge.deck'); p.put((170, 168, 162), m, MATTE); rd = m*(p.ny > .8); p.put((58, 60, 62), rd*p.aa(5.9-np.abs(x)), MATTE); p.put(WHITE, rd*p.aa(np.minimum(.11-np.abs(x), 1.5-np.abs((z/6) % 1-.5)*6)), MATTE); p.put(WHITE, rd*p.aa(.10-np.abs(np.abs(x)-5.3)), MATTE)
-    wood = (134, 92, 58); m, x, y, z = L('hut'); p.put(wood, m, MATTE); lines(p, m*(np.abs(p.ny) < .4), y, .30, .035, .35, .6); walls(p, m, x, (0, 0, 9, 6), 2.8, 2.2, 1.6, 1.15, 1.2, 3.4, .3, frame=.1, fc=(226, 222, 210), doors=[('z+', 0, 1.0, 2.7, .6, 1, (72, 50, 34), False)]); m, x, y, z = L('hut.roof'); p.put((88, 96, 88), m, MATTE); lines(p, m*(p.ny > .3), y, .34, .05, .25); m, x, y, z = L('hut.porch'); p.put((118, 84, 56), m, MATTE); lines(p, m*(p.ny > .8), x, .30, .03, .35); p.put((126, 122, 116), L('hut.chimney')[0], MATTE)
+    wood = (134, 92, 58); m, x, y, z = L('hut'); p.put(wood, m, MATTE); lines(p, m*(np.abs(p.ny) < .4), y, .30, .035, .35, .6); walls(p, m, x, (0, 0, 9, 6), 2.8, 2.2, 1.6, 1.15, 1.2, 3.4, .3, frame=.1, fc=(226, 222, 210), doors=[('z+', 0, 1.0, 2.7, .6, 1, (72, 50, 34), False)]); m, x, y, z = L('hut.roof'); p.put((88, 96, 88), m, MATTE); g = m*(np.abs(p.nx) > .7); p.put(wood, g, MATTE); lines(p, g, y, .30, .035, .35, .6); lines(p, m*(p.ny > .3), y, .34, .05, .25); m, x, y, z = L('hut.porch'); p.put((118, 84, 56), m, MATTE); lines(p, m*(p.ny > .8), x, .30, .03, .35); p.put((126, 122, 116), L('hut.chimney')[0], MATTE)
 
 def wrap(f):
     def paint(b, M, out, v, off):

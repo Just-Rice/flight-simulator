@@ -67,7 +67,7 @@ Metres, x right, y up, z back, origin near the centre of gravity. Scenery stands
 | `props`, `rotors`, `wheels`, `floats`, `lights`, `guns`, `hardpoints`, `exhaust` | Positions |
 | `points` | Collision points |
 | `views` | Where the chase, cockpit, wing, tail and belly cameras go |
-| `hide` | Parts to leave out when looking from the cockpit. The skin round the cockpit is split off for this as `noseC`, `cabinC` and `wingC`, and `nose_in` is the wall that closes the nose behind it |
+| `hide` | Parts to leave out when looking from the cockpit. The skin round the cockpit is split off for this as `noseC`, `cabinC` and `wingC`, and `nose_in` is the wall that closes the nose behind it (open cockpits have none) |
 | `optional` | Parts only the armed version shows |
 | `hooks` | Glider tow points: `belly` for the truck and winch, `nose` for an aerotow |
 | `specs` | Target weights, speeds and power for tuning the flight model. Not tested in flight |

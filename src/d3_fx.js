@@ -314,6 +314,11 @@ class Wreck{
       else { const n=pu<pv?[Math.sign(u)*s.c,0,Math.sign(u)*s.s]:[-Math.sign(v)*s.s,0,Math.sign(v)*s.c]; const vn=dot(b.v,n); b.p=add(b.p,mul(n,Math.min(pu,pv))); if(vn<0) b.v=sub(b.v,mul(n,1.35*vn)); }
     }
     if(touching && len(b.v)<.7 && len(b.w)<.9) b.rest+=dt; else b.rest=0;
+    // nothing stays standing on its end: a wing on its tip, say, topples over onto its broad side
+    if(touching && (b.toppled||0)<6 && len(b.v)<2.5 && len(b.w)<1.5){
+      const R=[qRot(b.q,[1,0,0]),qRot(b.q,[0,1,0]),qRot(b.q,[0,0,1])], k=[0,1,2].reduce((m,i)=>Math.abs(R[i][1])>Math.abs(R[m][1])?i:m), [i]=[0,1,2].filter(i=>i!==k).sort((p,q)=>b.e[p]-b.e[q]), low=b.e[i], tall=b.e[k];
+      if(tall>low*1.3){ const a=cross(mul(R[i],R[i][1]<0?-1:1),[0,1,0]); b.w=add(b.w,mul(a,dt*(1.5+15*low/(b.inertia+low*low+tall*tall)))); b.toppled=(b.toppled||0)+dt; b.rest=0; }
+    }
     if(b.rest>.45) b.asleep=true;
   }
 

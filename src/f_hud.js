@@ -131,7 +131,7 @@ function coaching(ias,agl,ap){
   }
   if(!S.onGround && agl<160 && (S.out||S.thr<.3) && S.vel[1]<-.5 && overSea(S) && game.mode!=='crash') return c('Emergency water landing',S.def.retract&&!S.gearUp&&rules.handling!=='level'?'Wheels up':agl<25?'Nose a little up, gently down':'Wings level, slow to '+Math.round(kn.liftOff*1.1)+' knots',S.def.retract&&!S.gearUp&&rules.handling!=='level'?t?'':hint(['L'],'wheels'):FLY,'Come down as softly as on a runway. Hold it just above the water until it stops flying.');
   if(S.out && !S.onGround) return c(S.out==='fuel'?'Out of fuel':'Engine failure','Glide at '+kn.approach+' knots and land',FLY,'Pick a runway or a flat field now, and do not pull up to stretch the glide.');
-  const sick=S.dead&&!S.onGround?S.dead.indexOf(0):-1, good=sick<0?'':SIDES[1-sick].toLowerCase(), far=!ap||ap.dist>1800;
+  const sick=S.dead&&!S.onGround&&!S.broken?S.dead.indexOf(0):-1, good=sick<0?'':SIDES[1-sick].toLowerCase(), far=!ap||ap.dist>1800;
   if(sick>=0&&!(S.thr<.35)&&far&&(S.time<14||Math.abs(S.slip)>.07)) return c(SIDES[sick]+' engine is out',t?'Hold RUD '+(sick?'◀':'▶')+' to fly straight':'Hold '+good+' rudder to fly straight',t?'':hint([sick?'A':'D'],'hold'),'The working engine pushes the nose round. The more power, the more rudder.');
   if(S.def.retract&&S.gearUp&&rules.handling!=='level'&&ap&&ap.dist<2600) return c('Landing · '+km(Math.max(ap.dist,0))+' to go','Wheels down',t?'':hint(['L'],'wheels'),'They take four seconds.');
   if(S.def.retract&&!S.gearUp&&rules.handling!=='level'&&!S.onGround&&!ap&&!toLand()&&agl>40&&S.vel[1]>1&&game.mode!=='crash') return c('Airborne','Wheels up',t?'':hint(['L'],'wheels'),'The plane is faster without them in the wind.');

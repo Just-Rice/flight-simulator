@@ -42,7 +42,7 @@ function facadeAtlas(){
 class Mesh{
   constructor(){ this.d=[]; this.n=0; }
   v(p,nr,uv,c){ this.d.push(p[0],p[1],p[2],nr[0],nr[1],nr[2],uv[0],uv[1],c[0],c[1],c[2]); this.n++; }
-  tri(a,b,c,col,ua=[.95,.95],ub=ua,uc=ua){ const n=norm(cross(sub(b,a),sub(c,a))); this.v(a,n,ua,col); this.v(b,n,ub,col); this.v(c,n,uc,col); }
+  tri(a,b,c,col,ua=[.98,.98],ub=ua,uc=ua){ const n=norm(cross(sub(b,a),sub(c,a))); this.v(a,n,ua,col); this.v(b,n,ub,col); this.v(c,n,uc,col); }
   // quad a,b,c,d anticlockwise; uv rect in atlas units [u0,v0,u1,v1] with a bottom-left
   quad(a,b,c,d,col,r){ const u=r?[[r[0],r[3]],[r[2],r[3]],[r[2],r[1]],[r[0],r[1]]]:[[.98,.98],[.98,.98],[.98,.98],[.98,.98]];
     this.tri(a,b,c,col,u[0],u[1],u[2]); this.tri(a,c,d,col,u[0],u[2],u[3]); }
@@ -59,6 +59,11 @@ class Mesh{
     for(let i=0;i<seg;i++){ const a=i/seg*6.2832,b=(i+1)/seg*6.2832, p=(t,r,yy)=>[x+Math.cos(t)*r,yy,z-Math.sin(t)*r];
       this.quad(p(a,r0,y),p(b,r0,y),p(b,r1,y+h),p(a,r1,y+h),col);
       this.tri([x,y+h,z],p(a,r1,y+h),p(b,r1,y+h),col); }
+  }
+  // a round bar from a to b in any direction, closed at the ends unless open
+  rod(a,b,r0,r1,col,seg=10,open=false){
+    const d=norm(sub(b,a)), u=norm(cross(d,Math.abs(d[1])<.9?[0,1,0]:[1,0,0])), w=cross(d,u), p=(c,k,r)=>{ const t=k/seg*6.2832; return add(c,add(mul(u,Math.cos(t)*r),mul(w,Math.sin(t)*r))); };
+    for(let i=0;i<seg;i++){ this.quad(p(a,i,r0),p(a,i+1,r0),p(b,i+1,r1),p(b,i,r1),col); if(!open){ this.tri(a,p(a,i+1,r0),p(a,i,r0),col); this.tri(b,p(b,i,r1),p(b,i+1,r1),col); } }
   }
 }
 
@@ -311,7 +316,8 @@ const BUILD={
       const p=k=>[cz+Math.cos(k/seg*Math.PI)*R, base+Math.sin(k/seg*Math.PI)*R*.42];
       const [za,ya]=p(i), [zb,yb]=p(i+1);
       m.quad([x0,ya,za],[x1,ya,za],[x1,yb,zb],[x0,yb,zb],o.roof,METAL);
-      m.tri([x0,base,cz],[x0,ya,za],[x0,yb,zb],col); m.tri([x1,base,cz],[x1,yb,zb],[x1,ya,za],col);
+      const uv=(z,y)=>[METAL[0]+(z-cz+R)/span*(METAL[2]-METAL[0]),METAL[1]+(y-e)/(R*.42+4.5)*(METAL[3]-METAL[1])];      // the same sheet metal as the walls below
+      for(const [x,w] of [[x0,1],[x1,-1]]) m.tri([x,base,cz],[x,ya,za],[x,yb,zb],col,uv(cz,base),uv(cz+(za-cz)*w,ya),uv(cz+(zb-cz)*w,yb));
     }
     for(let k=-2;k<=2;k++) m.quad([x0-.12,e,cz+k*span*.17-span*.08],[x0-.12,e,cz+k*span*.17+span*.075],[x0-.12,e+4.2,cz+k*span*.17+span*.075],[x0-.12,e+4.2,cz+k*span*.17-span*.08],[.30,.36,.45],METAL);
     addSolid(cx,cz,0,len/2,R,base+R*.42,null,0);
@@ -319,13 +325,21 @@ const BUILD={
   tower(m,x,e,z){
     m.cyl(x,e,z,4.2,3.4,22,[.90,.89,.85],10); m.cyl(x,e+22,z,6,6.2,.8,[.55,.55,.55],10);
     m.cyl(x,e+22.8,z,5,5.9,3.4,[.10,.20,.28],10); m.cyl(x,e+26.2,z,6.6,5.4,1,[.72,.16,.13],10); m.cyl(x,e+27.2,z,.12,.08,5,[.3,.3,.3],6);
-    for(let i=0;i<10;i++){ const a=i/10*6.283; m.box(x+Math.cos(a)*5.5,e+24.5,z+Math.sin(a)*5.5,.18,3.4,.18,[.85,.85,.85]); }
+    for(let i=0;i<10;i++){ const c=Math.cos(i/10*6.2832), s=Math.sin(i/10*6.2832); m.rod([x+c*5,e+22.8,z+s*5],[x+c*5.9,e+26.2,z+s*5.9],.12,.12,[.85,.85,.85],6); }      // the posts lean out with the glass
     addSolid(x,z,0,6,6,e+30,null,0);
   },
   terminal(m,x,e,z){ m.box(x,e+2.5,z,16,5,34,[.92,.90,.84],WALL,[.45,.2,.16]); m.box(x,e+5.3,z,18,.6,36,[.55,.20,.16]); addSolid(x,z,0,8,17,e+6,null,0); },
   tank(m,x,e,z){ m.cyl(x,e,z,3.2,3.2,4.5,[.93,.93,.95],14); addSolid(x,z,0,3.2,3.2,e+4.5,null,0); },
   truck(m,x,e,z){
-    m.box(x,e+1.3,z,2.6,1.6,6,[.85,.72,.15]); m.box(x,e+1.5,z-4.4,2.6,2,2,[.88,.88,.9]); for(const u of [-1.3,1.3]) for(const v of [-4.4,-2,2]) m.box(x+u,e+.5,z+v,.5,1,1,[.05,.05,.05]);
+    const paint=[.85,.72,.15], white=[.88,.88,.9], dark=[.09,.09,.1], G=[.92,.91,.96,.96];
+    m.box(x,e+.72,z-1.1,1.5,.3,8.4,dark); m.box(x,e+1.06,z+.05,2.3,.42,6.1,[.3,.3,.32]);
+    m.rod([x,e+1.95,z-2.9],[x,e+1.95,z+2.9],1.05,1.05,paint,18); for(const v of [-2.9,0,2.9]) m.rod([x,e+1.95,z+v-.07],[x,e+1.95,z+v+.07],1.1,1.1,white,18); m.rod([x,e+2.9,z],[x,e+3.12,z],.3,.3,dark);
+    m.box(x,e+1.15,z-4.25,2.4,1.1,2.1,white); const f=[-5.3,-4.85,-3.2], c=(s,y,v)=>[x+s*(y>2?1.08:1.2),e+y,z+v];      // the cab: a box with a raked windscreen on top
+    m.quad(c(1,1.7,f[0]),c(-1,1.7,f[0]),c(-1,2.6,f[1]),c(1,2.6,f[1]),white); m.quad(c(-1,1.7,f[2]),c(1,1.7,f[2]),c(1,2.6,f[2]),c(-1,2.6,f[2]),white); m.quad(c(-1,2.6,f[2]),c(1,2.6,f[2]),c(1,2.6,f[1]),c(-1,2.6,f[1]),white);
+    const on=(a,b,u)=>a.map((k,i)=>k+(b[i]-k)*u), pane=(a,b,d,g,out)=>{ const q=(u,v)=>add(on(on(a,b,u),on(g,d,u),v),mul(out,.015)); m.quad(q(.08,.12),q(.92,.12),q(.92,.86),q(.08,.86),[.5,.6,.7],G); };
+    pane(c(1,1.7,f[0]),c(-1,1.7,f[0]),c(-1,2.6,f[1]),c(1,2.6,f[1]),[0,.45,-.9]);
+    for(const s of [-1,1]){ m.quad(c(s,1.7,f[0]),c(s,1.7,f[2]),c(s,2.6,f[2]),c(s,2.6,f[1]),white); pane(c(s,1.7,f[0]+.1),c(s,1.7,f[2]-.5),c(s,2.6,f[2]-.5),c(s,2.6,f[1]+.1),[s,.13,0]); m.box(x+s*.85,e+.95,z-5.32,.34,.2,.06,[.95,.93,.8]); }
+    for(const s of [-1,1]) for(const v of [-4.3,-1.4,1.9]){ m.rod([x+s*.86,e+.5,z+v],[x+s*1.26,e+.5,z+v],.5,.5,[.05,.05,.05],16); m.rod([x+s*1.2,e+.5,z+v],[x+s*1.28,e+.5,z+v],.25,.2,[.7,.7,.72],10); }
     addSolid(x,z-1.2,0,1.35,4.2,e+2.5,null,0).what='truck';
   },
   windsock(m,x,e,z){
@@ -345,6 +359,8 @@ const BUILD={
   },
   hut(m,x,e,z){ m.box(x,e+2.5,z,22,5,14,[.82,.80,.74],WALL); m.box(x,e+5.4,z,24,.8,16,[.45,.25,.18]); addSolid(x,z,0,11,7,e+6,null,0); },
   lighthouse(m,x,y,z){
+    let low=y; for(let i=0;i<16;i++) low=Math.min(low,terrainHeight(x+Math.cos(i*.3927)*5.6,z+Math.sin(i*.3927)*5.6));
+    m.cyl(x,low-1,z,5.5,5.3,y+.35-low+1,[.46,.44,.41],14);      // it stands on a slope: the stone foot goes down to the lowest ground around it
     for(let i=0;i<5;i++) m.cyl(x,y-1+i*7,z,4.6-i*.4,4.2-i*.4,7,i%2?[.75,.10,.08]:[.95,.95,.93],14);
     m.cyl(x,y+34,z,3,3,.6,[.2,.2,.22],14); m.cyl(x,y+34.6,z,1.8,1.8,2.6,[.95,.85,.45],10); m.cyl(x,y+37.2,z,2.4,.2,2,[.2,.2,.22],10);
     addSolid(x,z,0,5,5,y+40,null,0); Scene.beams.push([x,y+36,z]);
@@ -357,7 +373,7 @@ function buildFixtures(){
     let [x,z]=l.near; while(terrainHeight(x,z)<6 && Math.hypot(x,z)>100){ x*=.985; z*=.985; }      // on the coast: step inland until it is dry
     BUILD[l.type](m,x,terrainHeight(x,z),z,l);
   }
-  const sock=new Mesh(); for(let i=0;i<5;i++) sock.cyl(i*.75,-i*.09,0,.5-i*.06,.45-i*.06,.45,i%2?[.95,.95,.95]:[1,.35,.05],8);
+  const sock=new Mesh(), at=i=>[.1+i*.7,-i*i*.03,0]; for(let i=0;i<5;i++) sock.rod(at(i),at(i+1),.5-i*.055,.445-i*.055,i%2?[.95,.95,.95]:[1,.35,.05],12,true);      // one cloth tube, wide open at the pole
   Scene.socks.o=instanced(sock,new Float32Array(16*Scene.socks.at.length),true); turnSocks();
   const d=new Float32Array(16); affine(d,0,0,0,0,0);
   return instanced(m,d);

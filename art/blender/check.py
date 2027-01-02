@@ -12,7 +12,9 @@ for f in sorted(glob.glob(ROOT+'/assets/aircraft/*.json')+glob.glob(ROOT+'/asset
         if i.max() >= L['nv']: say(f'lod {n} index out of range')
         if sum(c for _, c in L['ranges'].values()) != L['nt']*3: say(f'lod {n} ranges do not cover the mesh')
         for k, (s, c) in L['ranges'].items():
-            if c == 0: say(f'lod {n} part {k} is empty'); continue
+            if c == 0:
+                if n == 0 or '/aircraft/' in f: say(f'lod {n} part {k} is empty')          # thin parts of a prop, such as railings, are left out further off
+                continue
             if not (v[i[s:s+c], 3] == names.index(k)).all(): say(f'lod {n} part {k} holds other triangles')
         nl = np.linalg.norm(np.frombuffer(raw, 'i1', L['nv']*16, o).reshape(-1, 16)[:, 8:11]/127., axis=1)
         if (np.abs(nl-1) > .05).mean() > .002: say(f'lod {n} {int((np.abs(nl-1) > .05).sum())} bad normals')

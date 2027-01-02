@@ -77,11 +77,11 @@ class Craft:
         self.loft(rows, part, partfn=(lambda i, k: 'nose_in' if mouth and i == 0 else partfn(zs[max(i-2, 0) if mouth else i], k)) if partfn else (lambda i, k: part+'_in' if i == 0 else part) if mouth else None); return f
     def fuselage(self, st, cut, n=56, step=.14, jag=.10, mouth=None, pit=None):
         """splits into nose, cabin and tail along ragged lines so a crash tears it believably.
-        pit=(z0, z1, half width): the skin over an open cockpit becomes noseC or cabinC, which the cockpit view hides.
-        With no half width it is a closed cabin, and the skin all round it does."""
+        pit=(z0, z1): the skin round the cabin becomes noseC or cabinC, which the cockpit view hides, and a wall closes the nose.
+        pit=(z0, z1, 'open') is for a cockpit model with its own front wall."""
         r = np.random.default_rng(2); j = [r.uniform(-jag, jag, n//2).repeat(2) for _ in cut]
         name = lambda z, k: 'nose' if z < cut[0]+j[0][k] else 'cabin' if z < cut[1]+j[1][k] else 'tail'; part = name
-        if pit: q = self.stations(st, step)[1]; w, lo, hi, e = (float(f((pit[0]+pit[1])/2)) for f in q[:4]); r = superring(n, w, lo, hi, e); m = (r+np.roll(r, -1, 0))/2; over = (np.abs(m[:, 0]) < pit[2]) & (m[:, 1] > (lo+hi)/2) if len(pit) > 2 else np.ones(n, bool); part = lambda z, k: name(z, k)+('C' if over[k] and pit[0]-1e-6 < z < pit[1]-1e-6 and name(z, k) != 'tail' else '')
+        if pit: part = lambda z, k: name(z, k)+('C' if pit[0]-1e-6 < z < pit[1]-1e-6 and name(z, k) != 'tail' else '')
         self.fus = self.body(None, st, n, step, partfn=part, mouth=mouth, at=[a for a in pit[:2] if st[0][0] < a < st[-1][0]] if pit else ())
         if pit and len(pit) < 3: self.bulkhead(pit[0])
         return self.fus
@@ -130,36 +130,54 @@ class Craft:
     # ---------------------------------------------------------------- flying surfaces
     def surface(self, part, st, sd=1, axis='x', off=0., surfs=(), tip=.25, sub=.45, n=13, stub=False, root=None):
         """st rows: span, leading edge z, chord, height, thickness, camber. axis 'x' wing, 'y' fin.
-        surfs: dicts name, a, b, f (chord fraction of the hinge), control, gain. Every section uses the same outline points, so joins
-        don't crack. stub: the piece inboard of the first surface stops at the hinge ('both': the outer end too). root: also build a centre part out to there."""
+        surfs: dicts name, a, b, f (chord fraction of the hinge), control, gain. The sections share their points where they meet, so the
+        skin is one piece. stub: the piece inboard of the first surface stops at the hinge ('both': the outer end too).
+        root: also build a centre part out to there. Each side is closed there by a lid set a few millimetres in, clear of the skin."""
         st = np.array(st, float); g = lambda s, i: float(np.interp(s, st[:, 0], st[:, i])); s0, s1 = st[0, 0], st[-1, 0]; surfs = [dict(f) for f in sorted(surfs, key=lambda f: f['a'])]; G = .003
         for p, q in zip(surfs[:-1], surfs[1:]):
             if q['a']-p['b'] < .3: p['b'] = q['a']-2*G        # neighbours meet, so no finger of wing is left between them
         ts = max(s1-tip, surfs[-1]['b']+G if surfs else s0) if tip else s1; tip = s1-ts
         cuts = sorted({f['f'] for f in surfs}); X = np.unique(np.round(np.concatenate([chord(0, 1, n)] if not cuts else [chord(0, cuts[0], n), *([a, b] for a, b in zip(cuts[:-1], cuts[1:])), cuts[-1]+(1-cuts[-1])*np.array([0, .3, .65, 1])]), 6))
-        def ring(s, c0, c1, sd=sd):
+        def ring(s, c0, c1, sd=sd, thin=1., lip=0.):
             k = math.sqrt(max(0., 1-((s-ts)/(tip*1.005))**2)) if tip and s > ts else 1.
             le, ch, h, t, m = (g(abs(s) if root else s, i) for i in range(1, 6)); x = X[(X >= c0-1e-9) & (X <= c1+1e-9)]; x = x if abs(x[0]-c0) < 1e-6 else np.r_[c0, x]
-            p = foil(0, 0, max(t*k, .006), m*k, x=x); u = p[:, 0]
+            p = foil(0, 0, max(t*k, .006)*thin, m*k, x=x)
+            if lip: q = foil(0, 0, max(t*k, .006)*thin*.4, m*k, x=[c0-lip, c0]); p = np.concatenate([q[:1], p, q[-1:]])
+            u = p[:, 0]
             if k < 1: u = .5+(u-.5)*(.72+.28*k)
             z, q = le+u*ch, p[:, 1]*ch; o = np.full(len(p), s)
             return np.stack([sd*o, h+q, z], 1) if axis == 'x' else np.stack([off+q, o, z], 1)
-        def run(name, a, b, c0, c1, end=False):
+        def spans(a, b):
             k = sorted({a, b, *(x for x in st[:, 0] if a < x < b)}); ss = [a]
             for p, q in zip(k[:-1], k[1:]): ss += list(np.linspace(p, q, max(2, int(math.ceil((q-p)/sub))+1))[1:])
-            if end and tip: ss += list(ts+tip*np.sin(np.linspace(.2, 1.53, 6)))
-            self.loft([ring(s, c0, c1) for s in ss], name)
-        if root and sd > 0: self.loft([ring(s, 0, 1, 1) for s in np.linspace(-root, root, 7)], part[:-1]+'C')
-        cur = root or s0
+            return ss
+        def lid(name, s, way, c1=1, sd=sd):
+            thin = max(.4, 1-.008/max(g(s, 4)*g(s, 2), .012)); q = []
+            for d in (.002, .004): r = ring(s-way*d, 0, c1, sd, thin=thin); m = (r[:, 2].min()+r[:, 2].max())/2; r[:, 2] = m+(r[:, 2]-m)*.99; q.append(r)
+            self.loft(q, name)
+        if root and sd > 0: self.loft([ring(s, 0, 1, 1) for s in np.linspace(-root, root, 7)], part[:-1]+'C', cap0=False, cap1=False); [lid(part[:-1]+'C', w*root, w, sd=1) for w in (-1, 1)]
+        cur = root or s0; still = []                                     # the fixed pieces: from, to, how far back
         for f in surfs:
-            if f['a']-G > cur+.004: run(part, cur, f['a']-G, 0, f['f'] if stub and cur == (root or s0) else 1)
-            run(part, max(f['a']-G, root or s0), f['b']+G, 0, f['f']); run(f['name'], f['a'], f['b'], f['f']+.003, 1)
+            if f['a']-G > cur+.004: still.append((cur, f['a']-G, f['f'] if stub and not still else 1)); cur = f['a']-G
+            still.append((cur, f['b']+G, f['f'])); cur = f['b']+G
+            self.loft([ring(f['a']-2.4*G, f['f']+.003, 1, thin=.6, lip=.012), *(ring(s, f['f']+.003, 1, lip=.012) for s in spans(f['a'], f['b'])), ring(f['b']+2.4*G, f['f']+.003, 1, thin=.6, lip=.012)], f['name'])      # thin lips reach into the wing all round, so no daylight shows through the gaps
             P = []
             for s in (f['a'], f['b']):
                 z = g(s, 1)+f['f']*g(s, 2); h = g(s, 3)+g(s, 5)*4*f['f']*(1-f['f'])*g(s, 2); P.append([sd*s, h, z] if axis == 'x' else [off, s, z])
             if axis == 'x' and sd < 0: P = P[::-1]
-            self.moves(f['name'], hinge=[[round(v, 4) for v in p] for p in P], control=f['control'], gain=f['gain']); cur = f['b']+G
-        if ts > cur+.004 or tip: run(part, cur, max(ts, cur), 0, surfs[-1]['f'] if stub == 'both' else 1, True)
+            self.moves(f['name'], hinge=[[round(v, 4) for v in p] for p in P], control=f['control'], gain=f['gain'])
+        if ts > cur+.004 or tip: still.append((cur, max(ts, cur), surfs[-1]['f'] if stub == 'both' else 1))
+        f0, ends = len(self.F), []
+        for i, (a, b, c1) in enumerate(still):
+            last = i == len(still)-1; ss = spans(a, b)+(list(ts+tip*np.sin(np.linspace(.2, 1.53, 6))) if last and tip else []); rows = [ring(s, 0, c1) for s in ss]; v, n = len(self.V), len(rows[0])
+            self.loft(rows, part, cap0=not i and not root, cap1=last); ends.append((range(v, v+n), range(len(self.V)-n, len(self.V))))
+        same = {}
+        for (_, p), (q, _) in zip(ends[:-1], ends[1:]):
+            at = {self.V[i]: i for i in p}; same.update({j: at[self.V[j]] for j in q if self.V[j] in at})
+            long, short = (q, p) if len(q) > len(p) else (p, q); has = {self.V[i] for i in short}; n = len(long); free = [k for k in range(n) if self.V[long[k]] not in has]
+            if free: self.F.append(tuple(long[k % n] for k in range(free[0]-1, free[-1]+2))); self.FP.append(self.pid(part))          # the wall at the end of the flap's bay
+        self.F[f0:] = [tuple(same.get(i, i) for i in f) for f in self.F[f0:]]
+        if root: lid(part, root, -1, still[0][2])
         self.last = g
     def wings(self, part, st, ail=None, flap=None, both=True, suffix='', **k):
         for sd, s in ((-1, 'L'), (1, 'R')):

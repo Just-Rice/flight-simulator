@@ -4,8 +4,8 @@ from windows import *
 import os, sys; sys.path.insert(0,'.')
 B=np.load('assets/plane_bake.npz'); pos,nor,part,ao=B['pos'],B['nor'],B['part'],B['ao']
 R=pos.shape[0]; x,y,z=pos[...,0],pos[...,1],pos[...,2]; ax=np.abs(x)
-P=['nose','cabin','tail','wingL','wingR','ailL','ailR','flapL','flapR','stab','elev','fin','rud','gearN','gearL','gearR','prop','strutL','strutR']; ID={n:i for i,n in enumerate(P)}
-is_=lambda *n:np.isin(part,[ID[i] for i in n])
+P=['nose','cabin','tail','wingL','wingR','ailL','ailR','flapL','flapR','stab','elev','fin','rud','gearN','gearL','gearR','prop','strutL','strutR','cabinC','nose_in']; ID={n:i for i,n in enumerate(P)}
+is_=lambda *n:np.isin(part,[ID[i] for i in n]+[ID['cabinC']]*('cabin' in n))      # the skin round the cabin comes in two parts
 WHITE=np.array([238,240,242.]);RED=np.array([186,24,26.]);NAVY=np.array([22,36,72.]);BLACK=np.array([24,25,27.]);METAL=np.array([178,182,188.]);GLASS=np.array([16,24,30.])
 C=np.broadcast_to(WHITE,pos.shape).copy(); M=np.full((R,R),255.)   # material: 255 paint, 190 metal, 130 glass, 215 rubber/matte
 aa=lambda d,w=.004:np.clip(d/w+.5,0,1)
@@ -63,6 +63,7 @@ g=win(z,y); cab=is_('nose','cabin','tail')*(z>-1.3)*(z<1.6)
 frame=cab*aa(g+.028); put(np.array([206,208,212.]),frame*(1-aa(g))*(.9)); ln(g+.028,cab,.004)
 put(GLASS,cab*aa(g),130); put(np.array([44,60,70.]),cab*aa(g)*np.clip((y-.62)*1.6,0,.6)*(z>-.5))
 C*=(1-.5*(cab*np.clip(1-np.abs(g+.028)/.0045,0,1))[...,None])
+put(BLACK,is_('nose_in'),215)
 # --- gear, prop, struts
 def wheelc(cx,cy,cz,Rw,Wd,m):
     r=np.hypot(y-cy,z-cz); w=m*aa(Wd+.002-np.abs(ax-cx))*aa(Rw+.006-r); return r,w

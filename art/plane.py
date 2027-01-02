@@ -1,7 +1,7 @@
 import bpy, bmesh, numpy as np, math, os, sys, json
 from scipy.interpolate import PchipInterpolator as PI
 V=[];F=[];FP=[]   # verts, faces, part per face. game axes: x right, y up, z back
-PART={n:i for i,n in enumerate(['nose','cabin','tail','wingL','wingR','ailL','ailR','flapL','flapR','stab','elev','fin','rud','gearN','gearL','gearR','prop','strutL','strutR'])}
+PART={n:i for i,n in enumerate(['nose','cabin','tail','wingL','wingR','ailL','ailR','flapL','flapR','stab','elev','fin','rud','gearN','gearL','gearR','prop','strutL','strutR','cabinC','nose_in'])}
 def addg(rows,part,closeu=True,cap0=True,cap1=True,partfn=None):
     """rows: list of rings (n,3)"""
     b=len(V); n=len(rows[0])
@@ -25,51 +25,56 @@ def ring(z,n=72,s=1.0):
 zs=np.unique(np.concatenate([np.linspace(-3,-2.7,7),np.linspace(-2.7,-1.3,15),np.linspace(-1.3,1.6,54),np.linspace(1.6,4.88,26)]))
 r0=np.random.default_rng(2); j1=r0.integers(-2,3,36).repeat(2); j2=r0.integers(-3,4,36).repeat(2)
 i1=int(np.argmin(abs(zs+1.22))); i2=int(np.argmin(abs(zs-1.12)))
-pf=lambda i,k: PART['nose'] if i<i1+j1[k] else PART['cabin'] if i<i2+j2[k] else PART['tail']
+# behind the front wall of the cabin the skin is cabinC: the cockpit view hides it, and nose_in closes the nose there
+i0=int(np.argmin(abs(zs+1.20)))
+pf=lambda i,k: PART['nose'] if i<i1-2+j1[k] else PART['cabin'] if i<i0 else PART['cabinC'] if i<i2+j2[k] else PART['tail']
 addg([ring(z) for z in zs],None,partfn=pf)
+r=ring(zs[i0]); addg([r*[.97,.97,1]-[0,0,.012],r],'nose_in')
 # ---------- aerofoil surfaces
-def foil(c0,c1,t,m,n=18):
-    """section polygon for chord fraction c0..c1 (closed loop) thickness t camber m"""
+LIP=.012
+def foil(c0,c1,t,m,n=18,lip=False):
+    """section polygon for chord fraction c0..c1 (closed loop) thickness t camber m. lip: a thin edge in front that reaches into the wing, so no daylight shows through the gap"""
+    if lip: a,b=foil(c0,c1,t,m,n),foil(c0-LIP,c0,t*.4,m,2); return np.concatenate([b[:1],a,b[-1:]])
     u=(1-np.cos(np.linspace(0,np.pi,n)))/2; x=c0+(c1-c0)*u
     yt=5*t*(.2969*np.sqrt(x)-.126*x-.3516*x**2+.2843*x**3-.1036*x**4); yc=m*4*x*(1-x)
     return np.concatenate([np.stack([x,yc+yt],1),np.stack([x,yc-yt],1)[::-1][1 if c1==1 else 0:]])
-def wing(part,sd,xs,c0,c1,tip=False):
+def wing(part,sd,xs,c0,c1,tip=False,moves=False):
     rows=[]
-    for x in xs:
+    for x in ([xs[0]-.007,*xs,xs[-1]+.007] if moves else xs):
         k=np.clip((x-2.8)/2.7,0,1); ch=1.58-.42*k; le=-.74+.10*k; y=.985+x*.028; th=.125-.015*k
-        s=1.0
+        s=.6 if moves and (x<xs[0] or x>xs[-1]) else 1.0
         if tip and x>5.25: s=math.sqrt(max(0,1-((x-5.25)/.27)**2))
-        p=foil(c0,c1,th*max(s,.05),.022*s); zz=le+p[:,0]*ch
+        p=foil(c0,c1,th*max(s,.05),.022*(1 if moves else s),lip=moves); zz=le+p[:,0]*ch
         if tip and x>5.25: zz=le+ch*.5+(p[:,0]-.5)*ch*(.80+.20*s)
-        rows.append(np.stack([np.full(len(p),sd*x),y+p[:,1]*ch-(1-s)*.02,zz],1))
+        rows.append(np.stack([np.full(len(p),sd*x),y+p[:,1]*ch-(0 if moves else 1-s)*.02,zz],1))
     addg(rows,part)
 for sd,s in((-1,'L'),(1,'R')):
     X=np.concatenate([np.linspace(0.0 if sd>0 else .0,5.25,16),5.25+.27*np.sin(np.linspace(.2,1.5,7))])
     # over the cabin and at the tip the wing runs full chord; ahead of the flap and aileron it stops at 72%
     wing('wing'+s,sd,[0,.22,.44,.645],0,1); wing('wing'+s,sd,np.linspace(.64,5.08,15),0,.72)
-    wing('wing'+s,sd,np.concatenate([[5.08],np.linspace(5.12,5.25,3),5.25+.268*np.sin(np.linspace(.2,1.5,7))]),0,1,True)
-    wing('flap'+s,sd,np.linspace(.66,2.9,8),.728,1)
-    wing('ail'+s,sd,np.linspace(2.94,5.04,8),.728,1)
+    wing('wing'+s,sd,np.concatenate([[5.0785],np.linspace(5.12,5.25,3),5.25+.268*np.sin(np.linspace(.2,1.5,7))]),0,1,True)
+    wing('flap'+s,sd,np.linspace(.648,2.917,8),.723,1,moves=True)
+    wing('ail'+s,sd,np.linspace(2.923,5.077,8),.723,1,moves=True)
     # strut
     a=np.array([sd*.50,-.548,-.12]);b=np.array([sd*2.75,.985,-.12]); rows=[]
     for t in np.linspace(0,1,6):
         p=foil(0,1,.32,0,9); d=(b-a)/np.linalg.norm(b-a); nr=np.array([-d[1]*sd,d[0]*sd,0]); c=a+(b-a)*t
         rows.append(np.array([c+nr*q[1]*.2+np.array([0,0,(q[0]-.4)*.2]) for q in p]))
     addg(rows,'strut'+s)
-def surf(part,P0,P1,axis,c0,c1,th,n=7,round_=True):
+def surf(part,P0,P1,axis,c0,c1,th,n=7,round_=True,moves=False):
     """symmetric surface between root (le,te,pos) and tip; axis 'x' or 'y'"""
     rows=[]; ts=np.concatenate([np.linspace(0,.94,n),[.97,.99,1.0]]) if round_ else np.linspace(0,1,n)
     for t in ts:
         s=math.sqrt(max(.01,1-((t-.94)/.0602)**2)) if (round_ and t>.94) else 1
         le=P0[0]+(P1[0]-P0[0])*t; te=P0[1]+(P1[1]-P0[1])*t; q=P0[2]+(P1[2]-P0[2])*t; ch=te-le
-        p=foil(c0,c1,th*s,0,14); zz=le+ch*(.5+(p[:,0]-.5)*(.9+.1*s)); o=np.full(len(p),q)
+        p=foil(c0,c1,th*s,0,14,lip=moves); zz=le+ch*(.5+(p[:,0]-.5)*(.9+.1*s)); o=np.full(len(p),q)
         rows.append(np.stack([o,.235+p[:,1]*ch,zz],1) if axis=='x' else np.stack([p[:,1]*ch,o,zz],1))
     addg(rows,part)
 for sd in(-1,1):
     surf('stab',(3.95,4.98,sd*.03),(4.2,4.92,sd*1.78),'x',0,.58,.10)
-    surf('elev',(3.985,4.971,sd*.26),(4.2,4.92,sd*1.78),'x',.59,1,.10)      # starts where the rudder can't reach it
+    surf('elev',(3.985,4.971,sd*.26),(4.2,4.92,sd*1.78),'x',.583,1,.10,moves=True)      # starts where the rudder can't reach it
 surf('fin',(3.35,5.02,.22),(4.42,5.22,1.82),'y',0,.60,.09)
-surf('rud',(3.35,5.02,.24),(4.42,5.22,1.82),'y',.61,1,.09)
+surf('rud',(3.35,5.02,.24),(4.42,5.22,1.82),'y',.603,1,.09,moves=True)
 rows=[]  # dorsal fillet
 for t in np.linspace(0,1,6):
     z=2.5+t*1.4; hgt=.02+.30*t**2; y0=float(ft(z))-.03; w=.035

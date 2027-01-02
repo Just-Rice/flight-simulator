@@ -303,9 +303,15 @@ function strain(a,v,l,r,dt){
   a.strain=Math.max(0,a.strain+(wear||(a.over?0:-.3))*dt);
   if(a.strain>1) breakOff(a,Math.max(l/hi,l/lo)>Math.max(r/hi,r/lo)?'L':'R');
 }
-// a wing comes off, with everything fixed to it
+// everything fixed to one wing: its own surfaces, and the engines, wheels, booms and guns further out than where it starts
+function onWing(a,side){
+  const P=a.model.parts, s=side==='L'?-1:1, from=n=>P[n].c[0]*s-P[n].e[0], start=from('wing'+side)-.05, own=new RegExp('^(wing|ail|flap|slat|strut|spoil|tip)\\w*'+side+'\\d?$'), gear=a.def.retract?/^(eng|prop|boom|gear|door|arm_)/:/^(eng|prop|boom|arm_)/;
+  const gone=a.model.names.filter(n=>own.test(n)||gear.test(n)&&from(n)>start);
+  return gone.includes('boom'+side)?gone.concat(a.model.names.filter(n=>/^(fin|rud)/.test(n)&&n.endsWith(side))):gone;
+}
+// a wing comes off, with all that
 function breakOff(a,side){
-  const gone=a.model.names.filter(n=>new RegExp('^(wing|ail|flap|slat|strut|spoil|tip)\\w*'+side+'$').test(n));
+  const gone=onWing(a,side), props=a.model.info.props.map(p=>+!gone.includes(p.part)); if(props.includes(0)) a.dead=props.map((on,i)=>on&&(a.dead?a.dead[i]:1));
   a.broken=true; a.air=null; a.over=''; for(const n of gone) a.lost.add(n);
   FX.shed(a,gone); sound.clank(a.pos,1.4); if(a===S) toast('A wing broke off');
 }

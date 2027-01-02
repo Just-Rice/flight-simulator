@@ -65,11 +65,11 @@ def cabin(c, x0, x1, dash=-.88, low=-.84, roof=.30, sill=-.34, lean=.05, floor=-
     return m
 def light():
     c = craft('light', 'Two-seat cabin'); m = cabin(c, -.40, .80); d = -.88
-    soft(c, 'mirror', (m, .215, -.33), (.17, .05, .02)); c.bar('mirror', (m, .23, -.33), (m, .30, -.30), .005); soft(c, 'compass', (m, -.285, -1.0), (.07, .08, .07), 3); plungers(c, m, -.79, d); tab(c, 'flaplever', m+.20, -.775, d, 'flap', -.045)
+    soft(c, 'mirror', (m, .215, -.33), (.17, .05, .02)); c.bar('mirror', (m, .23, -.33), (m, .30, -.30), .005); soft(c, 'compass', (m, -.285, -1.0), (.07, .08, .07), 3); plungers(c, m, -.79, d); tab(c, 'flaplever', m+.13, -.775, d, 'flap', -.045)
     for i, x in enumerate((0, 2*m)): yoke(c, 'yoke'+'LR'[i], x, -.775, -.58, d); pedals(c, x, -1.03, -.95, .09); seat(c, x, -.86, .16, .44)
     screen(c, (-.36, .76), (-.735, -.375), d); grid(c, 'dash', (-.34, -.14), d, (-.815, -.77)); return c
 def bush():
-    c = craft('bush', 'Bush cabin'); m = cabin(c, -.275, .675, roof=.285, lean=.035); d = -.88; x = .0
+    c = craft('bush', 'Bush cabin'); m = cabin(c, -.275, .675, roof=.285, lean=.035, floor=-1.05); d = -.88; x = .0
     soft(c, 'compass', (m, -.285, -1.0), (.07, .08, .07), 3); plungers(c, m+.02, -.79, d, dx=.055); tab(c, 'flaplever', m+.16, -.775, d, 'flap', -.045)
     for i, x in enumerate((-.01, 2*m+.01)): yoke(c, 'yoke'+'LR'[i], x, -.775, -.58, d); pedals(c, x, -1.03, -.95, .08); seat(c, x, -.86, .16, .38)
     screen(c, (-.235, .635), (-.735, -.375), d); return c
@@ -82,8 +82,10 @@ def twin():
 def heli():
     """the pilot sits on the right, with a stick, a collective lever at the left hand, and glass down to the feet"""
     c = craft('heli', 'Helicopter cabin'); x0, x1, d, f = -.97, .37, -.80, -1.12; m = (x0+x1)/2; back, roof, sill = .55, .42, -.42
-    slab(c, 'floor', (x0-.02, x1+.02), (f-.04, f), (-.78, back+.03)); c.plate('back', [(x0-.03, f-.04, back+.02), (x1+.03, f-.04, back+.02), (x1+.03, sill, back+.02), (x1-.04, roof+.02, back+.02), (x0+.04, roof+.02, back+.02), (x0-.03, sill, back+.02)], .04); slab(c, 'roof', (x0+.05, x1-.05), (roof, roof+.03), (-.38, back+.03))
-    nose = lambda a, w, y, z: (m+(x1-m)*w*math.sin(a), y, -.55+(z+.55)*max(math.cos(a), 0)**.7); tube(c, 'rail', [nose(a, 1, sill, -1.30) for a in np.linspace(-math.pi/2, math.pi/2, 17)], .018); tube(c, 'post', [nose(a, .95, f+.02, -1.12) for a in np.linspace(-math.pi/2, math.pi/2, 17)], .022); tube(c, 'post', [(m, f, -1.12), (m, -.75, -1.27), (m, sill, -1.30), (m, -.05, -1.10), (m, .24, -.72), (m, roof, -.34)], .018)
+    nose = lambda a, w, y, z: (m+(x1-m)*w*math.sin(a), y, -.55+(z+.55)*max(math.cos(a), 0)**.7)
+    front = [q for q in (nose(a, .95, f-.02, -1.12) for a in np.linspace(-math.pi/2, math.pi/2, 181)) if q[2] > -.78]; L, R = [q for q in front if q[0] < m], [q for q in front if q[0] > m]; c.plate('floor', [(x0-.02, f-.02, back+.03), (x0-.02, f-.02, -.55), *L[::4], *R[::4], (x1+.02, f-.02, -.55), (x1+.02, f-.02, back+.03)], .04)       # its front corners are cut back to the curved frame
+    c.plate('back', [(x0-.03, f-.04, back+.02), (x1+.03, f-.04, back+.02), (x1+.03, sill, back+.02), (x1-.04, roof+.02, back+.02), (x0+.04, roof+.02, back+.02), (x0-.03, sill, back+.02)], .04); slab(c, 'roof', (x0+.05, x1-.05), (roof, roof+.03), (-.38, back+.03))
+    tube(c, 'rail', [nose(a, 1, sill, -1.30) for a in np.linspace(-math.pi/2, math.pi/2, 17)], .018); tube(c, 'post', [nose(a, .95, f+.02, -1.12) for a in np.linspace(-math.pi/2, math.pi/2, 17)], .022); tube(c, 'post', [(m, f, -1.12), (m, -.75, -1.27), (m, sill, -1.30), (m, -.05, -1.10), (m, .24, -.72), (m, roof, -.34)], .018)
     c.bar('post', (x0+.06, roof-.004, -.37), (x1-.06, roof-.004, -.37), .030, n=12)
     for s, x in ((-1, x0), (1, x1)):
         slab(c, 'wall', sorted((x, x+s*.035)), (f-.04, sill), (-.56, back+.03)); c.bar('rail', (x, sill, -.57), (x, sill, back+.01), .030, n=12); c.bar('rail', (x-s*.06, roof, -.38), (x-s*.06, roof, back+.01), .028, n=12); c.bar('post', (x-s*.005, f, -.55), (x-s*.005, sill, -.55), .024, n=12); c.bar('post', (x, sill-.01, -.55), (x-s*.06, roof, -.37), .026, n=12); c.bar('post', (x, sill-.01, back-.03), (x-s*.06, roof, back-.03), .026, n=12)
@@ -96,7 +98,7 @@ def tub(c, w, dash=-.70, top=-.275, glare=-.235, behind=-.19, floor=-1.07, front
     """an open single-seat cockpit sunk in the fuselage (see pit in kit.fuselage): walls, side shelves, firewall and a wall behind the head"""
     slab(c, 'floor', (-w-.03, w+.03), (floor-.03, floor), (front-.03, back+.05)); slab(c, 'front', (-w-.03, w+.03), (floor-.03, top-.012), (front-.03, front)); slab(c, 'dash', (-w-.01, w+.01), (-.775, glare-.03), (dash-.03, dash)); R = lambda k: [(x, glare+(top-glare)*abs(x/w)**2.2-k, 0) for x in np.linspace(-w, w, 15)]; c.loft([np.array(R(0)+R(.03)[::-1])+[0, 0, z] for z in (front-.03, dash+.03)], 'glare'); tube(c, 'glare', [(x, y-.018, dash+.03) for x, y, _ in R(0)], .021, 10)
     a = np.linspace(-1, 1, 15); c.plate('back', [(-w-.03, floor-.03, back+.02), (w+.03, floor-.03, back+.02)]+[(x*(w+.03), behind+(top-.02-behind)*abs(x)**2.4, back+.02) for x in a[::-1]], .05)
-    for s in (-1, 1): slab(c, 'wall', sorted((s*w, s*(w+.03))), (floor-.03, top), (front-.03, back+.05)); c.bar('rail', (s*w, top, front-.01), (s*w, top, back+.03), .026, n=12); slab(c, 'shelf', sorted((s*(w-.135), s*(w+.01))), (-.62, -.55), (dash-.02, .22))
+    for s in (-1, 1): slab(c, 'wall', sorted((s*w, s*(w+.03))), (floor-.03, top), (front-.03, back+.05)); c.bar('rail', (s*w, top, front-.01), (s*w, top, back+.03), .026, n=12); c.plate('shelf', [(s*(w-.0625), y, z) for y, z in ((-.55, .22), (-.55, -.47), (-.78, dash-.01), (floor-.01, dash-.01), (floor-.01, .22))], .145)       # slopes down at the front, so it never hides the dials
     return w
 def hoop(c, w, top, sill, z0, z1, r, posts=None):
     """windscreen hoop; posts=(x, foot) adds two front posts that end on it"""
@@ -107,14 +109,14 @@ def plain(id, name, w=.36):
     stick(c, 0, -1.05, -.30, .44); c.box('stand', (-w+.055, -.515, -.28), (.10, .09, .18)); levers(c, -.475, -w+.022, -.28, ['thr', 'prop', 'mix'], .032, .11, .0145); pedals(c, 0, -.97, -.92); seat(c, 0, -.86, .17, .44); screen(c, (-w+.05, w-.05), (-.70, -.325), -.70); return c
 def fighter():
     c = plain('fighter', 'Fighter cockpit'); soft(c, 'sight', (0, -.215, -.745), (.13, .07, .17), 6); c.bar('sight', (0, -.185, -.72), (0, -.160, -.72), .030, .034, 16); c.plate('sightglass', [(-.055, -.160, -.755), (.055, -.160, -.755), (.055, -.035, -.70), (-.055, -.035, -.70)], .005); [c.bar('sight', (s*.060, -.19, -.765), (s*.060, -.03, -.698), .005) for s in (-1, 1)]
-    c.meta['clear'] = ['sightglass']; c.meta['sight'] = [0, -.10, -.728]; tab(c, 'gearlever', -.255, -.765, -.70, 'gear', .035); tab(c, 'flaplever', .255, -.735, -.70, 'flap', -.035); grid(c, 'shelf', (.245, .345), (-.60, .16)); grid(c, 'shelf', (-.345, -.245), (-.10, .16)); return c
+    c.meta['clear'] = ['sightglass']; c.meta['sight'] = [0, -.10, -.728]; tab(c, 'gearlever', -.195, -.765, -.70, 'gear', .035); tab(c, 'flaplever', .195, -.735, -.70, 'flap', -.035); grid(c, 'shelf', (.245, .345), (-.44, .16)); grid(c, 'shelf', (-.345, -.245), (-.10, .16)); return c
 def sport():
     c = plain('sport', 'Aerobatic cockpit', .34); soft(c, 'compass', (0, -.190, -.79), (.065, .07, .065), 3); return c
 def jet():
     c = craft('jet', 'Jet cockpit'); w = tub(c, .365, -.72, -.27, -.255, -.25); hoop(c, .345, .27, -.27, -.80, -.48, .016); hoop(c, .355, .33, -.27, .36, .34, .018)
     c.box('sight', (0, -.235, -.80), (.20, .09, .20)); c.plate('sightglass', [(-.075, -.17, -.82), (.075, -.17, -.82), (.075, .00, -.71), (-.075, .00, -.71)], .005); [c.bar('sight', (s*.080, -.20, -.84), (s*.080, .005, -.707), .006) for s in (-1, 1)]; c.meta['clear'] = ['sightglass']; c.meta['sight'] = [0, -.085, -.765]; [c.box('glare', (s*.19, -.25, -.75), (.05, .05, .03)) for s in (-1, 1)]
     stick(c, 0, -1.05, -.28, .44); c.box('stand', (-w+.055, -.545, -.24), (.09, .03, .30)); soft(c, 'throttle', (-w+.055, -.455, -.16), (.05, .075, .10), 4); c.box('throttle', (-w+.055, -.51, -.16), (.014, .08, .05)); c.moves('throttle', slide=[0, 0, -.16], control='throttle'); c.slots.append((-w+.055, -.24, .12)); c.knobs.append(('throttle', (-w+.055, -.455, -.16), .07, BLACK2))
-    tab(c, 'gearlever', -.255, -.775, -.72, 'gear', .04); tab(c, 'flaplever', .255, -.74, -.72, 'flap', -.035); pedals(c, 0, -.97, -.94); seat(c, 0, -.86, .17, .44); tube(c, 'handle', [(-.06, -.80, -.09), (-.045, -.73, -.10), (.045, -.73, -.10), (.06, -.80, -.09)], .010); screen(c, (-.315, .315), (-.715, -.325), -.72); grid(c, 'shelf', (.25, .35), (-.62, .16)); grid(c, 'shelf', (-.35, -.25), (.0, .16)); return c
+    tab(c, 'gearlever', -.195, -.775, -.72, 'gear', .04); tab(c, 'flaplever', .195, -.74, -.72, 'flap', -.035); pedals(c, 0, -.97, -.94); seat(c, 0, -.86, .17, .44); tube(c, 'handle', [(-.06, -.80, -.09), (-.045, -.73, -.10), (.045, -.73, -.10), (.06, -.80, -.09)], .010); screen(c, (-.315, .315), (-.715, -.325), -.72); grid(c, 'shelf', (.25, .35), (-.44, .16)); grid(c, 'shelf', (-.35, -.25), (.0, .16)); return c
 def glider():
     c = craft('glider', 'Glider cockpit'); w = .285; st = [(-1.36, .10, -.325, -.74), (-1.10, .185, -.335, -.84), (-.70, .255, -.305, -.90), (-.25, w, -.285, -.90), (.45, w, -.275, -.90)]       # z, half width, rail, floor
     for s in (-1, 1): c.loft([np.array([[s*x, lo-.02, z], [s*(x+.02), lo-.02, z], [s*(x+.02), hi, z], [s*x, hi, z]]) for z, x, hi, lo in st], 'wall'); tube(c, 'rail', [(s*(x+.008), hi, z) for z, x, hi, lo in st], .017, 10)
