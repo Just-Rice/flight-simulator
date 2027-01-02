@@ -386,6 +386,13 @@ const FX={
     }
     this.puffs=this.puffs.filter(p=>p.age<p.life);
   },
+  // what a plane throws up as it skims over the water
+  spray(at,vel,hard){
+    const v=len(vel)||1, f=[vel[0]/v,0,vel[2]/v], side=[-f[2],0,f[0]];
+    for(let i=0;i<46*hard;i++){ const s=i%2?1:-1, o=rnd(2.6,.5)*s, out=rnd(5,1.5)*s*hard, b=rnd(1.5);
+      this.puffs.push({drop:true,p:[at[0]+side[0]*o-f[0]*b,.15,at[2]+side[2]*o-f[2]*b],v:[side[0]*out+f[0]*v*.35,rnd(5,1.5)*hard,side[2]*out+f[2]*v*.35],age:0,life:rnd(1.1,.5),s0:rnd(.12,.05),s1:.1,a:rnd(.7,.35),col:[1,1,1],drag:.3,rise:-9.8,wind:0,rot:0,vr:0,variant:0,fadeIn:.02}); }
+    for(const s of [-1,1]) this.puff({mist:true,p:[at[0]+side[0]*s*1.4,.35,at[2]+side[2]*s*1.4],v:[side[0]*s*2+f[0]*v*.2,1.4*hard,side[2]*s*2+f[2]*v*.2],life:rnd(1.6,.8),s0:.6,s1:2.6,a:.28*hard,col:[.84,.89,.94],drag:.8,rise:-2,wind:.3,fadeIn:.08});
+  },
   // a small splash for wheels meeting water at taxi speed
   splash(x,z){
     for(let i=0;i<60;i++){ const a=rnd(6.28), r=rnd(2.5), sp=rnd(4,1);

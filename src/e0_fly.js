@@ -6,7 +6,7 @@ function newAircraft(id){ const a={ctl:{pitch:0,roll:0,yaw:0}}; become(a,id); re
 function become(a,id){ a.plane=id; a.def=PLANES[id]; a.model=MODELS[a.def.model]; return a; }
 function refresh(a){
   Object.assign(a,{pos:[0,0,0], q:[0,0,0,1], vel:[0,0,0], w:[0,0,0], thr:0, flaps:0, brake:false, onGround:false, crashed:false, stall:false, airTime:0, accY:0,
-    landing:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, turned:a.def.shape?a.def.shape.props.map(()=>0):[0], paint:a.paint||0, gearUp:false, gearAt:0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null, pushed:0, wild:0,
+    landing:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, turned:a.def.shape?a.def.shape.props.map(()=>0):[0], paint:a.paint||0, gearUp:false, gearAt:0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null, afloat:null, pushed:0, wild:0,
     trim:0, hold:null, fuel:fuelOf(a.def), out:'', dead:null, strain:0, over:'', wind:null, swirl:0, margin:1, wing:null, broken:false, ease:null, floor:-1e9});
   a.ctl.pitch=a.ctl.roll=a.ctl.yaw=0;
   return a;
@@ -89,7 +89,7 @@ function step(dt){
 function undercarriage(a,dt){
   if(!a.def.retract) return;
   if(a===S&&rules.handling==='level'&&!a.onGround){
-    const v=shown(a)*KT, near=a.def.speeds.approach, h=a.pos[1]-surfaceHeight(a.pos[0],a.pos[2]); if(h>70&&v>near+14) a.gearUp=true; else if(h<45||v<near+6) a.gearUp=false;
+    const v=shown(a)*KT, near=a.def.speeds.approach, h=a.pos[1]-surfaceHeight(a.pos[0],a.pos[2]), sea=overSea(a); if(h>70&&v>near+14||sea) a.gearUp=true; else if(h<45||v<near+6) a.gearUp=false;
   }
   a.gearAt=clamp(a.gearAt+(a.gearUp?dt:-dt)/4,0,1);
 }
@@ -98,12 +98,15 @@ function moveWheels(){
   if(S.onGround) return toast('The wheels stay down on the ground');
   S.gearUp=!S.gearUp; toast(S.gearUp?'Wheels up':'Wheels down'); sound.clank(S.pos,.35);
 }
+// nothing but water for the next half minute of gliding, so the wheels are better up
+const overSea=a=>{ if(a.pos[1]>140) return false; const f=attitude(a.q).f; for(let k=0;k<=12;k++) if(terrainHeight(a.pos[0]+f[0]*k*110,a.pos[2]+f[2]*k*110)>-.3) return false; return true; };
 // how much of its power is left, and which way the working engines push the nose: 1 = all of it on the right, turning it left
 const powerLeft=a=>a.dead?a.dead.reduce((p,q)=>p+q,0)/a.dead.length:1;
 const uneven=a=>a.dead?a.dead.reduce((p,q,i)=>p+q*Math.sign(a.def.shape.props[i].at[0]),0):0;
 // Easy handling: one set of totals for the whole plane. The other levels work it out from the plane's shape, in e1_physics.js
 function fly(a,dt){
   if(a.crashed) return;
+  if(a.afloat) return adrift(a,dt);
   if(modern(a)) return flyReal(a,dt);
   const d=a.def, L=d.lift, D=d.drag, E=d.engine, C=d.handling, G=d.ground, ctl=a.ctl;
   a.time+=dt;
@@ -207,6 +210,7 @@ function fly(a,dt){
   }
   a.pos=add(a.pos,mul(a.vel,dt));
   contact(a,dt);
+  if(a.afloat) return;
   if(!a.crashed) collide(a);
   // the last clear spot on dry, gentle ground: where a bump puts the plane back
   if(a.airTime>.6) a.safe=null;          // properly airborne, so that spot is old news
@@ -224,7 +228,7 @@ function contact(a,dt){
   if(slope>.45 && a.pos[1]<floor+1 && slowOnGround(a) && !onRunway(x,z)) return bump(a,'slope');
   if(a.pos[1]<=floor){
     const at=attitude(a.q), vs=a.vel[1], rw=onRunway(x,z);
-    if(terr<.5 && !slowOnGround(a)) return crash(a,'You hit the water.','water');
+    if(terr<.5 && !slowOnGround(a)) return ditch(a,-vs);
     if(!a.onGround && a.airTime>.4){
       if(vs<-T.crashSink) return crash(a,'You dived into the ground.');
       if(folded) return crash(a,WHEELS_UP);
@@ -302,19 +306,19 @@ function touchdown(a,vs,rw){
 }
 function landed(l){
   crashes=0;
-  let title = !l.rw ? 'Down off the runway' : l.fpm<120?'Butter landing':l.fpm<300?'Smooth landing':l.fpm<600?'Firm landing':'Hard landing';
-  let text='Touchdown at '+l.fpm+' ft/min'+(l.rw?', '+l.off.toFixed(1)+' m from the centreline of '+l.rw.name+'.':'.');
+  let title = l.water?l.beached?'Safe on the shore':'Safe on the water':!l.rw ? 'Down off the runway' : l.fpm<120?'Butter landing':l.fpm<300?'Smooth landing':l.fpm<600?'Firm landing':'Hard landing';
+  let text='Touchdown at '+l.fpm+' ft/min'+(l.rw?', '+l.off.toFixed(1)+' m from the centreline of '+l.rw.name+'.':l.water?l.beached?' on the water, then up onto the shore. Everyone is out.':' on the water. Everyone is out, and the plane floats.':'.');
   if(game.ringTime!=null) text+=' Ring course time: '+fmt(game.ringTime)+'.';
   // softness and the centreline make the score, the difficulty multiplies it
   const pts=Math.round((700*clamp(1-(l.fpm-60)/1020,0,1)*(l.rw?1:.5)+(l.rw?300*clamp(1-l.off/12,0,1):0))*SCORE[game.rank]), old=bests('landings',game.rank)[S.plane]||0;
-  if(pts>old) saveBest('landings',game.rank,pts);
+  if(pts>old&&!l.water) saveBest('landings',game.rank,pts);          // a landing on water is no record for a runway
   if(game.mode==='strip'&&l.rw&&l.rw.dirt){        // here the shortest stop wins
     const ran=Math.max(1,Math.round(Math.hypot(S.pos[0]-l.from[0],S.pos[2]-l.from[1]))), best=bests('strip',game.rank)[S.plane];
     if(!(best<=ran)) saveBest('strip',game.rank,ran); showBest();
     return showResult('Stopped in '+ran+' m',text,true,best?best<=ran?'Your shortest is '+best+' m':'Your shortest yet, was '+best+' m':'Now try to stop shorter');
   }
   if(game.mode==='engine'&&S.dead&&l.rw){ const was=bests('engine',game.rank)[S.plane]||0; if(pts>was) saveBest('engine',game.rank,pts); showBest(); title='Home on one engine'; }
-  const x=SCORE[game.rank]; showResult(title,text,true,'Score '+pts+(x===1?'':' (\u00d7'+x+' for '+LEVEL_NAMES[LEVELS[game.rank]]+')')+(pts>old?old?' \u00b7 your best yet':'':' \u00b7 best '+old));
+  const x=SCORE[game.rank]; showResult(title,text,!l.water,'Score '+pts+(x===1?'':' (\u00d7'+x+' for '+LEVEL_NAMES[LEVELS[game.rank]]+')')+(l.water?'':pts>old?old?' \u00b7 your best yet':'':' \u00b7 best '+old));
   if(rules.fuel==='burns'&&l.rw&&S.def.shape){ S.fuel=ration(S); if(S.out==='fuel') S.out=''; }      // filled up again after a landing on a runway
 }
 // best times and scores are kept apart for each difficulty; Normal keeps the names they always had

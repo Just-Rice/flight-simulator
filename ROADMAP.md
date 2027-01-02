@@ -161,6 +161,7 @@ One choice at the start sets everything, and *Custom* lets players change each l
 - **Hangar:** turn a plane around, compare it with yours, choose one of five colours. Looking around doesn't end a paused flight.
 - **Bush strip:** a 340 m dirt strip on Pine Island. The shortest stop counts.
 - **Aerobatic box:** a roll, a loop, five seconds upside down, a half loop and a pull-through, each worth up to 100 points.
+- **Emergency water landings:** added to this phase. Any plane can come down gently on water, skim to a stop and float. It can't take off again; that stays with the floatplane in phase 7.
 - **One engine out:** added to this phase, because it is the best reason to fly a twin.
 - **Size:** 700 to 900 KB per plane with its cockpit, loaded when it is chosen. That is over the 700 KB aim; the twin's model and paint are the largest part. The offline file grew from 3.0 to 6.2 MB.
 
@@ -324,7 +325,7 @@ Harder enemies fly and aim better. They don't get extra health, faster planes or
 | Plane | Character | New work |
 | --- | --- | --- |
 | **Glider** | No engine, lives on rising air | Truck launch (below), winch and aerotow, airbrakes |
-| **Floatplane** | Lands on water | Floats, waves, docks |
+| **Floatplane** | Lands on water and takes off again | Floats, waves, docks |
 | **Turboprop** | Regional hauler, short runways | Turbine engine, reverse thrust, autopilot |
 | **Jet trainer** | Fast, agile, high g | Jet engine lag, effects near the speed of sound |
 | **Airliner** | Heavy, slow to respond | Large model, spoilers, autobrake, autoland |

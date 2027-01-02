@@ -43,6 +43,10 @@ Choose one in the **hangar**, from the button next to the title. Each can be tur
 
 On *Relaxed* the twin's wheels look after themselves.
 
+## Landing on water
+
+In an emergency any plane can come down on water. Keep the wings level and the nose a little up, slow down, and touch down gently. The plane skims to a stop and floats, or slides up a gentle beach. Too fast, too hard, banked or nose first, and it breaks up. In the twin, keep the wheels up: on *Hard* and *Expert* they dig in.
+
 ## Difficulty
 
 Pick one in the menu, before or during a flight. Best times and landing scores are kept separately for each.
@@ -84,7 +88,7 @@ Each plane file has two sets of flight numbers. `lift`, `drag` and `handling` ar
 | Command | What it checks |
 | --- | --- |
 | `node tests/run.js` | The game starts, the keys work, and 24 recorded flights still end the same way |
-| `node tests/physics.js` | Every plane meets its target speeds and can be flown and landed at every difficulty level; spins, wind, fuel, damage, the aerobatic box, folding wheels and flying on one engine |
+| `node tests/physics.js` | Every plane meets its target speeds and can be flown and landed at every difficulty level; spins, wind, fuel, damage, the aerobatic box, folding wheels, flying on one engine and landing on water |
 | `node tests/more.js` | The hangar, several planes and crashes at once, saved settings, playing offline |
 | `node tests/pictures.js old.html new.html` | Two versions draw the same 28 scenes, pixel for pixel |
 | `python3 build.py --check` | The built files match the source |

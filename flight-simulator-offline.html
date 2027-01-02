@@ -1928,6 +1928,13 @@ const FX={
     }
     this.puffs=this.puffs.filter(p=>p.age<p.life);
   },
+  // what a plane throws up as it skims over the water
+  spray(at,vel,hard){
+    const v=len(vel)||1, f=[vel[0]/v,0,vel[2]/v], side=[-f[2],0,f[0]];
+    for(let i=0;i<46*hard;i++){ const s=i%2?1:-1, o=rnd(2.6,.5)*s, out=rnd(5,1.5)*s*hard, b=rnd(1.5);
+      this.puffs.push({drop:true,p:[at[0]+side[0]*o-f[0]*b,.15,at[2]+side[2]*o-f[2]*b],v:[side[0]*out+f[0]*v*.35,rnd(5,1.5)*hard,side[2]*out+f[2]*v*.35],age:0,life:rnd(1.1,.5),s0:rnd(.12,.05),s1:.1,a:rnd(.7,.35),col:[1,1,1],drag:.3,rise:-9.8,wind:0,rot:0,vr:0,variant:0,fadeIn:.02}); }
+    for(const s of [-1,1]) this.puff({mist:true,p:[at[0]+side[0]*s*1.4,.35,at[2]+side[2]*s*1.4],v:[side[0]*s*2+f[0]*v*.2,1.4*hard,side[2]*s*2+f[2]*v*.2],life:rnd(1.6,.8),s0:.6,s1:2.6,a:.28*hard,col:[.84,.89,.94],drag:.8,rise:-2,wind:.3,fadeIn:.08});
+  },
   // a small splash for wheels meeting water at taxi speed
   splash(x,z){
     for(let i=0;i<60;i++){ const a=rnd(6.28), r=rnd(2.5), sp=rnd(4,1);
@@ -1963,7 +1970,7 @@ function newAircraft(id){ const a={ctl:{pitch:0,roll:0,yaw:0}}; become(a,id); re
 function become(a,id){ a.plane=id; a.def=PLANES[id]; a.model=MODELS[a.def.model]; return a; }
 function refresh(a){
   Object.assign(a,{pos:[0,0,0], q:[0,0,0,1], vel:[0,0,0], w:[0,0,0], thr:0, flaps:0, brake:false, onGround:false, crashed:false, stall:false, airTime:0, accY:0,
-    landing:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, turned:a.def.shape?a.def.shape.props.map(()=>0):[0], paint:a.paint||0, gearUp:false, gearAt:0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null, pushed:0, wild:0,
+    landing:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, turned:a.def.shape?a.def.shape.props.map(()=>0):[0], paint:a.paint||0, gearUp:false, gearAt:0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null, afloat:null, pushed:0, wild:0,
     trim:0, hold:null, fuel:fuelOf(a.def), out:'', dead:null, strain:0, over:'', wind:null, swirl:0, margin:1, wing:null, broken:false, ease:null, floor:-1e9});
   a.ctl.pitch=a.ctl.roll=a.ctl.yaw=0;
   return a;
@@ -2046,7 +2053,7 @@ function step(dt){
 function undercarriage(a,dt){
   if(!a.def.retract) return;
   if(a===S&&rules.handling==='level'&&!a.onGround){
-    const v=shown(a)*KT, near=a.def.speeds.approach, h=a.pos[1]-surfaceHeight(a.pos[0],a.pos[2]); if(h>70&&v>near+14) a.gearUp=true; else if(h<45||v<near+6) a.gearUp=false;
+    const v=shown(a)*KT, near=a.def.speeds.approach, h=a.pos[1]-surfaceHeight(a.pos[0],a.pos[2]), sea=overSea(a); if(h>70&&v>near+14||sea) a.gearUp=true; else if(h<45||v<near+6) a.gearUp=false;
   }
   a.gearAt=clamp(a.gearAt+(a.gearUp?dt:-dt)/4,0,1);
 }
@@ -2055,12 +2062,15 @@ function moveWheels(){
   if(S.onGround) return toast('The wheels stay down on the ground');
   S.gearUp=!S.gearUp; toast(S.gearUp?'Wheels up':'Wheels down'); sound.clank(S.pos,.35);
 }
+// nothing but water for the next half minute of gliding, so the wheels are better up
+const overSea=a=>{ if(a.pos[1]>140) return false; const f=attitude(a.q).f; for(let k=0;k<=12;k++) if(terrainHeight(a.pos[0]+f[0]*k*110,a.pos[2]+f[2]*k*110)>-.3) return false; return true; };
 // how much of its power is left, and which way the working engines push the nose: 1 = all of it on the right, turning it left
 const powerLeft=a=>a.dead?a.dead.reduce((p,q)=>p+q,0)/a.dead.length:1;
 const uneven=a=>a.dead?a.dead.reduce((p,q,i)=>p+q*Math.sign(a.def.shape.props[i].at[0]),0):0;
 // Easy handling: one set of totals for the whole plane. The other levels work it out from the plane's shape, in e1_physics.js
 function fly(a,dt){
   if(a.crashed) return;
+  if(a.afloat) return adrift(a,dt);
   if(modern(a)) return flyReal(a,dt);
   const d=a.def, L=d.lift, D=d.drag, E=d.engine, C=d.handling, G=d.ground, ctl=a.ctl;
   a.time+=dt;
@@ -2164,6 +2174,7 @@ function fly(a,dt){
   }
   a.pos=add(a.pos,mul(a.vel,dt));
   contact(a,dt);
+  if(a.afloat) return;
   if(!a.crashed) collide(a);
   // the last clear spot on dry, gentle ground: where a bump puts the plane back
   if(a.airTime>.6) a.safe=null;          // properly airborne, so that spot is old news
@@ -2181,7 +2192,7 @@ function contact(a,dt){
   if(slope>.45 && a.pos[1]<floor+1 && slowOnGround(a) && !onRunway(x,z)) return bump(a,'slope');
   if(a.pos[1]<=floor){
     const at=attitude(a.q), vs=a.vel[1], rw=onRunway(x,z);
-    if(terr<.5 && !slowOnGround(a)) return crash(a,'You hit the water.','water');
+    if(terr<.5 && !slowOnGround(a)) return ditch(a,-vs);
     if(!a.onGround && a.airTime>.4){
       if(vs<-T.crashSink) return crash(a,'You dived into the ground.');
       if(folded) return crash(a,WHEELS_UP);
@@ -2259,19 +2270,19 @@ function touchdown(a,vs,rw){
 }
 function landed(l){
   crashes=0;
-  let title = !l.rw ? 'Down off the runway' : l.fpm<120?'Butter landing':l.fpm<300?'Smooth landing':l.fpm<600?'Firm landing':'Hard landing';
-  let text='Touchdown at '+l.fpm+' ft/min'+(l.rw?', '+l.off.toFixed(1)+' m from the centreline of '+l.rw.name+'.':'.');
+  let title = l.water?l.beached?'Safe on the shore':'Safe on the water':!l.rw ? 'Down off the runway' : l.fpm<120?'Butter landing':l.fpm<300?'Smooth landing':l.fpm<600?'Firm landing':'Hard landing';
+  let text='Touchdown at '+l.fpm+' ft/min'+(l.rw?', '+l.off.toFixed(1)+' m from the centreline of '+l.rw.name+'.':l.water?l.beached?' on the water, then up onto the shore. Everyone is out.':' on the water. Everyone is out, and the plane floats.':'.');
   if(game.ringTime!=null) text+=' Ring course time: '+fmt(game.ringTime)+'.';
   // softness and the centreline make the score, the difficulty multiplies it
   const pts=Math.round((700*clamp(1-(l.fpm-60)/1020,0,1)*(l.rw?1:.5)+(l.rw?300*clamp(1-l.off/12,0,1):0))*SCORE[game.rank]), old=bests('landings',game.rank)[S.plane]||0;
-  if(pts>old) saveBest('landings',game.rank,pts);
+  if(pts>old&&!l.water) saveBest('landings',game.rank,pts);          // a landing on water is no record for a runway
   if(game.mode==='strip'&&l.rw&&l.rw.dirt){        // here the shortest stop wins
     const ran=Math.max(1,Math.round(Math.hypot(S.pos[0]-l.from[0],S.pos[2]-l.from[1]))), best=bests('strip',game.rank)[S.plane];
     if(!(best<=ran)) saveBest('strip',game.rank,ran); showBest();
     return showResult('Stopped in '+ran+' m',text,true,best?best<=ran?'Your shortest is '+best+' m':'Your shortest yet, was '+best+' m':'Now try to stop shorter');
   }
   if(game.mode==='engine'&&S.dead&&l.rw){ const was=bests('engine',game.rank)[S.plane]||0; if(pts>was) saveBest('engine',game.rank,pts); showBest(); title='Home on one engine'; }
-  const x=SCORE[game.rank]; showResult(title,text,true,'Score '+pts+(x===1?'':' (\u00d7'+x+' for '+LEVEL_NAMES[LEVELS[game.rank]]+')')+(pts>old?old?' \u00b7 your best yet':'':' \u00b7 best '+old));
+  const x=SCORE[game.rank]; showResult(title,text,!l.water,'Score '+pts+(x===1?'':' (\u00d7'+x+' for '+LEVEL_NAMES[LEVELS[game.rank]]+')')+(l.water?'':pts>old?old?' \u00b7 your best yet':'':' \u00b7 best '+old));
   if(rules.fuel==='burns'&&l.rw&&S.def.shape){ S.fuel=ration(S); if(S.out==='fuel') S.out=''; }      // filled up again after a landing on a runway
 }
 // best times and scores are kept apart for each difficulty; Normal keeps the names they always had
@@ -2548,7 +2559,7 @@ function settle(a,dt,touching,sink,hull,G){
   if(slope>.45 && high<1 && slow && !rw) return bump(a,'slope');
   if(y<ground+.3) hull=hull||'roof';
   if(touching||hull){
-    if(terr<.5 && !slow) return crash(a,'You hit the water.','water');
+    if(terr<.5 && !slow) return ditch(a,sink||Math.max(0,-a.vel[1]));
     if(!a.onGround && a.airTime>.4){
       if(sink>T.crashSink) return crash(a,'You dived into the ground.');
       if(sink>hardest(a)) return crash(a,'You touched down at '+Math.round(sink*196.85)+' feet per minute, too hard for the gear.');
@@ -2562,7 +2573,7 @@ function settle(a,dt,touching,sink,hull,G){
     a.airTime+=dt; if(a.airTime>2 && high>8) a.flown=true;
   }
   stopped(a,high);
-  if(a.crashed) return;
+  if(a.crashed||a.afloat) return;
   collide(a);
   if(a.crashed) return;
   if(a.airTime>.6) a.safe=null;
@@ -2680,6 +2691,54 @@ function boxLines(vp,bright){
     out.push(...P[0],...P[1],...Q[0],...Q[0],...P[1],...Q[1]);
   }
   return new Float32Array(out);
+}
+
+/* ================= emergency landings on water =================
+   Come down gently, slowly, with the wings level and the nose a little up, and the plane skims to a stop and floats.
+   Anything else breaks it up. Wheels that are down dig in, so a plane that can fold them away should. */
+const DITCH={sink:.55, bank:12, down:-3, up:17, fast:1.02, shore:3.5};         // sink: as a part of the hardest landing on a runway; bank and pitch in degrees; fast: times the approach speed; shore: how fast a beach may lift it, m/s
+// what is wrong with this touchdown on the water, or nothing
+function wetFault(a,sink){
+  const at=attitude(a.q), d=a.def, V=Math.hypot(a.vel[0],a.vel[2])*KT, dug=d.retract&&a.gearAt<.5;
+  if(a.broken) return 'You hit the water.';
+  if(sink>hardest(a)*DITCH.sink*(dug?.6:1)) return 'You hit the water at '+Math.round(sink*196.85)+' feet per minute. Touch down more gently.';
+  if(Math.abs(at.roll)>DITCH.bank*DEG) return 'A wingtip caught the water. Keep the wings level.';
+  if(at.pitch<DITCH.down*DEG) return 'The nose dug into the water. Hold it a little up.';
+  if(at.pitch>DITCH.up*DEG) return 'The tail hit the water.';
+  if(V>d.speeds.approach*DITCH.fast) return 'You hit the water at '+Math.round(V)+' knots. Slow down first.';
+  if(dug&&rules.landing<LINES.landing.by[NORMAL]) return 'The wheels dug into the water. Keep them up.';
+  return '';
+}
+// the first touch. True if the plane is now afloat
+function ditch(a,sink){
+  const why=wetFault(a,sink); if(why){ crash(a,why,'water'); return false; }
+  const at=attitude(a.q), fpm=Math.max(0,Math.round(sink*196.85));
+  a.afloat={t:0, way:Math.atan2(a.vel[0],a.vel[2]), top:a.pos[1], sp:0, hdg:at.hdg, pitch:at.pitch, roll:at.roll, dp:a.w[0]*.3, dr:-a.w[2]*.3, turn:clamp(-a.w[1],-.15,.15)}; a.out='water'; a.ease=null; a.onGround=true; a.airTime=0; a.stall=false; a.over='';
+  a.landing={fpm,off:0,rw:null,water:true,shown:false,from:[a.pos[0],a.pos[2]]};
+  FX.splash(a.pos[0],a.pos[2]); sound.splash(a.pos); if(a===S) toast('On the water \u00b7 '+fpm+' ft/min');
+  return true;
+}
+// how high its middle is when it floats: the belly a little under water
+const floats=a=>{ const b=a.def.shape.hull.belly[0][1]; return -b-.32; };
+function adrift(a,dt){
+  const w=a.afloat; w.t+=dt; a.time+=dt; a.thr=0; a.brake=false; a.w=[0,0,0]; a.airTime=0; a.onGround=true; a.gload=1; a.alpha=0; a.slip=0; a.stall=false;
+  const rest=floats(a), wet=clamp((w.top-a.pos[1])/Math.max(.2,w.top-rest),.15,1), v=Math.hypot(a.vel[0],a.vel[2]);
+  // the shore: it slides up a gentle beach and stops there, and a steep one breaks it up
+  const f=[Math.sin(w.way),Math.cos(w.way)], reach=a.def.collision.nose, keel=-a.def.shape.hull.belly[0][1], under=k=>terrainHeight(a.pos[0]+f[0]*k,a.pos[2]+f[1]*k);
+  const fore=under(reach), sand=Math.max(under(0),(fore+under(-reach))/2)+keel, ashore=sand>a.pos[1]-.05||fore+keel>a.pos[1]+.3, slope=Math.max(0,fore-Math.max(under(0),-.32))/reach;
+  if(ashore){ a.landing.beached=true; if(v*slope>DITCH.shore) return crash(a,'You ran into the shore.'); }
+  if(v>BUMP_SPEED){ collide(a); if(a.crashed) return; }
+  // the water holds it back hard at speed, then it glides out; a beach stops it
+  const slow=Math.max(0,v-(wet*(.9+.0095*v*v)+(ashore?6+9.8*slope:0))*dt), k=v>.01?slow/v:0; a.vel[0]*=k; a.vel[2]*=k;
+  // it settles into the water like a cork, and rides the swell
+  const calm=ashore?0:1-Math.min(1,v/12), swell=.07*Math.sin(w.t*1.3)*calm; a.vel[1]+=((rest+swell-a.pos[1])*9-a.vel[1]*3.6)*dt;
+  for(let i=0;i<3;i++) a.pos[i]+=a.vel[i]*dt;
+  if(a.pos[1]<sand){ a.pos[1]=sand; a.vel[1]=Math.max(0,a.vel[1]); }
+  const nose=ashore?Math.atan((fore-under(-reach))/2/reach)*clamp((sand-rest)*2,0,1):-.035-.05*Math.min(1,v/25)*wet+.012*Math.sin(w.t*1.05+1)*calm, lean=.022*Math.sin(w.t*.8)*calm;
+  w.dp+=((nose-w.pitch)*7-w.dp*3.4)*dt; w.pitch+=w.dp*dt; w.dr+=((lean-w.roll)*7-w.dr*3.4)*dt; w.roll+=w.dr*dt; w.turn*=Math.exp(-.5*dt); w.hdg+=w.turn*dt;
+  a.q=qEuler(w.hdg,w.pitch,w.roll); a.floor=a.pos[1];
+  w.sp+=v*dt; if(v>5&&w.sp>3.5){ w.sp=0; FX.spray(a.pos,a.vel,Math.min(1,v/28)); }
+  if(!a.landing.shown&&v<.8){ a.landing.shown=true; if(a===S) landed(a.landing); }
 }
 
 /* ================= input ================= */
@@ -3008,6 +3067,7 @@ function pointer(p,label){
 // coming down to land with the wheels still folded away
 function wheelsForgotten(){
   if(!S.def.retract||!S.gearUp||S.onGround||S.crashed||rules.handling==='level') return false;
+  if(overSea(S)) return false;
   const h=S.pos[1]-surfaceHeight(S.pos[0],S.pos[2]); return h<170&&shown(S)*KT<S.def.speeds.approach+15&&S.vel[1]<-.8||h<60&&S.vel[1]<-1;
 }
 
@@ -3015,6 +3075,8 @@ function wheelsForgotten(){
 function coaching(ias,agl,ap){
   const t=document.body.classList.contains('touching'), kn=S.def.speeds, own=S.def.tips||{};
   const c=(title,msg,keys='',tip='')=>({title,msg,keys,tip});
+  if(S.afloat) return c('On the water','Hold on until it stops');
+  if(!S.onGround && agl<160 && (S.out||S.thr<.3) && S.vel[1]<-.5 && overSea(S) && game.mode!=='crash') return c('Emergency water landing',S.def.retract&&!S.gearUp&&rules.handling!=='level'?'Wheels up':agl<25?'Nose a little up, gently down':'Wings level, slow to '+Math.round(kn.liftOff*1.1)+' knots',S.def.retract&&!S.gearUp&&rules.handling!=='level'?t?'':hint(['L'],'wheels'):FLY,'Come down as softly as on a runway. Hold it just above the water until it stops flying.');
   if(S.out && !S.onGround) return c(S.out==='fuel'?'Out of fuel':'Engine failure','Glide at '+kn.approach+' knots and land',FLY,'Pick a runway or a flat field now, and do not pull up to stretch the glide.');
   const sick=S.dead&&!S.onGround?S.dead.indexOf(0):-1, good=sick<0?'':SIDES[1-sick].toLowerCase(), far=!ap||ap.dist>1800;
   if(sick>=0&&!(S.thr<.35)&&far&&(S.time<14||Math.abs(S.slip)>.07)) return c(SIDES[sick]+' engine is out',t?'Hold RUD '+(sick?'◀':'▶')+' to fly straight':'Hold '+good+' rudder to fly straight',t?'':hint([sick?'A':'D'],'hold'),'The working engine pushes the nose round. The more power, the more rudder.');
@@ -3108,7 +3170,7 @@ function drawHud(){
   // height above the ground
   const ft=agl*FT;
   put('hgtVal',String(ft<100?Math.round(ft):Math.round(ft/10)*10));
-  if(S.onGround) pill('hgtState','On ground');
+  if(S.onGround) pill('hgtState',S.afloat?'On water':'On ground');
   else if(landingNow && ap.dist>150){ const low=ap.ang<2.5, high=ap.ang>3.6; pill('hgtState',low?'Low':high?'High':'On path',low?'bad':high?'warn':''); }
   else pill('hgtState','');
   put('trend',S.onGround?'':vs>300?'▲ climbing':vs<-900?'▼ dropping fast':vs<-200?'▼ going down':'● level');
@@ -3261,10 +3323,10 @@ function showResult(title,msg,canContinue,score){
   const offer=!canContinue && crashes>=3 && rankOf(rules)>0 && !saved.get('offered',false), b=$('rEasier'); b.hidden=!offer;
   if(offer){ const to=LEVELS[rankOf(rules)-1]; saved.set('offered',true); b.textContent='Try it on '+LEVEL_NAMES[to]; b.onclick=()=>{ b.blur(); chooseLevel(to); crashes=0; start(game.mode); }; }
   $('rCont').classList.toggle('hidden',!canContinue);
-  $('result').classList.toggle('low',!canContinue);
+  $('result').classList.toggle('low',!canContinue);          // low: leave the plane in view
   if(!canContinue) setTimeout(()=>{ if(S.crashed) toast(document.body.classList.contains('touching')?'Watching the wreck…':'Press R to fly again'); },1200);
   clearTimeout(resultTimer);
-  resultTimer=setTimeout(()=>{ if(menuOpen) return; if(S.crashed||canContinue){ paused=true; overlay(false,true); } }, canContinue?500:5200);
+  resultTimer=setTimeout(()=>{ if(menuOpen) return; if(S.crashed||S.afloat||canContinue){ paused=true; overlay(false,true); } }, canContinue?500:S.afloat?1600:5200);
 }
 function labels(){
   $('bAssist').textContent='Flight assist: '+(assist?'ON':'OFF'); $('bAssist').hidden=rules.handling!=='easy';        // the other handling levels have their own help, or none

@@ -110,6 +110,7 @@ function pointer(p,label){
 // coming down to land with the wheels still folded away
 function wheelsForgotten(){
   if(!S.def.retract||!S.gearUp||S.onGround||S.crashed||rules.handling==='level') return false;
+  if(overSea(S)) return false;
   const h=S.pos[1]-surfaceHeight(S.pos[0],S.pos[2]); return h<170&&shown(S)*KT<S.def.speeds.approach+15&&S.vel[1]<-.8||h<60&&S.vel[1]<-1;
 }
 
@@ -117,6 +118,8 @@ function wheelsForgotten(){
 function coaching(ias,agl,ap){
   const t=document.body.classList.contains('touching'), kn=S.def.speeds, own=S.def.tips||{};
   const c=(title,msg,keys='',tip='')=>({title,msg,keys,tip});
+  if(S.afloat) return c('On the water','Hold on until it stops');
+  if(!S.onGround && agl<160 && (S.out||S.thr<.3) && S.vel[1]<-.5 && overSea(S) && game.mode!=='crash') return c('Emergency water landing',S.def.retract&&!S.gearUp&&rules.handling!=='level'?'Wheels up':agl<25?'Nose a little up, gently down':'Wings level, slow to '+Math.round(kn.liftOff*1.1)+' knots',S.def.retract&&!S.gearUp&&rules.handling!=='level'?t?'':hint(['L'],'wheels'):FLY,'Come down as softly as on a runway. Hold it just above the water until it stops flying.');
   if(S.out && !S.onGround) return c(S.out==='fuel'?'Out of fuel':'Engine failure','Glide at '+kn.approach+' knots and land',FLY,'Pick a runway or a flat field now, and do not pull up to stretch the glide.');
   const sick=S.dead&&!S.onGround?S.dead.indexOf(0):-1, good=sick<0?'':SIDES[1-sick].toLowerCase(), far=!ap||ap.dist>1800;
   if(sick>=0&&!(S.thr<.35)&&far&&(S.time<14||Math.abs(S.slip)>.07)) return c(SIDES[sick]+' engine is out',t?'Hold RUD '+(sick?'◀':'▶')+' to fly straight':'Hold '+good+' rudder to fly straight',t?'':hint([sick?'A':'D'],'hold'),'The working engine pushes the nose round. The more power, the more rudder.');
@@ -210,7 +213,7 @@ function drawHud(){
   // height above the ground
   const ft=agl*FT;
   put('hgtVal',String(ft<100?Math.round(ft):Math.round(ft/10)*10));
-  if(S.onGround) pill('hgtState','On ground');
+  if(S.onGround) pill('hgtState',S.afloat?'On water':'On ground');
   else if(landingNow && ap.dist>150){ const low=ap.ang<2.5, high=ap.ang>3.6; pill('hgtState',low?'Low':high?'High':'On path',low?'bad':high?'warn':''); }
   else pill('hgtState','');
   put('trend',S.onGround?'':vs>300?'▲ climbing':vs<-900?'▼ dropping fast':vs<-200?'▼ going down':'● level');

@@ -224,7 +224,7 @@ function settle(a,dt,touching,sink,hull,G){
   if(slope>.45 && high<1 && slow && !rw) return bump(a,'slope');
   if(y<ground+.3) hull=hull||'roof';
   if(touching||hull){
-    if(terr<.5 && !slow) return crash(a,'You hit the water.','water');
+    if(terr<.5 && !slow) return ditch(a,sink||Math.max(0,-a.vel[1]));
     if(!a.onGround && a.airTime>.4){
       if(sink>T.crashSink) return crash(a,'You dived into the ground.');
       if(sink>hardest(a)) return crash(a,'You touched down at '+Math.round(sink*196.85)+' feet per minute, too hard for the gear.');
@@ -238,7 +238,7 @@ function settle(a,dt,touching,sink,hull,G){
     a.airTime+=dt; if(a.airTime>2 && high>8) a.flown=true;
   }
   stopped(a,high);
-  if(a.crashed) return;
+  if(a.crashed||a.afloat) return;
   collide(a);
   if(a.crashed) return;
   if(a.airTime>.6) a.safe=null;

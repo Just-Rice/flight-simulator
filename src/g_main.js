@@ -20,10 +20,10 @@ function showResult(title,msg,canContinue,score){
   const offer=!canContinue && crashes>=3 && rankOf(rules)>0 && !saved.get('offered',false), b=$('rEasier'); b.hidden=!offer;
   if(offer){ const to=LEVELS[rankOf(rules)-1]; saved.set('offered',true); b.textContent='Try it on '+LEVEL_NAMES[to]; b.onclick=()=>{ b.blur(); chooseLevel(to); crashes=0; start(game.mode); }; }
   $('rCont').classList.toggle('hidden',!canContinue);
-  $('result').classList.toggle('low',!canContinue);
+  $('result').classList.toggle('low',!canContinue);          // low: leave the plane in view
   if(!canContinue) setTimeout(()=>{ if(S.crashed) toast(document.body.classList.contains('touching')?'Watching the wreck…':'Press R to fly again'); },1200);
   clearTimeout(resultTimer);
-  resultTimer=setTimeout(()=>{ if(menuOpen) return; if(S.crashed||canContinue){ paused=true; overlay(false,true); } }, canContinue?500:5200);
+  resultTimer=setTimeout(()=>{ if(menuOpen) return; if(S.crashed||S.afloat||canContinue){ paused=true; overlay(false,true); } }, canContinue?500:S.afloat?1600:5200);
 }
 function labels(){
   $('bAssist').textContent='Flight assist: '+(assist?'ON':'OFF'); $('bAssist').hidden=rules.handling!=='easy';        // the other handling levels have their own help, or none

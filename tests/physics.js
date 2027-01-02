@@ -47,6 +47,12 @@ const INSIDE=()=>{
       if(!s.flat||s.least>-.2&&Math.abs(s.roll)<2.7) return {thr:.3,pitch:0,roll:Math.abs(s.roll)<2.4?1:roundTo(Math.PI)};
       return s.least>-.8||f[1]<-.15?{thr:.1,pitch:pull(),roll:0}:level(S.pos[1]); });
     return {points:game.show.points,out:+game.show.out.toFixed(1),sec:Math.round(end),crashed:S.crashed,why:S.crashed?$('rText').textContent:'',at:S.pos.map(Math.round),phase,say,title:$('rTitle').textContent,score:$('rScore').textContent,broken:S.broken,strain:+S.strain.toFixed(2)}; };
+  // an engine failure over the sea: glide, slow down just above the water, and put it on gently
+  FLYER.ditch=(lv,until=99)=>{ FLYER.go('free',lv,FLYER.calm); S.pos=[-6000,160,7000]; S.q=qEuler(Math.PI,0,0); S.w=[0,0,0]; S.vel=[0,-2,S.def.speeds.approach*.95/KT]; if(S.def.retract){ S.gearUp=true; S.gearAt=1; } takeOver(S); S.out='failed'; let wet=null, say=new Set();
+    const go=S.def.speeds.approach*.85/KT; FLYER.fly(150,t=>{ if(S.afloat){ wet=wet??t; return {stop:S.landing.shown||t-wet>until}; } const at=attitude(S.q), up=S.pos[1]-S.def.gearHeight*(S.gearAt>.5?.6:1), V=len(S.vel); const c=coaching(FLYER.kt(),up,null); if(c) say.add(c.msg);
+      if(up>9) return {thr:0,pitch:FLYER.lim(((-4+(V-go)*1.1)*DEG-at.pitch)*3-S.w[0]*1.2,-.6,.7),roll:FLYER.lim(-at.roll*2+S.w[2]*.4)};
+      const sink=-Math.max(.45,up*.3); return {thr:0,pitch:FLYER.lim((sink-S.vel[1])*.3-S.w[0]*1.2,-.5,.9),roll:FLYER.lim(-at.roll*2+S.w[2]*.4)}; });
+    return {title:$('rTitle').textContent,text:$('rText').textContent,score:$('rScore').textContent,crashed:S.crashed,afloat:!!S.afloat,slid:S.landing?Math.round(Math.hypot(S.pos[0]-S.landing.from[0],S.pos[2]-S.landing.from[1])):0,wait:wet,say:[...say],y:+S.pos[1].toFixed(2)}; };
   // slows to a stall, holds full back stick and full rudder, then recovers the way a pilot is taught
   FLYER.spin=(hand,dir)=>{ FLYER.go('free','normal',{handling:hand}); S.pos[1]+=3000; const y=S.pos[1], o={most:0,turn:0,alpha:0}; let kick=null, n=0;
     FLYER.fly(64,t=>{ const at=attitude(S.q); if(kick===null&&(S.margin<.01||S.stall||t>40)) kick=t;
@@ -191,6 +197,29 @@ async function twins(p){
     check(q.swing>(lv==='relaxed'?.5:4)&&q.swing<(lv==='relaxed'?12:70),`light twin, ${lv}: the dead engine pulls the nose round (${q.swing.toFixed(0)}° in 5 s)`,q.swing); check(lv==='relaxed'?q.belly.own:q.moved&&q.belly.warned&&q.belly.crashed&&/wheels were still up/.test(q.belly.why),lv==='relaxed'?'its wheels look after themselves on Relaxed':`light twin, ${lv}: a warning, then a crash, if the wheels stay up`,q.belly); }
   check(!r.ground,'the wheels cannot be folded on the ground'); check(r.fast>r.slow+12,`it is faster with the wheels up (${r.fast.toFixed(0)} against ${r.slow.toFixed(0)} knots)`); check(r.fail.dead===1&&!r.fail.out&&!r.gl,'a failure takes one engine and leaves the other',r.fail);
 }
+// an emergency on the water: done well it ends with a floating plane, done badly it is still a crash
+async function seas(p){
+  for(const id of await p.evaluate(()=>FLEET)){ const r=await p.evaluate(async id=>{ await loadPlane(id); become(S,id); FLYER.seed(7); const o=['relaxed','normal','hard','expert'].map(lv=>FLYER.ditch(lv)); frameOnce(); o.push(gl.getError()); become(S,DATA.first); return o; },id);
+    check(r.pop()===0&&r.every(x=>x.afloat&&!x.crashed&&x.title==='Safe on the water'&&x.slid>50&&x.slid<300&&/\d/.test(x.score)),`${id}: lands on the water and floats at every level`,r); check(r.every(x=>x.say.some(m=>/Nose a little up/.test(m))),`${id}: it says how`,r.map(x=>x.say)); }
+  const bad=await p.evaluate(async()=>{ const o={}; await loadPlane('twin');
+    const hit=(id,lv,{sink=1,kt=null,pitch=5,bank=0,gear=1})=>{ become(S,id); FLYER.go('free',lv,FLYER.calm); const v=(kt||S.def.speeds.liftOff)/KT; S.gearUp=!!gear; S.gearAt=S.def.retract?gear:0; $('rText').textContent='never touched'; S.pos=[-6000,(S.def.retract&&gear?S.def.belly:S.def.gearHeight)+.08,7000]; S.q=qEuler(Math.PI,pitch*DEG,bank*DEG); S.w=[0,0,0]; S.vel=[0,-sink,v]; S.airTime=10; S.flown=true; takeOver(S); FLYER.fly(.5,()=>({})); return S.afloat?'afloat':$('rText').textContent; };
+    for(const lv of ['normal','hard']){ o[lv]={gentle:hit('classic',lv,{}),steep:hit('classic',lv,{sink:5}),fast:hit('classic',lv,{kt:110,pitch:-1,sink:1.6}),banked:hit('classic',lv,{bank:25}),nose:hit('classic',lv,{pitch:-9}),twin:hit('twin',lv,{}),wheels:hit('twin',lv,{gear:0})}; }
+    become(S,DATA.first); return o; });
+  for(const lv of ['normal','hard']){ const q=bad[lv]; check(q.gentle==='afloat'&&/gently/.test(q.steep)&&/Slow down/.test(q.fast)&&/wings level|wingtip/i.test(q.banked)&&/nose/i.test(q.nose),`${lv}: too hard, too fast, banked or nose first is a crash`,q); check(q.twin==='afloat'&&(lv==='normal'?q.wheels==='afloat':/wheels dug/.test(q.wheels)),`${lv}: the twin should keep its wheels up`,q); }
+  // from open water into the shore: up a gentle beach, broken by a steep one, never into the ground
+  const shore=await p.evaluate(async()=>{ const o=[]; await loadPlane('twin'); let seed=11; const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+    for(const id of ['classic','twin']){ become(S,id); for(let n=0,tries=0;n<10&&tries<4000;tries++){ const sx=(R()-.5)*12000, sz=(R()-.5)*12000, hd=R()*6.28, f=attitude(qEuler(hd,0,0)).f, off=[20,45,80,120][n%4]; if(terrainHeight(sx,sz)>-3) continue;
+      let m=0; while(m<1500&&terrainHeight(sx+f[0]*m,sz+f[2]*m)<0) m+=2; if(m>=1500||m<off) continue; n++;
+      FLYER.go('free','normal',FLYER.calm); const v=S.def.speeds.liftOff/KT, wheels=!S.def.retract; S.gearUp=!wheels; S.gearAt=wheels?0:1; S.pos=[sx+f[0]*(m-off),(wheels?S.def.gearHeight:S.def.belly)+.08,sz+f[2]*(m-off)]; S.q=qEuler(hd,4*DEG,0); S.w=[0,0,0]; S.vel=[f[0]*v,-1,f[2]*v]; S.airTime=10; S.flown=true; takeOver(S); let deep=-9;
+      FLYER.fly(25,()=>{ if(S.crashed) return {stop:1}; deep=Math.max(deep,terrainHeight(S.pos[0],S.pos[2])-S.pos[1]); return {stop:S.landing&&S.landing.shown}; });
+      o.push({id,off,end:S.crashed?$('rText').textContent:S.landing&&S.landing.shown?S.landing.beached?'beached':'afloat':'lost',deep:+deep.toFixed(2)}); } }
+    become(S,DATA.first); return o; });
+  check(shore.length===20&&shore.every(x=>x.deep<-.5&&x.end!=='lost')&&shore.some(x=>x.end==='beached')&&shore.some(x=>/shore/.test(x.end)),'it slides up a gentle beach, and a steep shore breaks it up',shore);
+  const kept=await p.evaluate(()=>{ const before=JSON.stringify(LEVELS.map((l,i)=>bests('landings',i))); FLYER.ditch('normal'); return [before,JSON.stringify(LEVELS.map((l,i)=>bests('landings',i))),$('rScore').textContent]; });
+  check(kept[0]===kept[1]&&!/best/.test(kept[2]),'a landing on water is no record for a runway',kept);
+  const end=await p.evaluate(async()=>{ FLYER.ditch('normal'); const a={thr:S.thr,y:S.pos[1]}; FLYER.fly(20,()=>({thr:1,pitch:1})); const o={still:len(S.vel)<1,y:Math.abs(S.pos[1]-a.y)<.3,cont:$('rCont').classList.contains('hidden')}; start('takeoff'); paused=true; o.again=!S.afloat&&!S.out&&S.onGround; return o; });
+  check(end.still&&end.y&&end.cont&&end.again,'it stays afloat with no way to take off again, and a new flight starts afresh',end);
+}
 async function course(p){
   await p.evaluate(fs.readFileSync(path.join(__dirname,'flights.js'),'utf8')+';window.FLIGHTS=FLIGHTS;window.flyOne=flyOne;');
   const r=await p.evaluate(()=>{ chooseLevel('hard'); const o=flyOne(FLIGHTS.find(f=>f.name==='ring course')); return {ring:game.ring,time:game.ringTime,said:o.said.slice(-1),kept:bests('rings',2).classic}; }); check(r.ring===10&&r.time<400&&Math.abs(r.kept-r.time)<.02,'the ring course can be flown on Hard, in wind',r);
@@ -219,7 +248,7 @@ async function cost(p){
 (async()=>{
   const b=await open(page); await b.page.evaluate(()=>loadModel('bush')); await b.page.evaluate(INSIDE);
   const only=(process.argv[2]||'').toLowerCase().split(',').filter(Boolean);          // e.g. node tests/physics.js landing,rules
-  for(const [name,fn] of [['Performance',()=>numbers(b.page)],['Flying',()=>flying(b.page)],['Landing',()=>landings(b.page)],['Planes',()=>planes(b.page)],['Rules',()=>rulesWork(b.page)],['Difficulty',()=>difficulty(b)],['Ring course',()=>course(b.page)],['Aerobatic box',()=>routines(b.page)],['Twin',()=>twins(b.page)],['Screens',()=>screens()],['Cost',()=>cost(b.page)]]){ if(only.length&&!only.includes(name.toLowerCase())) continue; console.log(name); await fn(); }
+  for(const [name,fn] of [['Performance',()=>numbers(b.page)],['Flying',()=>flying(b.page)],['Landing',()=>landings(b.page)],['Planes',()=>planes(b.page)],['Rules',()=>rulesWork(b.page)],['Difficulty',()=>difficulty(b)],['Ring course',()=>course(b.page)],['Aerobatic box',()=>routines(b.page)],['Twin',()=>twins(b.page)],['Water',()=>seas(b.page)],['Screens',()=>screens()],['Cost',()=>cost(b.page)]]){ if(only.length&&!only.includes(name.toLowerCase())) continue; console.log(name); await fn(); }
   check(!b.errors.length,'no errors in the page',b.errors.join(' | ')); await b.close();
   console.log(bad?bad+' failed':'all passed'); process.exit(bad?1:0);
 })().catch(e=>{ console.error(e); process.exit(1); });
