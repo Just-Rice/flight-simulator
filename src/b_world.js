@@ -33,8 +33,23 @@ function onRunway(x,z){
   }
   return null;
 }
+// The ground under a small strip is made flat here, and runs back into the hills over ap.level metres
+function levelGround(){
+  for(const ap of AIRPORTS) if(ap.level) for(let j=0;j<=N;j++) for(let i=0;i<=N;i++){
+    const [along,lat]=approachInfo(ap,-HALF+i*CELL,-HALF+j*CELL), off=Math.hypot(Math.max(0,along),Math.max(0,lat-ap.w/2));
+    if(off<ap.level+CELL){ const k=j*(N+1)+i; H[k]+=(ap.elev-H[k])*(1-smooth(CELL,CELL+ap.level,off)); }
+  }
+}
+// where a landing should touch down: this far in from the end of the runway
+const touchZone=ap=>Math.min(270,ap.len*.3);
 function clearOfAirports(x,z,pad){
   for(const ap of AIRPORTS){
+    if(ap.cut){        // a strip in the woods: only a narrow lane is free of trees
+      const [side,end,lane]=ap.cut, [along,lat]=approachInfo(ap,x,z);
+      if(along<lane&&lat<side+Math.max(0,along-end)*.05) return false;
+      for(const [x0,z0,x1,z1] of ap.clear||[]) if(x>ap.x+x0&&x<ap.x+x1&&z>ap.z+z0&&z<ap.z+z1) return false;
+      continue;
+    }
     if(Math.abs(x-ap.x)<(ap.axis==='z'?150:ap.len/2+90)+pad && Math.abs(z-ap.z)<(ap.axis==='x'?150:ap.len/2+90)+pad) return false;
     const [along,lat]=approachInfo(ap,x,z);
     if(along>0 && along<2200 && lat<125+along*.08) return false;

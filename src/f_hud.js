@@ -24,6 +24,7 @@ function minimap(at,target){
     const a=ap.axis==='z'?map(ap.x,ap.z-ap.len/2):map(ap.x-ap.len/2,ap.z), b=ap.axis==='z'?map(ap.x,ap.z+ap.len/2):map(ap.x+ap.len/2,ap.z);
     g.strokeStyle='#fff'; g.lineWidth=5; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
   }
+  if(game.mode==='box'){ const p=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>map(BOX.at[0]+u*BOX.half,BOX.at[1]+v*BOX.half)); g.strokeStyle='#ffd23f'; g.lineWidth=2.5; g.beginPath(); p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q)); g.closePath(); g.stroke(); }
   if(game.mode==='rings') RINGS.forEach((o,i)=>{ if(i<game.ring) return; const p=map(o.p[0],o.p[2]); g.fillStyle=i===game.ring?'#ffd23f':'#ff8a50'; g.beginPath(); g.arc(p[0],p[1],i===game.ring?5.5:3,0,7); g.fill(); });
   if(target){    // dashed line to the current goal, pinned to the rim when far away
     const p=map(target[0],target[2]); let dx=p[0]-cx, dy=p[1]-cy; const d=Math.hypot(dx,dy), m=r-7; if(d>m){ dx*=m/d; dy*=m/d; }
@@ -45,7 +46,7 @@ function approach(at){
   if(S.onGround) return null;
   for(const ap of AIRPORTS) for(const end of [1,-1]){
     const s=ap.axis==='z'?S.pos[2]-ap.z:ap.x-S.pos[0], u=ap.axis==='z'?S.pos[0]-ap.x:S.pos[2]-ap.z;
-    const aim=end*(ap.len/2-270), dist=(s-aim)*end;
+    const aim=end*(ap.len/2-touchZone(ap)), dist=(s-aim)*end;
     const rwHdg = ap.axis==='z' ? (end>0?0:Math.PI) : (end>0?Math.PI/2:-Math.PI/2);
     const dh=Math.atan2(Math.sin(at.hdg-rwHdg),Math.cos(at.hdg-rwHdg));
     if(dist>-60 && dist<5500 && Math.abs(u)<60+Math.max(dist,0)*.18 && Math.abs(dh)<50*DEG && S.pos[1]-ap.elev<600){
@@ -71,7 +72,7 @@ function tag(x,y,label,bg,fg){
 // The landing in progress, if the gates and the runway sign should show
 function landingAhead(at){
   const ap=approach(at);
-  return ap && (game.mode==='landing' || (game.mode==='rings'?game.ring>=RINGS.length:game.mode==='free'||S.time>40)) ? ap : null;
+  return ap && (toLand() || (game.mode==='rings'?game.ring>=RINGS.length:game.mode==='free'||S.time>40)) ? ap : null;
 }
 // The green gates down to the runway, as flat triangles for the graphics card: part of the scene, so the plane and the hills can
 // stand in front of them, but with lines of the same width at any distance. Returns [x,y,z,w, r,g,b,a] for each corner, far gates first.
@@ -108,22 +109,27 @@ function pointer(p,label){
 
 /* ---------- the one instruction shown at the top ---------- */
 function coaching(ias,agl,ap){
-  const t=document.body.classList.contains('touching'), kn=S.def.speeds;
+  const t=document.body.classList.contains('touching'), kn=S.def.speeds, own=S.def.tips||{};
   const c=(title,msg,keys='',tip='')=>({title,msg,keys,tip});
   if(S.out && !S.onGround) return c(S.out==='fuel'?'Out of fuel':'Engine failure','Glide at '+kn.approach+' knots and land',FLY,'Pick a runway or a flat field now, and do not pull up to stretch the glide.');
-  if(S.landing && !S.landing.shown && S.onGround && S.thr<.8) return c('Touched down','Slow to a stop',t?'':hint(['S'],'power off')+hint(['Space'],'brake'),'Hold the brake, and steer with small taps.');
+  if(S.landing && !S.landing.shown && S.onGround && S.thr<.8) return c('Touched down','Slow to a stop',t?'':hint(['S'],'power off')+hint(['Space'],'brake'),own.stop||'Hold the brake, and steer with small taps.');
   if(S.onGround){
     const name=game.mode==='rings' && game.ring<RINGS.length?'Ring course':'Takeoff';
     if(S.thr<.8) return c(name+' · step 1 of 3',t?'Slide POWER to the top':'Full power',t?'':hint(['W'],'hold'),'The plane rolls by itself once it has power.');
-    if(ias<kn.liftOff) return c(name+' · step 2 of 3','Stay on the runway',t?'':hint(['A','D'],'steer'),'Small taps keep it on the white line.');
-    return c(name+' · step 3 of 3',t?'Pull the stick down to lift off':'Lift off now',t?'':hint(['↓'],'pull up'),'A gentle pull is enough. Let go once it climbs.');
+    if(ias<kn.liftOff) return c(name+' · step 2 of 3','Stay on the runway',t?'':hint(['A','D'],'steer'),own.roll||'Small taps keep it on the white line.');
+    return c(name+' · step 3 of 3',t?'Pull the stick down to lift off':'Lift off now',t?'':hint(['↓'],'pull up'),own.lift||'A gentle pull is enough. Let go once it climbs.');
   }
   if(game.mode==='crash') return c('Crash test','Brace for impact');
+  if(game.mode==='box'){
+    const s=game.show, f=figure(), sum=s.points.reduce((a,b)=>a+b,0); if(!f) return c('Routine complete','Fly on, or go again',t?'':hint(['R'],'again'));
+    if(s.away>.5) return c('Outside the box',S.pos[1]<BOX.low?'Too low: climb':S.pos[1]>BOX.high?'Too high: go down':'Turn back into the box',FLY,'Every second outside costs four points.');
+    return c(`Figure ${s.n+1} of ${FIGURES.length} · ${sum} points`,ias<kn.slow&&s.most<.5?'Too slow: add power':t?f.touch:f.say,t?'':'<span>'+K(...f.keys)+f.how+'</span>',f.tip);
+  }
   const slow=ias<kn.addPower, fast=ap && ap.dist<2500 && ias>kn.approachFast;
   if(game.mode==='rings' && game.ring<RINGS.length) return c(`Ring ${game.ring+1} of ${RINGS.length} · ${fmt(game.ringStart==null?0:S.time-game.ringStart)}`,slow?'Too slow: add power':'Fly through the yellow ring',slow?hint(['W'],'more power'):FLY,'Turn toward the next ring before you reach this one.');
   if(ap && agl<14 && ap.dist<500) return c('Touchdown',t?'Power off, pull gently':'Power off, ease the nose up',t?'':hint(['S'],'power off')+hint(['↓'],'gently'),'Hold it just above the runway and let it settle.');
-  if(game.mode==='landing' || (ap && (game.mode!=='takeoff' || S.time>40))){
-    if(ap) return c(`Landing · ${km(Math.max(ap.dist,0))} to go`, slow?'Too slow: add power':fast?'Too fast: less power':'Fly through the green gates', slow?hint(['W'],'more power'):fast?hint(['S'],'less power'):FLY,'Keep the gates in the middle and the speed near '+(kn.approach-7)+' knots. Flaps help you slow down.');
+  if(toLand() || (ap && (game.mode!=='takeoff' || S.time>40))){
+    if(ap) return c(`${game.mode==='strip'?'Bush strip':'Landing'} · ${km(Math.max(ap.dist,0))} to go`, slow?'Too slow: add power':fast?'Too fast: less power':'Fly through the green gates', slow?hint(['W'],'more power'):fast?hint(['S'],'less power'):FLY,own.land||'Keep the gates in the middle and the speed near '+(kn.approach-7)+' knots. Flaps help you slow down.');
     return c('Landing','Line up with the runway',FLY,'Follow the yellow arrow. Turn wide and come in from a few kilometres out.');
   }
   if(game.mode==='rings') return c('Course complete · '+fmt(game.ringTime||0),'Now land back on a runway',FLY);
@@ -152,20 +158,23 @@ function drawHud(){
   if(game.mode==='rings' && game.ring<RINGS.length){
     const g=RINGS[game.ring]; target=g.p; label='Ring '+km(len(sub(g.p,S.pos)));
     if(full) pointer([g.p[0],g.p[1]+g.R+4,g.p[2]],km(len(sub(g.p,S.pos))));
+  } else if(figure()){
+    const d=Math.hypot(BOX.at[0]-S.pos[0],BOX.at[1]-S.pos[2]), mid=[BOX.at[0],500,BOX.at[1]]; label=inBox(S.pos)?'Inside the box':'Box '+km(d); if(!inBox(S.pos)){ target=mid; if(full) pointer(mid,'Box'); }
   } else {
     const best=nearestField(S.pos);
-    const aimEnd=ap?ap.aim:null, port=ap?ap.ap:game.mode==='landing'?fieldById(DATA.world.starts.landing.field):best;
+    const aimEnd=ap?ap.aim:null, port=ap?ap.ap:toLand()?fieldById(DATA.world.starts[game.mode].field):best;
     target=aimEnd!=null?runwayPoint(port,aimEnd,0,port.elev):[port.x,port.elev,port.z];
     const d=Math.hypot(target[0]-S.pos[0],target[2]-S.pos[2]);
     label=port.label+' runway '+km(d);
     if(!S.onGround&&full){
       if(landingNow){ if(d>350){ const q=project([target[0],port.elev,target[2]]); if(q[2]>0 && q[0]>60 && q[0]<W-60) tag(q[0],q[1]-Math.min(46,9000/d+14),'RUNWAY','#fff','#0c1b30'); } }
-      else if(game.mode==='landing' && d>350) pointer([target[0],port.elev+30,target[2]],'Runway');
+      else if(toLand() && d>350) pointer([target[0],port.elev+30,target[2]],'Runway');
     }
   }
   if(!bare) minimap(at,full?target:null); put('mapLbl',label);
   // what the chosen difficulty adds: fuel, wind and trim
   const sys=[];
+  if(figure()&&!full) sys.push('Next: '+figure().name.toLowerCase()+' · '+game.show.points.reduce((a,b)=>a+b,0));
   if(rules.fuel==='burns'&&S.def.shape){ const left=Math.round(S.fuel/ration(S)*100), txt='Fuel '+left+'%'; sys.push(left<20?'<b>'+txt+'</b>':txt); }
   if(weather.on) sys.push('Wind '+String(Math.round(weather.from/DEG/10)*10%360).padStart(3,'0')+'° '+Math.round(weather.speed*KT)+' kt');
   if(rules.handling==='real'){ const t=Math.round(S.trim*100); sys.push('Trim '+(t>0?'▲ '+t:t<0?'▼ '+-t:'0')+(document.body.classList.contains('touching')?'':' (T / G)')); }
@@ -177,7 +186,7 @@ function drawHud(){
   if(msg){ put('coachTitle',msg.title); put('coachMsg',msg.msg); put('coachKeys',msg.keys,'innerHTML'); put('coachTip',rules.help==='tips'?msg.tip:''); }
 
   // speed, with a plain verdict
-  const kn=S.def.speeds, [lo,top]=kn.scale, per=(top-lo)/100, approaching=game.mode==='landing'||landingNow, hi=approaching?kn.approach:kn.cruise, zone=S.plane+hi;
+  const kn=S.def.speeds, [lo,top]=kn.scale, per=(top-lo)/100, approaching=toLand()||landingNow, hi=approaching?kn.approach:kn.cruise, zone=S.plane+hi;
   put('spdVal',String(Math.round(ias)));
   if(ui.zone!==zone){ ui.zone=zone; const edges=[lo,kn.stall,kn.slow,hi,top]; for(let i=0;i<4;i++){ const e=$('z'+i); e.style.left=(edges[i]-lo)/per+'%'; e.style.width=(edges[i+1]-edges[i])/per+'%'; } }
   $('spdMark').style.left=clamp((ias-lo)/per,0,100)+'%';
@@ -199,7 +208,8 @@ function drawHud(){
   // power and flaps
   const pc=Math.round(S.thr*100), flaps=S.def.flaps[S.flaps].deg;
   put('powLbl',`Power ${pc}%`+(S.brake?' · brake on':'')+(rules.handling!=='easy'||assist?'':' · no assist'));
-  put('flapLbl',`Flaps ${flaps}°  (F / V)`);
+  const has=S.def.flaps.length>1; if(ui.flaps!==has){ ui.flaps=has; document.body.classList.toggle('noflaps',!has); }
+  put('flapLbl',has?`Flaps ${flaps}°  (F / V)`:'No flaps');
   $('powFill').style.width=pc+'%';
   $('thrFill').style.height=(S.thr*100)+'%';
   put('thrLbl',pc+'%'); put('flapNow','Flaps '+flaps+'°');

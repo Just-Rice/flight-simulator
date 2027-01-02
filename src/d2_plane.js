@@ -2,11 +2,14 @@
 const PVS=`in vec3 aPos,aNor; in vec2 aUV; uniform mat4 uVP,uM; out vec3 vW,vN,vL; out vec2 vUV;
 void main(){ vec4 w=uM*vec4(aPos*${(1/1).toFixed(1)},1.0); vW=w.xyz; vN=mat3(uM)*aNor; vL=aPos; vUV=aUV; gl_Position=uVP*w; }`;
 const pPlane=program(PVS,COMMON+SHADOWFN+`
-in vec3 vW,vN,vL; in vec2 vUV; out vec4 o; uniform sampler2D uTex; uniform vec4 uPaint; uniform float uChar,uHeat,uAlpha;
+in vec3 vW,vN,vL; in vec2 vUV; out vec4 o; uniform sampler2D uTex; uniform vec4 uPaint; uniform vec3 uKey; uniform float uChar,uHeat,uAlpha;
 void main(){
   vec4 t=texture(uTex,vUV); vec3 alb=t.rgb; float m=t.a*255.0;
   float glass=1.0-smoothstep(10.0,30.0,abs(m-130.0)), metal=1.0-smoothstep(8.0,22.0,abs(m-190.0)), matte=1.0-smoothstep(8.0,20.0,abs(m-215.0));
-  if(uPaint.a>0.0){ float red=clamp((alb.r-max(alb.g,alb.b)*1.6)*6.0,0.0,1.0); alb=mix(alb,uPaint.rgb*(alb.r*1.8),red); }
+  if(uPaint.a>1.5){          // another colour scheme: whatever has the plane's main colour takes the new one, shading and all
+    float like=dot(alb,uKey)/max(length(alb)*length(uKey),0.0001);
+    alb=mix(alb,uPaint.rgb*dot(alb,uKey)/dot(uKey,uKey),smoothstep(0.93,0.985,like)*(1.0-glass));
+  } else if(uPaint.a>0.0){ float red=clamp((alb.r-max(alb.g,alb.b)*1.6)*6.0,0.0,1.0); alb=mix(alb,uPaint.rgb*(alb.r*1.8),red); }
   vec3 V=normalize(uEye-vW); vec3 n=normalize(vN); float back=0.0;
   if(dot(n,V)<-0.12&&!gl_FrontFacing){ n=-n; back=1.0; alb=vec3(0.035,0.033,0.03); glass=0.0; metal=0.0; }
   float rough=mix(mix(0.30,0.34,metal),0.75,max(matte,back)); rough=mix(rough,0.07,glass);
@@ -40,11 +43,13 @@ const pPlaneDepth=program(PVS,'out vec4 o; void main(){ o=vec4(1.0); }',['aPos',
 const MODELS={};          // the ones that are ready to draw, by name
 const coming={};
 const loadModel=id=>coming[id]=coming[id]||(async()=>{
-  const at='assets/aircraft/'+id, [info,mesh,paint]=await Promise.all([readJson(at+'.json'),unz(at+'.bin.gz'),loadImg(at+'.webp')]);
-  return MODELS[id]=buildModel(info,mesh,texture(paint,{srgb:true,aniso:4}));
+  const pit=id.startsWith('cockpit/'), at=pit?'assets/cockpits/'+id.slice(8):'assets/aircraft/'+id, [info,mesh,paint]=await Promise.all([readJson(at+'.json'),unz(at+'.bin.gz'),loadImg(at+'.webp')]);
+  const M=buildModel(info,mesh,texture(paint,{srgb:true,aniso:4})); if(pit) buildScreen(M); return MODELS[id]=M;
 })().catch(e=>{ delete coming[id]; throw e; });
+const pitOf=def=>def.cockpit?MODELS['cockpit/'+def.cockpit]:null;
+const loadPlane=id=>Promise.all([loadModel(PLANES[id].model),...(PLANES[id].cockpit?[loadModel('cockpit/'+PLANES[id].cockpit)]:[])]);       // all it takes to fly one
 function buildModel(info,raw,tex){
-  const M={info,tex,parts:{},names:Object.keys(info.lods[0].ranges),size:info.size?Math.max(...info.size):10};
+  const M={info,tex,parts:{},names:Object.keys(info.lods[0].ranges).filter(n=>!(info.optional||[]).includes(n)),size:info.size?Math.max(...info.size):10};
   M.lods=info.lods.map((L,level)=>{
     // vertex: int16 xyz (times the plane's own scale), int16 part, int8 normal, uint16 uv
     const n=L.nv, i16=new Int16Array(raw,L.offset,n*8), i8=new Int8Array(raw,L.offset,n*16), u16=new Uint16Array(raw,L.offset,n*8), idx=new Uint16Array(raw,L.offset+n*16,L.nt*3);
@@ -73,20 +78,30 @@ function buildModel(info,raw,tex){
   return M;
 }
 // the lights it can still show: one on a part that broke off has lost its power
-const lightsOf=a=>a.lost.size?a.model.lights.filter(l=>!a.lost.has(l.on)):a.model.lights;
+const lightsOf=a=>a===hangar.plane?[]:a.lost.size?a.model.lights.filter(l=>!a.lost.has(l.on)):a.model.lights;
 const mT=(p)=>[1,0,0,0, 0,1,0,0, 0,0,1,0, p[0],p[1],p[2],1];
 function hinge(p0,p1,ang){ const a=norm(sub(p1,p0)); return mMul(mT(p0),mMul(mModel(qAxis(a[0],a[1],a[2],ang),[0,0,0]),mT(mul(p0,-1)))); }
+const about=(p,q)=>mMul(mT(p),mMul(mModel(q,[0,0,0]),mT(mul(p,-1))));
 // where each moving part is, for a set of control positions such as {roll,pitch,yaw,flap}
 function surfaceMatrices(M,state){
   const m={};
   for(const name of M.names){
     const p=M.parts[name]; if(!p.control) continue;
-    const v=(state[p.control]||0)*p.gain;
+    if(p.pivot){       // a stick leans both ways; a yoke turns, and slides in and out
+      const [x,y]=p.gain, turn=qAxis(0,0,1,-(state.roll||0)*(p.control==='yoke'?x:y)), lean=(state.pitch||0);
+      m[name]=p.control==='yoke'?mMul(mT([0,0,lean*y]),about(p.pivot,turn)):about(p.pivot,qMul(qAxis(1,0,0,lean*x),turn)); continue;
+    }
+    const v=(state[p.control]||0)*(p.gain??1);
     m[name]=p.hinge?hinge(p.hinge[0],p.hinge[1],v):mT(mul(p.slide,v));
   }
   return m;
 }
-const surfacesOf=a=>{ const c=a.air; return surfaceMatrices(a.model,c&&modern(a)?{roll:c.ail,pitch:c.elev,yaw:c.rud,flap:a.flapAng}:{roll:a.ctl.roll,pitch:a.ctl.pitch,yaw:a.ctl.yaw,flap:a.flapAng}); };
+const surfacesOf=a=>{ const c=a.air, s=c&&modern(a)?{roll:c.ail,pitch:c.elev,yaw:c.rud}:{roll:a.ctl.roll,pitch:a.ctl.pitch,yaw:a.ctl.yaw}; s.flap=a.flapAng; s.gear=a.gearAt; return surfaceMatrices(a.model,s); };
+// the levers in its cockpit follow the pilot's hands
+const leversOf=a=>surfaceMatrices(pitOf(a.def),{roll:a.ctl.roll,pitch:a.ctl.pitch,yaw:a.ctl.yaw,throttle:a.thr,flap:a.flapAng/(a.def.flaps[a.def.flaps.length-1].deg*DEG||1),gear:a.gearAt});
+// the colours it wears: [paint, 2, main colour of the original], or nothing for the paint it came with
+const schemeOf=a=>{ const p=a.def.paints, c=p&&p.list[a.paint]; return c&&c[1]?{to:c[1],key:p.key}:null; };
+
 function drawPart(prog,lod,name,model){ const r=lod.ranges[name]; if(!r||!r[1]) return; prog.m('uM',model); gl.drawElements(gl.TRIANGLES,r[1],gl.UNSIGNED_SHORT,r[0]*2); }
 function drawPiece(prog,M,lod,name,model){ drawPart(prog,lod,name,model); for(const n of M.joined[name]||[]) drawPart(prog,lod,n,model); }
 // how much of the screen's height a model fills decides how detailed it needs to be
@@ -129,16 +144,26 @@ function buildCockpit(){
   for(const s of [-.27,.27]) m.box(s,-.05,.55,.42,.5,.1,seat);
   const d=new Float32Array(16); affine(d,0,0,0,0,0);
   Cockpit.frame=instanced(m,d,true);
-  const c=Cockpit.canvas=document.createElement('canvas'); c.width=1024; c.height=352; Cockpit.g=c.getContext('2d');
-  drawGauges({ias:0,alt:0,vs:0,pitch:0,roll:0,hdg:0,rpm:0,flaps:0},S.def.gauges);
-  Cockpit.tex=texture(c,{srgb:true});
+  Object.assign(Cockpit,screenFor(1024,[232,512,792]));
   const q=[[-.62,-.04,-.695,0,1],[.62,-.04,-.695,1,1],[.62,.385,-.695,1,0],[-.62,.385,-.695,0,0]];
   const v=[]; for(const i of [0,1,2,0,2,3]) v.push(...q[i]);
   const b=buffer(new Float32Array(v));
   Cockpit.panel=vao([[b,0,3,gl.FLOAT,false,20,0],[b,1,2,gl.FLOAT,false,20,12]]);
 }
-function drawGauges(s,dials){
-  const g=Cockpit.g; g.fillStyle='#1b1d21'; g.fillRect(0,0,1024,352);
+// the instruments are drawn on a canvas; at: the middle of each column of dials
+function screenFor(w,at){
+  const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=352; const o={canvas,g:canvas.getContext('2d'),w,at};
+  drawGauges(o,{ias:0,alt:0,vs:0,pitch:0,roll:0,hdg:0,rpm:[0],flaps:0},PLANES[DATA.first].gauges); o.tex=texture(canvas,{srgb:true}); return o;
+}
+// the live instruments of a cockpit with its own model
+function buildScreen(M){
+  const I=M.info, w=Math.round(352*I.panelAspect/8)*8, n=w>1050?4:3, left=w>800?130:10, right=w>1000&&n<4?130:10, step=(w-left-right)/n;
+  M.screen=screenFor(w,Array.from({length:n},(_,i)=>left+step*(i+.5)));
+  const v=[]; for(const i of [0,1,2,0,2,3]) v.push(...I.panel[i],i===1||i===2?1:0,i<2?1:0);
+  const b=buffer(new Float32Array(v)); M.screen.panel=vao([[b,0,3,gl.FLOAT,false,20,0],[b,1,2,gl.FLOAT,false,20,12]]);
+}
+function drawGauges(screen,s,dials){
+  const {g,w,at}=screen; g.fillStyle='#1b1d21'; g.fillRect(0,0,w,352);
   const dial=(x,y,label,draw)=>{
     g.save(); g.translate(x,y);
     g.fillStyle='#35383e'; g.beginPath(); g.arc(0,0,80,0,7); g.fill();
@@ -151,23 +176,24 @@ function drawGauges(s,dials){
     for(let i=0;i<=n;i++){ const a=a0+sweep*i/n; g.lineWidth=2; g.beginPath(); g.moveTo(Math.sin(a)*62,-Math.cos(a)*62); g.lineTo(Math.sin(a)*70,-Math.cos(a)*70); g.stroke();
       if(labels&&labels[i]!==undefined) g.fillText(labels[i],Math.sin(a)*49,-Math.cos(a)*49); } };
   const needle=(a,len,w,col='#fff')=>{ g.strokeStyle=col; g.lineWidth=w; g.lineCap='round'; g.beginPath(); g.moveTo(-Math.sin(a)*12,Math.cos(a)*12); g.lineTo(Math.sin(a)*len,-Math.cos(a)*len); g.stroke(); g.fillStyle='#555'; g.beginPath(); g.arc(0,0,6,0,7); g.fill(); };
-  dial(232,90,'AIRSPEED',()=>{
+  dial(at[0],90,'AIRSPEED',()=>{
     const top=dials.speed, n=top/20;
     dials.arcs.forEach(([a,b,col],i)=>{ g.strokeStyle=col; g.lineWidth=i?6:3; g.beginPath(); g.arc(0,0,i?66:60,a/top*5.2-1.57,b/top*5.2-1.57); g.stroke(); });      // flaps, normal, caution
     ticks(n,0,5.2,Array.from({length:n+1},(_,i)=>String(i*20))); needle(clamp(s.ias,0,top)/top*5.2,60,4); });
-  dial(512,90,'',()=>{
+  dial(at[1],90,'',()=>{
     g.save(); g.beginPath(); g.arc(0,0,72,0,7); g.clip(); g.rotate(-s.roll); const off=s.pitch/DEG*2.4;
     g.fillStyle='#3d86d8'; g.fillRect(-120,-220+off,240,220); g.fillStyle='#8a5a32'; g.fillRect(-120,off,240,220);
     g.strokeStyle='#fff'; g.lineWidth=2; for(let d=-30;d<=30;d+=10){ const y=off-d*2.4, w=d?16:110; g.beginPath(); g.moveTo(-w,y); g.lineTo(w,y); g.stroke(); }
     g.restore(); g.strokeStyle='#ffd23f'; g.lineWidth=5; g.beginPath(); g.moveTo(-40,0); g.lineTo(-14,0); g.lineTo(0,9); g.lineTo(14,0); g.lineTo(40,0); g.stroke(); });
-  dial(792,90,'ALTITUDE ft',()=>{ ticks(10,0,6.2832*0.9999,['0','1','2','3','4','5','6','7','8','9']); needle(s.alt/10000*6.2832,38,6); needle((s.alt%1000)/1000*6.2832,62,3); });
-  dial(232,262,'VERT SPEED',()=>{ ticks(8,-4.71-0,6.2832*.75,['2','1.5','1','.5','0','.5','1','1.5','2']); needle(-1.57+clamp(s.vs,-2000,2000)/2000*2.356,60,4); });
-  dial(512,262,'HEADING',()=>{ g.save(); g.rotate(-s.hdg); g.fillStyle='#e8e8e8'; g.font='bold 17px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  dial(at[2],90,'ALTITUDE ft',()=>{ ticks(10,0,6.2832*0.9999,['0','1','2','3','4','5','6','7','8','9']); needle(s.alt/10000*6.2832,38,6); needle((s.alt%1000)/1000*6.2832,62,3); });
+  dial(at[0],262,'VERT SPEED',()=>{ ticks(8,-4.71-0,6.2832*.75,['2','1.5','1','.5','0','.5','1','1.5','2']); needle(-1.57+clamp(s.vs,-2000,2000)/2000*2.356,60,4); });
+  dial(at[1],262,'HEADING',()=>{ g.save(); g.rotate(-s.hdg); g.fillStyle='#e8e8e8'; g.font='bold 17px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
     for(let i=0;i<12;i++){ const a=i/12*6.2832; g.save(); g.rotate(a); g.fillText(['N','3','6','E','12','15','S','21','24','W','30','33'][i],0,-54); g.restore(); } g.restore();
     g.fillStyle='#ffd23f'; g.beginPath(); g.moveTo(0,-34); g.lineTo(9,8); g.lineTo(0,2); g.lineTo(-9,8); g.fill(); });
-  dial(792,262,'RPM x100',()=>{ const n=dials.rpm/500; ticks(n,-2.4,4.8,Array.from({length:n+1},(_,i)=>String(i*5))); needle(-2.4+s.rpm/dials.rpm*4.8,60,4,'#ff8b5c'); });
+  s.rpm.forEach((rpm,k)=>{ if(at[2+k]) dial(at[2+k],262,s.rpm.length>1?(k?'RIGHT RPM':'LEFT RPM'):'RPM x100',()=>{ const n=dials.rpm/500; ticks(n,-2.4,4.8,Array.from({length:n+1},(_,i)=>String(i*5))); needle(-2.4+rpm/dials.rpm*4.8,60,4,'#ff8b5c'); }); });
   g.textAlign='center'; g.font='bold 20px sans-serif';
-  g.fillStyle='#9aa0a8'; g.fillText('FLAPS',72,150); g.fillStyle='#8fd0ff'; g.font='bold 36px sans-serif'; g.fillText(s.flaps+'°',72,190);
+  if(at[0]>160){ g.fillStyle='#9aa0a8'; g.fillText('FLAPS',72,150); g.fillStyle='#8fd0ff'; g.font='bold 36px sans-serif'; g.fillText(s.flaps+'°',72,190); }
+  if(w-at[2]<200) return;
   g.fillStyle='#25282e'; g.fillRect(900,40,96,272); g.fillStyle='#9aa0a8'; g.font='bold 14px sans-serif';
   ['COM 118.30','NAV 110.50','XPDR 1200'].forEach((t,i)=>{ g.fillStyle='#07090b'; g.fillRect(906,56+i*66,84,34); g.fillStyle='#ffa940'; g.fillText(t,948,78+i*66); });
 }

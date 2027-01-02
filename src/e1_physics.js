@@ -127,11 +127,12 @@ function rigOf(def){
 function gearOf(def){
   const s=def.shape; if(s.gear) return s.gear;
   const W=(s.empty+s.fuel)*AIR.g, main=s.wheels.filter(w=>w.brake), third=s.wheels.filter(w=>!w.brake), zm=main[0].at[2], zt=third.length?third[0].at[2]:1, share=third.length?clamp(zm/(zm-zt),.06,.4):0;
-  const list=s.wheels.map(w=>{ const load=W*(w.brake?1-share:share)/(w.brake?main.length:third.length), sag=w.sag||.07; return {at:[w.at[0],w.at[1]-sag,w.at[2]],k:load/sag,d:load/sag*.045,sag,brake:w.brake||0,steer:(w.steer||0)*DEG,castor:!!w.castor}; });
+  // a tailwheel turns the other way to swing the nose the same way
+  const list=s.wheels.map(w=>{ const load=W*(w.brake?1-share:share)/(w.brake?main.length:third.length), sag=w.sag||.07; return {at:[w.at[0],w.at[1]-sag,w.at[2]],k:load/sag,d:load/sag*.045,sag,brake:w.brake||0,steer:(w.steer||0)*DEG*(!w.brake&&w.at[2]>zm?-1:1),castor:!!w.castor}; });
   const rest=third.length?Math.atan((third[0].at[1]-main[0].at[1])/(zt-zm)):0;       // nose up when it stands on a tailwheel
   return Object.defineProperty(s,'gear',{value:{list,rest,height:zm*Math.sin(rest)-main[0].at[1]*Math.cos(rest)},enumerable:false}).gear;
 }
-const GRIP={runway:{side:.8,brake:.5,roll:.02},grass:{side:.6,brake:.34,roll:.07}};
+const GRIP={runway:{side:.8,brake:.5,roll:.02},dirt:{side:.7,brake:.42,roll:.035},grass:{side:.6,brake:.34,roll:.07}};
 
 const calm=[0,0,0];
 /* One tick of a plane under the Standard or Realistic model. */
@@ -160,7 +161,7 @@ function flyReal(a,dt){
         touching++;
         const nn=terrainNormal(x,z), vp=add(a.vel,qRot(a.q,cross(a.w,w.at))), vn=dot(vp,nn), stop=Math.max(0,deep-w.sag*3.2);
         const N=Math.max(0,w.k*deep+w.k*6*stop-w.d*vn); if(N<=0) continue;
-        const g=onRunway(x,z)?GRIP.runway:GRIP.grass, turn=w.steer*steer, t=turn?Math.sin(turn):0, tc=turn?Math.cos(turn):1;
+        const on=onRunway(x,z), g=on?on.dirt?GRIP.dirt:GRIP.runway:GRIP.grass, turn=w.steer*steer, t=turn?Math.sin(turn):0, tc=turn?Math.cos(turn):1;
         let fx=f[0]*tc-f[2]*t, fz=f[2]*tc+f[0]*t; let F=sub([fx,f[1],fz],mul(nn,dot([fx,f[1],fz],nn))); F=norm(F); const R=cross(F,nn);
         const vf=dot(vp,F), vs=dot(vp,R), most=g.side*N;
         let along=-N*(g.roll+(a.brake?g.brake*w.brake:0))*Math.tanh(vf/.25), side=w.castor&&!w.steer?0:-most*Math.tanh(vs/(.13*Math.abs(vf)+.3));
@@ -199,7 +200,7 @@ function pilot(a,c,at,V,rho,real,dt){
   } else {
     // Standard: let go of the stick and the nose stays where it was left, the rudder keeps the turn tidy, and a stall is met half way
     const free=Math.abs(e)<.05&&a.airTime>.5;
-    if(free){ if(a.hold===null) a.hold=clamp(at.pitch+a.w[0]*.25,-.6,.5); a.hold-=Math.max(0,.12-a.margin)*2.5*dt; const want=clamp((a.hold-at.pitch)*2.2,-.35,.35)/Math.max(.35,Math.cos(at.roll)); a.trim=clamp(a.trim+(want-a.w[0])*.9*heavy*dt,-.9,.9); e=clamp((want-a.w[0])*1.1,-.7,.7); }
+    if(free){ if(a.hold===null) a.hold=clamp(at.pitch+a.w[0]*.25,-.6,.5); a.hold-=Math.max(0,.12-a.margin)*2.5*dt; const want=clamp((a.hold-at.pitch)*2.2,-.35,.35)/Math.max(.35,Math.abs(Math.cos(at.roll)))*(a.def.aerobatic&&at.u[1]<0?-1:1); a.trim=clamp(a.trim+(want-a.w[0])*.9*heavy*dt,-.9,.9); e=clamp((want-a.w[0])*1.1,-.7,.7); }
     else { a.hold=null; if(!a.onGround) a.trim=clamp(a.trim+e*.16*clamp((1700-q)/1100,.1,1)*dt,-.9,.9); }        // the trim follows the hand, less so at speed
     const near=clamp((.045-a.margin)*9,0,.75); if(!a.onGround&&near>0){ e=Math.min(e,1)-near*(1+Math.max(0,e)); }
     c.elev=clamp(a.trim+e*heavy,-1,1);
@@ -210,6 +211,7 @@ function pilot(a,c,at,V,rho,real,dt){
 
 /* ---------- rules the plane obeys ---------- */
 const handling=a=>a===S?rules.handling:a.handling||'easy';
+const running=(a,i=0)=>!a.out&&!(a.dead&&a.dead[i]===0);          // does engine i turn?
 const modern=a=>!!a.def.shape&&(a.broken||handling(a)==='standard'||handling(a)==='real');
 const KNOCKS={nose:'You hit nose first.',tail:'The tail hit the ground.',wing:'A wingtip hit the ground.',belly:'You came down on the belly.',roof:'You hit the ground upside down.'};
 // landings, crashes and the ground, with the same rules as the Easy model

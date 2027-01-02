@@ -1,7 +1,7 @@
 /* ================= menus ================= */
 let toastMsg='', toastUntil=0, menuOpen=true, resultTimer=0;
 function toast(t){ toastMsg=t; toastUntil=performance.now()+2600; }
-const overlay=(menu,result)=>{ $('custom').classList.add('hidden'); $('menu').classList.toggle('hidden',!menu); $('result').classList.toggle('hidden',!result); document.body.classList.toggle('menuopen',menu||result); };
+const overlay=(menu,result)=>{ if(hangar.on){ hangar.on=false; takeAway(); $('hangar').classList.add('hidden'); } $('custom').classList.add('hidden'); $('menu').classList.toggle('hidden',!menu); $('result').classList.toggle('hidden',!result); document.body.classList.toggle('menuopen',menu||result); };
 function openMenu(){
   paused=true; menuOpen=true; overlay(true,false);
   const canResume=started&&!S.crashed;
@@ -10,7 +10,7 @@ function openMenu(){
 function resume(){ paused=false; menuOpen=false; overlay(false,false); sound.init(); }
 function start(mode){
   clearTimeout(resultTimer); sound.hush(); reset(mode); started=true; resume(); toastUntil=0; cam.from=null;
-  if(mode==='crash') toast('Crash test · hold on');
+  if(mode==='crash') toast('Crash test · hold on'); if(mode==='box') toast('First figure: '+FIGURES[0].name.toLowerCase());
   for(const k in keys) if(k!=='KeyR') keys[k]=false;
 }
 function showResult(title,msg,canContinue,score){
@@ -63,7 +63,11 @@ function buildRows(){
     pick.onchange=()=>chooseRule(k,LINES[k].by.find(v=>String(v)===pick.value)); row.append(pick); $('rows').append(row);
   }
 }
-function showBest(){ const t=bests('rings',rankOf(rules))[S.plane]; $('bestRings').textContent=t>0?'Best time '+fmt(t):'Race the clock'; }
+function showBest(){ const t=bests('rings',rankOf(rules))[S.plane]; $('bestRings').textContent=t>0?'Best time '+fmt(t):'Race the clock';
+  $('planeName').textContent=S.def.name;
+  const own=S.def.special, b=own&&bests(own.mode,rankOf(rules))[S.plane]; $('bSpecial').hidden=!own; $('bCrash').classList.toggle('span',!own);       // each plane has a challenge of its own
+  if(own){ $('specialName').textContent=own.name; $('specialNote').textContent=b>0?own.best.replace('#',b):own.note; }
+}
 // the settings from last time; the tower view is for looking, so the game never starts in it
 function restore(){
   assist=saved.get('assist',true); sound.muted=saved.get('muted',false); if(saved.get('sunset',false)) setTime(GOLD);
@@ -71,6 +75,8 @@ function restore(){
 }
 function bindMenus(){
   document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ b.blur(); start(b.dataset.mode); });
+  bindHangar();
+  $('bSpecial').onclick=e=>{ e.currentTarget.blur(); start(S.def.special.mode); };
   buildRows();
   document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{ b.blur(); chooseLevel(b.dataset.level); if(b.dataset.level==='custom'){ $('menu').classList.add('hidden'); $('custom').classList.remove('hidden'); } });
   $('cDone').onclick=()=>{ $('custom').classList.add('hidden'); $('menu').classList.remove('hidden'); };
@@ -147,6 +153,7 @@ function startCrashCam(vel){
   cam.a=pick; cam.target=add(S.wreck.impact,[0,4,0]);
 }
 function camera(dt){
+  if(hangar.on) return hangarCamera(dt);
   const {pos,q}=poseOf(S), at=attitude(q), wk=S.wreck, chase=S.def.chase; let eye,fwd,up=[0,1,0],fov=(W<Hh?74:58)*DEG;
   if(!started){
     cam.orbit+=dt*.1;
@@ -256,18 +263,19 @@ function drawCasters(prog,propProg,treeProg,shadowVP,focus,surf,nShards){
 
 function render(dt){
   const c=camera(dt), asp=W/Hh;
-  const near=cam.mode===2&&started?6:S.crashed?1.5:2.2, far=60000;
-  const proj=mPersp(c.fov,asp,near,far), vm=mLook(c.eye,c.fwd,c.up), vp=mMul(proj,vm);
+  const near=hangar.on?1.2:cam.mode===2&&started?6:S.crashed?1.5:2.2, far=60000;
+  const proj=mPersp(c.fov,asp,near,far); if(hangar.on){ proj[8]-=view.shift[0]; proj[9]-=view.shift[1]; }
+  const vm=mLook(c.eye,c.fwd,c.up), vp=mMul(proj,vm);
   view={vp,eye:c.eye,fwd:c.fwd,fov:c.fov};
   const {pos,q}=poseOf(S), at=attitude(q);
   const flying=aircraft.filter(a=>!a.crashed), surf=new Map(flying.map(a=>[a,surfacesOf(a)])), mine=S.wreck;
-  const inside=started&&cam.mode===1&&!S.crashed;
+  const inside=started&&cam.mode===1&&!S.crashed&&!hangar.on;
   const nShards=FX.wrecks.length?updateShards():0;
   if(weather.on) turnSocks();
   marks.refresh();
 
   // ---- shadow map around the aircraft or the wreck
-  const focus=S.crashed?mine.impact:pos;
+  const focus=hangar.on&&hangar.plane?hangar.plane.pos:S.crashed?mine.impact:pos;
   const half=S.crashed?38:inside?22:30;
   let lv=mLook(add(focus,mul(TIME.sun,500)),mul(TIME.sun,-1),[0,1,0]);
   const texel=2*half/SHADOW;   // snap to texels so shadows do not swim
@@ -306,10 +314,10 @@ function render(dt){
   gl.enable(gl.POLYGON_OFFSET_FILL);
   common(pFlat,c.eye,sm).m('uVP',vp).f('uTint',1,1,1).f('uDecal',0);
   gl.polygonOffset(-2,-8);
-  for(const r of Scene.runways){ pFlat.t('uTex',2,r.tex); gl.bindVertexArray(r.mesh.vao); gl.drawArrays(gl.TRIANGLES,0,r.mesh.n); }
-  pFlat.t('uTex',2,Scene.asphalt).f('uTint',.42,.42,.43); gl.bindVertexArray(Scene.apron.vao); gl.drawArrays(gl.TRIANGLES,0,Scene.apron.n);
-  gl.polygonOffset(-4,-16); pFlat.f('uDecal',1);
-  for(const r of Scene.runways){ pFlat.t('uTex',2,r.num.tex); gl.bindVertexArray(r.num.mesh.vao); gl.drawArrays(gl.TRIANGLES,0,r.num.mesh.n); }
+  for(const r of Scene.runways){ pFlat.t('uTex',2,r.tex).f('uDecal',r.num?0:1); gl.bindVertexArray(r.mesh.vao); gl.drawArrays(gl.TRIANGLES,0,r.mesh.n); }
+  pFlat.t('uTex',2,Scene.asphalt).f('uDecal',0).f('uTint',.42,.42,.43); gl.bindVertexArray(Scene.apron.vao); gl.drawArrays(gl.TRIANGLES,0,Scene.apron.n);
+  gl.polygonOffset(-4,-16); pFlat.f('uTint',1,1,1).f('uDecal',2);
+  for(const r of Scene.runways) if(r.num){ pFlat.t('uTex',2,r.num.tex); gl.bindVertexArray(r.num.mesh.vao); gl.drawArrays(gl.TRIANGLES,0,r.num.mesh.n); }
   pFlat.f('uDecal',0).f('uTint',1.9,1.25,.12); pFlat.t('uTex',2,Scene.asphalt); gl.bindVertexArray(Scene.lines.vao); gl.drawArrays(gl.TRIANGLES,0,Scene.lines.n);
   gl.disable(gl.POLYGON_OFFSET_FILL);
 
@@ -345,23 +353,23 @@ function render(dt){
   gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
 
   // aircraft and wreckage
-  const far2=p=>Math.hypot(p[0]-c.eye[0],p[1]-c.eye[1],p[2]-c.eye[2]), paintOf=M=>pPlane.t('uTex',2,M.tex);
+  const far2=p=>Math.hypot(p[0]-c.eye[0],p[1]-c.eye[1],p[2]-c.eye[2]), paintOf=(M,c)=>{ pPlane.t('uTex',2,M.tex); if(c) pPlane.f('uPaint',...c.to,2).f('uKey',...c.key); else pPlane.f('uPaint',0,0,0,0); return pPlane; };
   const fast=a=>started && a.thr>.18 && !a.out, skip=a=>new Set([...a.lost,...(fast(a)?a.model.spinning:[])]);
   common(pPlane,c.eye,sm).m('uVP',vp).f('uPaint',0,0,0,0).f('uChar',0).f('uHeat',0).f('uAlpha',1);
   for(const k of parked) if(Math.hypot(k.p[0]-c.eye[0],k.p[2]-c.eye[2])<2500){ const M=MODELS[k.def.model]; paintOf(M).f('uPaint',k.paint); drawParked(pPlane,k,lodFor(M,far2(k.p),c.fov)); }
   pPlane.f('uPaint',0,0,0,0);
   if(!paused) for(const a of flying) a.propAng+=dt*(a.out?Math.min(len(a.vel)*.28,16):a.thr>.01?14+a.thr*60:0);
-  for(const b of FX.loose){ const d=far2(b.p), lod=lodFor(b.model,d,c.fov); if(onScreen(5,d,c.fov)<TOO_SMALL) continue; paintOf(b.model); gl.bindVertexArray(lod.vao); drawPiece(pPlane,b.model,lod,b.name,bodyModel(b)); }
+  for(const b of FX.loose){ const d=far2(b.p), lod=lodFor(b.model,d,c.fov); if(onScreen(5,d,c.fov)<TOO_SMALL) continue; paintOf(b.model,b.paint); gl.bindVertexArray(lod.vao); drawPiece(pPlane,b.model,lod,b.name,bodyModel(b)); }
   for(const w of FX.wrecks){
     const d=far2(w.impact), lod=lodFor(w.model,d-30,c.fov); if(onScreen(60,d,c.fov)<TOO_SMALL) continue;
-    paintOf(w.model); gl.bindVertexArray(lod.vao);
+    paintOf(w.model,w.paint); gl.bindVertexArray(lod.vao);
     const heat=Math.max(.12,1-w.t/45);
     for(const b of w.bodies){ pPlane.f('uChar',b.char).f('uHeat',heat); drawPiece(pPlane,w.model,lod,b.name,bodyModel(b)); }
     pPlane.f('uChar',0).f('uHeat',0);
   }
   for(const a of flying){
     const d=far2(a.pos); if(inside&&a===S||onScreen(a.model.size,d,c.fov)<TOO_SMALL) continue;
-    paintOf(a.model); drawAircraft(pPlane,a.model,lodFor(a.model,d,c.fov),matrixOf(a),surf.get(a),a.propAng,skip(a));
+    paintOf(a.model,schemeOf(a)); drawAircraft(pPlane,a.model,lodFor(a.model,d,c.fov),matrixOf(a),surf.get(a),a.propAng,skip(a));
   }
 
   drawGates(at,vp);          // before the cockpit, which covers them like everything else outside
@@ -370,23 +378,26 @@ function render(dt){
   if(inside){
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const cvp=mMul(mPersp(c.fov,asp,.08,60),vm), M=S.model;
-    paintOf(M).m('uVP',cvp);
+    paintOf(M,schemeOf(S)).m('uVP',cvp);
     drawAircraft(pPlane,M,M.lods[0],model,surf.get(S),S.propAng,new Set([...M.hidden,...skip(S)]));
-    // the built-in cockpit moves with the pilot's eye, so it fits any plane that uses it
-    const shift=sub(M.info.eye,Cockpit.eye), moved=len(shift)>0, at0=moved?add(pos,qRot(q,shift)):pos, room=moved?mModel(q,at0):model;
-    const o=Cockpit.frame, x=qRot(q,[1,0,0]), y=qRot(q,[0,1,0]), z=qRot(q,[0,0,1]);
-    o.data.set([x[0],y[0],z[0],at0[0], x[1],y[1],z[1],at0[1], x[2],y[2],z[2],at0[2], 1,1,1,0]);
-    gl.bindBuffer(gl.ARRAY_BUFFER,o.ib); gl.bufferSubData(gl.ARRAY_BUFFER,0,o.data);
-    common(pProp,c.eye,sm).m('uVP',cvp).f('uEmit',0).t('uAtlas',2,TEX.atlas); drawInst(o);
+    const own=pitOf(S.def), screen=own?own.screen:Cockpit; let room=model;
+    if(own){ room=mModel(q,add(pos,qRot(q,M.info.eye))); paintOf(own); drawAircraft(pPlane,own,own.lods[0],room,leversOf(S),0,null); }
+    else {     // the built-in cockpit moves with the pilot's eye, so it fits any plane that uses it
+      const shift=sub(M.info.eye,Cockpit.eye), moved=len(shift)>0, at0=moved?add(pos,qRot(q,shift)):pos, o=Cockpit.frame, x=qRot(q,[1,0,0]), y=qRot(q,[0,1,0]), z=qRot(q,[0,0,1]);
+      if(moved) room=mModel(q,at0);
+      o.data.set([x[0],y[0],z[0],at0[0], x[1],y[1],z[1],at0[1], x[2],y[2],z[2],at0[2], 1,1,1,0]);
+      gl.bindBuffer(gl.ARRAY_BUFFER,o.ib); gl.bufferSubData(gl.ARRAY_BUFFER,0,o.data);
+      common(pProp,c.eye,sm).m('uVP',cvp).f('uEmit',0).t('uAtlas',2,TEX.atlas); drawInst(o);
+    }
     if(gaugeTick++%3===0){
-      const d=S.def, rpm=d.engine.rpm;
-      drawGauges({ias:shown(S)*KT,alt:(S.pos[1]-d.gearHeight)*FT,vs:S.vel[1]*196.85,pitch:at.pitch,roll:at.roll,hdg:at.hdg,rpm:S.out?len(S.vel)*9:S.thr*rpm.power+rpm.idle+len(S.vel)*rpm.speed,flaps:d.flaps[S.flaps].deg},d.gauges);
-      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,Cockpit.tex);
-      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,Cockpit.canvas); gl.generateMipmap(gl.TEXTURE_2D);
+      const d=S.def, rpm=d.engine.rpm, V=len(S.vel);
+      drawGauges(screen,{ias:shown(S)*KT,alt:(S.pos[1]-d.gearHeight)*FT,vs:S.vel[1]*196.85,pitch:at.pitch,roll:at.roll,hdg:at.hdg,rpm:M.info.props.map((_,i)=>running(S,i)?S.thr*rpm.power+rpm.idle+V*rpm.speed:V*9),flaps:d.flaps[S.flaps].deg,gear:S.gearAt},d.gauges);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,screen.tex);
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,screen.canvas); gl.generateMipmap(gl.TEXTURE_2D);
     }
     // the panel is positioned in aircraft space, so fold the aircraft transform into the view
-    common(pPanel,c.eye).m('uVP',mMul(cvp,room)).t('uTex',2,Cockpit.tex);
-    gl.bindVertexArray(Cockpit.panel); gl.drawArrays(gl.TRIANGLES,0,6);
+    common(pPanel,c.eye).m('uVP',mMul(cvp,room)).t('uTex',2,screen.tex);
+    gl.bindVertexArray(screen.panel); gl.drawArrays(gl.TRIANGLES,0,6);
   }
   // propellers turning too fast to see become a faint disc
   const spinning=flying.filter(a=>fast(a)&&onScreen(2,far2(a.pos),c.fov)>TOO_SMALL);
@@ -412,8 +423,8 @@ function render(dt){
     const d=Math.hypot(l[0]-c.eye[0],l[1]-c.eye[1],l[2]-c.eye[2]); if(d>5000) continue;
     const s=Math.max(l[6],d*.0045); sprite(3,l,s,s,0,l[3],l[4],l[5],TIME===GOLD?1.8:.8);
   }
-  for(const ap of AIRPORTS) for(const end of [1,-1]){       // PAPI glide-path lights
-    const s=end*(ap.len/2-270), side=-end*(ap.w/2+12);
+  for(const ap of AIRPORTS) if(!ap.dirt) for(const end of [1,-1]){       // PAPI glide-path lights
+    const s=end*(ap.len/2-touchZone(ap)), side=-end*(ap.w/2+12);
     for(let i=0;i<4;i++){
       const u=side-end*i*7, p=ap.axis==='z'?[ap.x+u,ap.elev+1,ap.z+s]:[ap.x-s,ap.elev+1,ap.z+u];
       const d=sub(c.eye,p), ang=Math.atan2(d[1],Math.hypot(d[0],d[2]))/DEG, size=Math.max(1.8,len(d)*.006);
@@ -464,8 +475,8 @@ function onScreenColour(rgb){
 }
 const gateBuf={};
 function drawGates(at,vp){
-  const ap=started&&!S.crashed&&!S.onGround&&(rules.help==='full'||rules.help==='tips')?landingAhead(at):null; if(!ap) return;
-  const data=gateLines(ap,vp,onScreenColour([.298,.878,.561]),onScreenColour([.02,.157,.078])); if(!data.length) return;
+  const box=started&&!S.crashed&&figure()&&rules.help!=='none', ap=!box&&started&&!S.crashed&&!S.onGround&&(rules.help==='full'||rules.help==='tips')?landingAhead(at):null; if(!ap&&!box) return;
+  const data=box?boxLines(vp,onScreenColour([1,.82,.25])):gateLines(ap,vp,onScreenColour([.298,.878,.561]),onScreenColour([.02,.157,.078])); if(!data.length) return;
   if(!gateBuf.b){ gateBuf.b=gl.createBuffer(); gateBuf.vao=vao([[gateBuf.b,0,4,gl.FLOAT,false,32,0],[gateBuf.b,1,4,gl.FLOAT,false,32,16]]); }
   gl.bindVertexArray(gateBuf.vao); gl.bindBuffer(gl.ARRAY_BUFFER,gateBuf.b); gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
   pGate.use(); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.colorMask(true,true,true,false);
@@ -507,7 +518,9 @@ function frame(now){
 
 // change the player's plane, fetching it first if this is the first time
 async function setPlane(id){
-  await loadModel(PLANES[id].model); become(S,id); showBest();
+  await loadPlane(id);
+  if(S.plane!==id){ become(S,id); started=false; reset('takeoff'); }        // a flight in the old plane ends here
+  S.paint=paintOf(id); showBest();
   if(!PLANES[id].draft) saved.set('plane',id);
 }
 async function boot(){
@@ -522,12 +535,12 @@ async function boot(){
   const names=['ground','normal','light','trees','treesn','boomA','boomB','boomC','fire','puff','puffa'];
   const [imgs,hb,fb,eb,ob]=await Promise.all([Promise.all(names.map(n=>loadImg('assets/'+n+'.webp'))),unz('data/height.gz'),unz('data/forest.gz'),unz('data/extra.gz'),unz('data/houses.gz'),
     ...[...new Set([PLANES[DATA.first].model,...parked.map(k=>k.def.model)])].map(loadModel),
-    loadModel(PLANES[pick].model).catch(()=>{ missing=PLANES[pick].name; pick=DATA.first; })]).finally(()=>clearInterval(tell));
-  become(S,pick);
+    loadPlane(pick).catch(()=>{ missing=PLANES[pick].name; pick=DATA.first; })]).finally(()=>clearInterval(tell));
+  become(S,pick); S.paint=paintOf(pick);
   const img=Object.fromEntries(names.map((n,i)=>[n,imgs[i]]));
   const hd=new Int16Array(hb);
   for(let j=0;j<=N;j++){ let v=0; for(let i=0;i<=N;i++){ v=(v+hd[j*(N+1)+i])<<16>>16; H[j*(N+1)+i]=v/16; } }
-  initRings();
+  levelGround(); initRings();
   TEX.ground=texture(img.ground,{srgb:true,aniso:8});
   TEX.normal=texture(img.normal,{aniso:4}); TEX.light=texture(img.light);
   TEX.trees=texture(img.trees,{srgb:true,maxLevel:5}); TEX.treesN=texture(img.treesn);

@@ -110,6 +110,7 @@ body.touching .touch{display:block}
 #bBrake{bottom:calc(14px + var(--sb))}
 #bFlapD{bottom:calc(68px + var(--sb))}
 #bFlapU{bottom:calc(122px + var(--sb))}
+.noflaps #bFlapD,.noflaps #bFlapU,.noflaps #flapNow{display:none}
 #flapNow{position:fixed;right:calc(94px + var(--sr));bottom:calc(174px + var(--sb));width:82px;text-align:center;font-size:13px;font-weight:800;text-shadow:0 1px 3px #000;z-index:2}
 .rud{position:fixed;bottom:calc(186px + var(--sb));width:78px;height:42px;font-size:13px;font-weight:800;z-index:2}
 #rudL{left:calc(14px + var(--sl))}
@@ -197,9 +198,31 @@ body.touching #ui.cockpit #hgt{left:calc(14px + var(--sl));top:calc(104px + var(
 .overlay{position:fixed;inset:0;display:flex;align-items:safe center;justify-content:center;overflow:auto;padding:calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));z-index:10}
 .overlay button{touch-action:manipulation}    /* so a swipe that starts on a button still scrolls */
 .card{width:min(560px,100%);background:rgba(10,22,40,.91);border:1px solid var(--line);border-radius:20px;padding:22px 24px;margin:auto}
-h1{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-bottom:12px}
+h1{font-size:34px;font-weight:800;letter-spacing:-.02em}
 h2{font-size:28px;font-weight:800;margin-bottom:6px}
 p{font-size:16px;line-height:1.45;color:#cbdcf0;margin-bottom:14px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.head h1{margin:0}
+#bHangar{display:flex;align-items:center;gap:9px;padding:7px 14px 7px 10px;text-align:left;background:rgba(77,181,255,.16);border:1.5px solid var(--blue)}#bHangar:hover,#bHangar:focus-visible{background:rgba(77,181,255,.34)}
+#bHangar svg{flex:none;width:26px;height:26px;fill:var(--blue)}#bHangar i{display:block;font-style:normal;font-size:12px;font-weight:600;color:#b9d0ec;line-height:1.1}#bHangar b{font-size:16px;line-height:1.2;white-space:nowrap}
+/* the hangar: the plane on one side of the screen, everything about it on the other (below it on an upright phone) */
+#hangar{position:fixed;inset:0;z-index:10}
+#hView{position:absolute;inset:0;touch-action:none;cursor:grab}#hView:active{cursor:grabbing}
+#hBack{position:absolute;left:calc(14px + var(--sl));top:calc(14px + var(--st));height:42px;padding:0 16px;font-size:15px;font-weight:700;touch-action:manipulation}
+#hCard{position:absolute;right:calc(18px + var(--sr));top:50%;transform:translateY(-50%);width:min(390px,46vw);max-height:calc(100% - 36px - var(--st) - var(--sb));overflow:auto;padding:16px 20px 0;background:rgba(10,22,40,.91);border:1px solid var(--line);border-radius:20px}
+#hCard button{touch-action:manipulation}
+#hPicks{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-bottom:14px}
+#hPicks button{padding:9px 2px;font-size:13.5px;font-weight:700;line-height:1.15;background:rgba(255,255,255,.07)}#hPicks button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#04203a}
+#hName{margin-bottom:2px}#hAbout{margin-bottom:12px}#hNote{color:var(--warn);font-weight:700;margin-bottom:10px}
+#hStats>div{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:9px;font-size:15px;font-weight:600;color:#d6e6f8}#hStats b{color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
+.meter{grid-column:1/-1;position:relative;height:9px;margin-top:5px;border-radius:5px;background:rgba(255,255,255,.15)}
+.meter i{display:block;height:100%;border-radius:5px;background:var(--blue)}.meter em{position:absolute;top:-4px;width:3px;height:17px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 4px #000}
+#hMark{font-size:13.5px;margin:2px 0 14px}
+#hPaints{display:flex;flex-wrap:wrap;gap:10px;margin:9px 0 4px}#hPaints button{width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.35)}#hPaints button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px var(--blue)}
+#hPaint{display:block;font-size:14px;font-weight:600;color:#d6e6f8;margin-bottom:14px}
+#hList{margin:7px 0 12px 20px;font-size:15px;line-height:1.4;color:#d6e6f8}#hList li{padding-left:3px;margin-bottom:3px}#hOwn{font-size:15px;color:#ffe08a;margin-bottom:12px}
+#hGo{position:sticky;bottom:12px;margin-bottom:12px;box-shadow:0 0 0 12px rgba(10,22,40,.96)}
+@media (orientation:portrait) and (max-width:760px){ #hCard{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-height:56%;border-radius:20px 20px 0 0;border-width:1px 0 0;padding:14px 16px 0}#hGo{bottom:calc(12px + var(--sb));margin-bottom:calc(12px + var(--sb))} }
+@media (max-height:600px) and (orientation:landscape){ #hCard{padding:12px 15px 0;width:min(360px,48vw);max-height:calc(100% - 16px - var(--sb))}#hName{font-size:21px}#hAbout{font-size:14px;margin-bottom:8px}#hPicks{margin-bottom:9px}#hStats>div{font-size:13.5px;margin-bottom:6px}#hPicks button{font-size:12px;padding:7px 2px}#hGo{padding:9px;bottom:8px;margin-bottom:8px} }
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .modes button{display:flex;gap:12px;align-items:center;padding:12px 14px;text-align:left;font-size:13.5px;color:#b9d0ec;background:rgba(255,255,255,.07);border:1.5px solid var(--line);border-radius:14px}
 .modes button:hover,.modes button:focus-visible{background:rgba(77,181,255,.28);border-color:var(--blue)}
@@ -228,13 +251,13 @@ body.touching .how.tc{display:block;line-height:1.55;font-weight:500}
 #load .card{text-align:center}
 body.menuopen .touch,body.menuopen #top,body.menuopen #ui,body.crashed .touch{display:none}
 @media (min-width:1000px){ #menu{justify-content:flex-start;padding-left:36px} #menu .card{margin:auto 0} }
-@media (max-width:520px){ .levels button{font-size:12.5px}.levels{gap:4px} h1{font-size:27px} .card{padding:16px} .modes b{font-size:16px} .modes button{padding:9px 10px;gap:8px;font-size:12px} .modes svg{width:26px;height:26px} }
+@media (max-width:520px){ .levels button{font-size:12.5px}.levels{gap:4px} h1{font-size:clamp(19px,6vw,25px)} .card{padding:16px} .modes b{font-size:16px} .modes button{padding:9px 10px;gap:8px;font-size:12px} .modes svg{width:26px;height:26px} }
 @media (max-height:600px){
-  h1{font-size:22px;margin-bottom:8px}.card{padding:12px 16px}.modes{gap:7px;margin-bottom:8px}.modes button{padding:6px 10px}.modes b{font-size:15px}.modes svg{width:24px;height:24px}
+  h1{font-size:22px}.head{margin-bottom:8px}#bHangar{padding:3px 12px 3px 8px}#bHangar b{font-size:14px}#bHangar i{font-size:11px}.card{padding:12px 16px}.modes{gap:7px;margin-bottom:8px}.modes button{padding:6px 10px}.modes b{font-size:15px}.modes svg{width:24px;height:24px}
   #menu .how,#menu .lbl{font-size:12px}#menu .how{gap:6px 12px;margin-top:5px}#menu kbd{height:22px;min-width:24px;font-size:12px}.opts{margin-top:9px}.opts button{padding:7px 4px}
   .levels{margin-top:4px}.levels button{padding:6px 2px;font-size:13px}#levelNote{font-size:12.5px;min-height:0;margin:5px 0 8px}.rows{gap:5px}.rows label{font-size:14px}.rows select{padding:5px 8px}
   .overlay{padding-top:calc(8px + var(--st));padding-bottom:calc(8px + var(--sb))}
-  #menu.paused h1{display:none}#menu .wide{padding:8px;margin-bottom:8px}
+  #menu.paused h1{display:none}#menu.paused #bHangar{width:100%;justify-content:center}#menu.paused #bHangar i{display:inline}#menu.paused #bHangar b{margin-left:7px}#menu .wide{padding:8px;margin-bottom:8px}
 }
 @media (max-height:600px) and (min-width:600px){    /* phones on their side: wider and lower, so it fits without scrolling */
   #menu .card,#custom .card{width:min(700px,100%)}
@@ -292,14 +315,15 @@ body.menuopen .touch,body.menuopen #top,body.menuopen #ui,body.crashed .touch{di
 <div class="overlay" id="load">Loading the island…</div>
 <div class="overlay hidden" id="menu">
   <div class="card">
-    <h1>Flight Simulator</h1>
+    <div class="head"><h1>Flight Simulator</h1><button id="bHangar"><svg viewBox="0 0 24 24"><path d="M12 2.500c.9 0 1.500 1 1.500 2.500v4l8 4.500v2l-8-2.300v4.600l2.500 1.900v1.500L12 20l-4 1.200v-1.500l2.500-1.900v-4.600l-8 2.300v-2l8-4.500V5c0-1.500.6-2.500 1.500-2.500z"/></svg><span><i>Plane</i><b id="planeName"></b></span></button></div>
     <button class="wide go hidden" id="bResume">Resume flight</button>
     <div class="modes">
       <button data-mode="takeoff"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 15l14-7M14 6l5 2-1.5 5"/></svg><span><b>Takeoff</b>From the runway</span></button>
       <button data-mode="landing"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 6l14 9M13 16h6v-6"/></svg><span><b>Landing</b>Follow the gates</span></button>
       <button data-mode="rings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/></svg><span><b>Ring course</b><i id="bestRings">Race the clock</i></span></button>
       <button data-mode="free"><svg viewBox="0 0 24 24"><path d="M3 12l18-8-6 17-3-7z"/></svg><span><b>Free flight</b>Explore the island</span></button>
-      <button data-mode="crash" class="span"><svg viewBox="0 0 24 24"><path d="M12 2l2.5 6 6-2-3 6 5 3-6.500 1 1 6-5-4-5 4 1-6-6.500-1 5-3-3-6 6 2z"/></svg><span><b>Crash test</b>Straight to the explosion</span></button>
+      <button id="bSpecial" hidden><svg viewBox="0 0 24 24"><path d="M12 3l2.700 5.600 6.100.8-4.500 4.300 1.100 6.100L12 16.900l-5.400 2.900 1.100-6.100L3.200 9.400l6.100-.8z"/></svg><span><b id="specialName"></b><i id="specialNote"></i></span></button>
+      <button data-mode="crash" id="bCrash" class="span"><svg viewBox="0 0 24 24"><path d="M12 2l2.5 6 6-2-3 6 5 3-6.500 1 1 6-5-4-5 4 1-6-6.500-1 5-3-3-6 6 2z"/></svg><span><b>Crash test</b>Straight to the explosion</span></button>
     </div>
     <div class="lbl">Difficulty</div>
     <div class="levels" id="levels"><button data-level="relaxed">Relaxed</button><button data-level="normal">Normal</button><button data-level="hard">Hard</button><button data-level="expert">Expert</button><button data-level="custom">Custom</button></div>
@@ -316,6 +340,20 @@ body.menuopen .touch,body.menuopen #top,body.menuopen #ui,body.crashed .touch{di
   </div>
 </div>
 
+<div class="hidden" id="hangar">
+  <div id="hView"></div>
+  <button id="hBack">Back</button>
+  <div id="hCard">
+    <div id="hPicks"></div>
+    <h2 id="hName"></h2><p id="hAbout"></p>
+    <p id="hNote" hidden></p>
+    <div id="hStats"></div><p id="hMark"></p>
+    <div class="lbl">Colours</div><div id="hPaints"></div><span id="hPaint"></span>
+    <div class="lbl">Checklist</div><ol id="hList"></ol>
+    <p id="hOwn"></p>
+    <button class="wide go" id="hGo">Fly this plane</button>
+  </div>
+</div>
 <div class="overlay hidden" id="custom">
   <div class="card">
     <h2>Custom difficulty</h2>

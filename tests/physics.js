@@ -23,6 +23,29 @@ const INSIDE=()=>{
     const stall=f=>{ let b=NaN; sweep(v0,8,-.1,{flaps:f,thr:0},(s,r)=>{ if(!r.ok||r.margin<-.05||r.elev>1) return false; b=s*KT; }); return b; };
     let fast=0, high=0; sweep(v0,v0*2.2,.2,{},(s,r)=>{ if(!r.ok||r.thr>1) return false; fast=s*KT; }); for(let h=0;h<14000;h+=100) if(climb(h)>=100) high=h*FT; else break;
     return {want:d.targets,got:{stall:stall(0),stallFlaps:stall(top),climb:climb(0),top:fast,ceiling:high}}; };
+  // how fast it rolls with the stick hard over, and how much runway it needs, flown on Hard
+  FLYER.hands=()=>{ const o={}; FLYER.go('free','hard',FLYER.calm); FLYER.fly(4,()=>({thr:.8,pitch:FLYER.lim(-S.vel[1]*.05),roll:FLYER.lim(-attitude(S.q).roll*2)})); let most=0; FLYER.fly(1.5,()=>{ most=Math.max(most,-S.w[2]/DEG); return {thr:.8,roll:1}; }); o.roll=most;
+    FLYER.go('takeoff','hard',FLYER.calm); const go=S.def.speeds.liftOff, z=S.pos[2], f=S.def.flaps.length>1?1:0; S.flaps=f; S.flapAng=S.def.flaps[f].deg*DEG;
+    FLYER.fly(40,()=>{ const at=attitude(S.q), V=FLYER.kt(); return {thr:1,flaps:f,pitch:V>go-4?.45:0,yaw:FLYER.lim(-(S.pos[0]*.05+at.hdg*3-S.w[1])),stop:!S.onGround&&S.airTime>.5}; }); o.run=Math.abs(S.pos[2]-z); o.up=!S.onGround; return o; };
+  // flies the five figures of the aerobatic box, one after the other
+  FLYER.show=lv=>{ FLYER.go('box',lv,FLYER.calm); let phase='fly', n=0, t0=0, say=[], dir=null; const lim=FLYER.lim;
+    const end=FLYER.fly(240,t=>{ const s=game.show, at=attitude(S.q), V=len(S.vel), up=at.u[1], f=at.f, bank=at.roll; if(s.n>=FIGURES.length) return {stop:true};
+      if(s.n!==n){ n=s.n; phase='fly'; t0=t; say.push(t.toFixed(0)); }
+      const level=y=>({thr:1,pitch:lim((lim((y-S.pos[1])*.1,-12,12)-S.vel[1])*.04-S.w[0]*.6,-.55,.55),roll:lim(-bank*1.5+S.w[2]*.3,-.55,.55)});
+      const back=Math.atan2(BOX.at[0]-S.pos[0],-(BOX.at[1]-S.pos[2])), turn=Math.atan2(Math.sin(back-at.hdg),Math.cos(back-at.hdg)), far=Math.hypot(BOX.at[0]-S.pos[0],BOX.at[1]-S.pos[2]), g=S.def.shape.limits.g[1];
+      const pull=()=>lim(Math.min((S.margin-.05)*8,1,modern(S)?(5-S.gload)*.5+.5:1),.2,1);
+      if(phase==='fly'){ const need=n===1||n===3?68:62, y=n===4?620:n===3?350:450;
+        if(t-t0>2&&V>need&&Math.abs(bank)<.1&&Math.abs(f[1])<.12&&Math.abs(S.pos[1]-y)<90&&(far<420||Math.abs(turn)<.5)){ phase='go'; t0=t; }
+        else if(far>350&&Math.abs(turn)>.35){ const want=lim(turn*1.5,-1,1); return {thr:1,pitch:lim((modern(S)?.28:0)+(lim((y-S.pos[1])*.15,-12,12)-S.vel[1])*.05-S.w[0]*.3,-.5,.6),roll:lim((want-bank)*1.2+S.w[2]*.3,-.55,.55)}; }
+        else return level(y); }
+      const roundTo=(target,k=2)=>lim(Math.atan2(Math.sin(target-bank),Math.cos(target-bank))*k+S.w[2]*.35);
+      if(n===0) return t-t0<.6?{thr:1,pitch:.35}:{thr:1,pitch:up<0?-.12:0,roll:Math.abs(s.roll)<5.6?1:roundTo(0)};
+      if(n===1) return {thr:1,pitch:s.loop<5.6?pull():lim(-f[1]*2-S.w[0]),roll:0};
+      if(n===2){ const over=Math.abs(s.roll)>2.6||s.over>0; return {thr:1,pitch:over?lim(f[1]*2.5+S.vel[1]*.03-S.w[0]*.6-.15,-.8,.3):0,roll:over?roundTo(Math.PI):1}; }
+      if(n===3) return s.loop<2.75?{thr:1,pitch:pull(),roll:0}:up<.9?{thr:1,pitch:0,roll:Math.abs(s.roll)<2.2?1:roundTo(0)}:level(S.pos[1]);
+      if(!s.flat||s.least>-.2&&Math.abs(s.roll)<2.7) return {thr:.3,pitch:0,roll:Math.abs(s.roll)<2.4?1:roundTo(Math.PI)};
+      return s.least>-.8||f[1]<-.15?{thr:.1,pitch:pull(),roll:0}:level(S.pos[1]); });
+    return {points:game.show.points,out:+game.show.out.toFixed(1),sec:Math.round(end),crashed:S.crashed,why:S.crashed?$('rText').textContent:'',at:S.pos.map(Math.round),phase,say,title:$('rTitle').textContent,score:$('rScore').textContent,broken:S.broken,strain:+S.strain.toFixed(2)}; };
   // slows to a stall, holds full back stick and full rudder, then recovers the way a pilot is taught
   FLYER.spin=(hand,dir)=>{ FLYER.go('free','normal',{handling:hand}); S.pos[1]+=3000; const y=S.pos[1], o={most:0,turn:0,alpha:0}; let kick=null, n=0;
     FLYER.fly(64,t=>{ const at=attitude(S.q); if(kick===null&&(S.margin<.01||S.stall||t>40)) kick=t;
@@ -32,11 +55,11 @@ const INSIDE=()=>{
     FLYER.fly(12,t=>{ if(o.after===null&&Math.abs(S.w[1])<15*DEG&&Math.abs(S.w[2])<25*DEG&&S.alpha<14*DEG) o.after=t; return {thr:0,pitch:t<.8?0:o.after===null?-.6:.3,yaw:o.after===null?-dir:0}; });
     o.crashed=S.crashed; return o; };
   // lands on the main runway: down the slope, flare, brake. Slips into a crosswind
-  FLYER.land=()=>{ const speed=S.def.speeds.approach*.78/KT+(weather.on?weather.speed*.1:0), ground=S.def.shape.wheels; let widest=0;
-    FLYER.fly(140,t=>{ const at=attitude(S.q), dist=S.pos[2]-430, off=S.pos[0], up=S.pos[1]-12-S.def.gearHeight, V=FLYER.kt()/KT; if(S.onGround) widest=Math.max(widest,Math.abs(off));
+  FLYER.land=(ap=fieldById('home'))=>{ const speed=S.def.speeds.approach*.78/KT+(weather.on?weather.speed*.1:0), ground=S.def.shape.wheels; let widest=0;
+    FLYER.fly(140,t=>{ const at=attitude(S.q), dist=S.pos[2]-ap.z-ap.len/2+touchZone(ap), off=S.pos[0]-ap.x, up=S.pos[1]-ap.elev-S.def.gearHeight, V=FLYER.kt()/KT; if(S.onGround) widest=Math.max(widest,Math.abs(off));
       if(S.onGround) return {thr:0,brake:V*KT<60,pitch:ground[0].brake?.6:.15,yaw:FLYER.lim(-(off*.03+at.hdg*2.5+S.vel[0]*.1)),roll:S.wind?FLYER.lim(-S.wind[0]*.08):0,stop:S.landing&&S.landing.shown};
       const flare=up<6, sink=flare?-Math.max(.5,up*.3):FLYER.lim((Math.tan(3*DEG)*Math.max(dist,0)-up)*.25,-1.5,1.5)-1.75, bank=FLYER.lim(-(off*.012+S.vel[0]*.05),-.3,.3);
-      return {flaps:2,thr:flare?0:FLYER.lim(.35+(speed-V)*.08,0,1),pitch:FLYER.lim((sink-S.vel[1])*.12-S.w[0]*1.2,-.6,.6),roll:FLYER.lim((bank-at.roll)*2+S.w[2]*.4),yaw:up<12?FLYER.lim(-at.hdg*3+S.w[1]):0}; });
+      return {flaps:Math.min(2,S.def.flaps.length-1),thr:flare?0:FLYER.lim(.35+(speed-V)*.08,0,1),pitch:FLYER.lim((sink-S.vel[1])*(flare?.3:.12)-S.w[0]*1.2,-.6,flare?.9:.6),roll:FLYER.lim((bank-at.roll)*2+S.w[2]*.4),yaw:up<12?FLYER.lim(-at.hdg*3+S.w[1]):0}; });
     return {crashed:S.crashed,why:$('rText').textContent,fpm:S.landing&&S.landing.fpm,stopped:!!(S.landing&&S.landing.shown),widest,score:$('rScore').textContent,rank:game.rank}; };
   // puts it down on the runway at a given sink rate
   FLYER.drop=fpm=>{ S.pos=[0,13.7,300]; S.q=qEuler(0,6*DEG,0); S.w=[0,0,0]; S.vel=[0,-fpm/196.85,-31]; S.airTime=10; S.onGround=false; let hops=0, was=false, high=0;
@@ -44,9 +67,9 @@ const INSIDE=()=>{
 };
 
 async function numbers(p){
-  for(const id of ['classic','bush']){
-    const r=await p.evaluate(id=>FLYER.numbers(id),id), name={stall:'stall speed',stallFlaps:'stall speed with flaps',climb:'climb rate',top:'top speed',ceiling:'ceiling'};
-    for(const k in name){ const off=r.got[k]/r.want[k]-1; check(Math.abs(off)<.1,`${id}: ${name[k]} ${Math.round(r.got[k])}, target ${r.want[k]} (${off>0?'+':''}${Math.round(off*100)}%)`); }
+  for(const id of await p.evaluate(()=>FLEET)){
+    const r=await p.evaluate(async id=>{ await loadPlane(id); become(S,id); const o=FLYER.numbers(id), h=FLYER.hands(); become(S,DATA.first); return {...o,...{got:{...o.got,roll:h.roll,run:h.run}}}; },id), name={stall:'stall speed',stallFlaps:'stall speed with flaps',climb:'climb rate',top:'top speed',ceiling:'ceiling',roll:'roll rate',run:'takeoff run'};
+    for(const k in name){ const off=r.got[k]/r.want[k]-1; check(Math.abs(off)<(k==='roll'||k==='run'?.15:.1),`${id}: ${name[k]} ${Math.round(r.got[k])}, target ${r.want[k]} (${off>0?'+':''}${Math.round(off*100)}%)`); }
   }
 }
 async function flying(p){
@@ -78,6 +101,20 @@ async function landings(p){
   const fine=r=>r.touched&&!r.crashed&&r.top[0]<.5&&r.top[1]<6&&r.top[2]<6&&r.deep<.16;
   for(const h of ['level','easy','standard','real']) for(const [name,c] of [['with no flare',[-4,0,1.9]],['after a flare',[6,0,.8]],['on one wheel',[3,7,1.3]]]){ const r=await snap(h,c); check(fine(r)&&r.left<.01,`touches down smoothly ${name}: ${h}`,r); }
   const raw=await snap('easy',[-4,0,1.9],true); check(!fine(raw),'and that check does notice a snap',raw);
+}
+// every finished plane, at every level: leaves the runway, flies hands off, lands, and does its own challenge
+async function planes(p){
+  const ids=await p.evaluate(()=>Object.keys(PLANES).filter(id=>!PLANES[id].draft&&id!==DATA.first)); check(ids.length>0,'there are more planes than the first');
+  for(const id of ids){ const name=await p.evaluate(async id=>{ await loadPlane(id); become(S,id); return S.def.name; },id);
+    for(const lv of ['relaxed','normal','hard','expert']){ const r=await p.evaluate(([id,lv])=>{ const o={}; become(S,id); FLYER.go('takeoff',lv,FLYER.calm); let up=null, wide=0; const go=S.def.speeds.liftOff;
+        FLYER.fly(45,()=>{ const at=attitude(S.q), V=FLYER.kt(); if(S.onGround) wide=Math.max(wide,Math.abs(S.pos[0])); else if(up===null&&S.pos[1]>12+S.def.gearHeight+2) up=660-S.pos[2]; return {thr:1,flaps:S.def.flaps.length>1&&S.time<20?1:0,pitch:S.onGround?(V>go-4?.45:0):FLYER.lim((9*DEG-at.pitch)*2-S.w[0]),roll:S.onGround?0:FLYER.lim(-at.roll*2),yaw:S.onGround?FLYER.lim(-(S.pos[0]*.05+at.hdg*3-S.w[1])):0}; });
+        o.takeoff={ran:up&&Math.round(up),wide,high:S.pos[1],crashed:S.crashed};
+        FLYER.go('free',lv,FLYER.calm); const y=S.pos[1]; FLYER.fly(45,()=>({})); const at=attitude(S.q); o.hands={crashed:S.crashed,bank:Math.abs(at.roll)/DEG,drop:Math.abs(S.pos[1]-y),margin:S.margin};
+        FLYER.go('landing',lv,FLYER.calm); o.land=FLYER.land(); return o; },[id,lv]);
+      check(!r.takeoff.crashed&&r.takeoff.ran<600&&r.takeoff.high>90&&r.takeoff.wide<12,`${name}, ${lv}: takes off (${r.takeoff.ran} m)`,r.takeoff); check(!r.hands.crashed&&r.hands.bank<25&&r.hands.drop<260,`${name}, ${lv}: flies hands off`,r.hands); check(!r.land.crashed&&r.land.stopped&&r.land.fpm<480&&r.land.widest<9,`${name}, ${lv}: lands (${r.land.fpm} ft/min)`,r.land); }
+    if(await p.evaluate(id=>PLANES[id].special&&PLANES[id].special.mode==='strip',id)) for(const lv of ['relaxed','normal','hard','expert']){
+      const r=await p.evaluate(([id,lv])=>{ become(S,id); FLYER.go('strip',lv); const o=FLYER.land(fieldById('pine')); o.title=$('rTitle').textContent; o.best=bests('strip',game.rank)[id]; return o; },[id,lv]); check(!r.crashed&&/^Stopped in \d+ m$/.test(r.title)&&r.best===+r.title.match(/\d+/)[0]&&r.best<220,`${name}, ${lv}: lands on the dirt strip. ${r.title}`,r); } }
+  await p.evaluate(()=>become(S,DATA.first));
 }
 async function rulesWork(p){
   const r=await p.evaluate(()=>{ const o={};
@@ -125,11 +162,16 @@ async function difficulty(b){
   // trimming with the keys
   await p.evaluate(()=>{ chooseLevel('expert'); start('free'); weather.on=false; window.t0=S.trim; }); await p.keyboard.down('t'); await p.waitForFunction(()=>S.trim>t0+.02,null,{timeout:20000}); await p.keyboard.up('t'); check(true,'the T key trims the nose up');
 }
+// the aerobatic box: a pilot who flies every figure gets a good score, and one who only flies straight gets nothing
+async function routines(p){
+  for(const lv of ['relaxed','normal','hard','expert']){ const r=await p.evaluate(async lv=>{ await loadPlane('aero'); become(S,'aero'); const o=FLYER.show(lv); o.kept=bests('box',rankOf(rules)).aero; FLYER.go('box',lv,FLYER.calm); FLYER.fly(15,()=>({thr:.7})); o.idle=game.show.n; become(S,DATA.first); return o; },lv);
+    check(!r.crashed&&!r.broken&&r.points.length===5&&Math.min(...r.points)>70&&r.out<30&&/Score \d/.test(r.score)&&r.kept>0&&r.idle===0,`aerobatic box, ${lv}: all five figures flown (${r.points.join(', ')})`,r); }
+}
 async function course(p){
   await p.evaluate(fs.readFileSync(path.join(__dirname,'flights.js'),'utf8')+';window.FLIGHTS=FLIGHTS;window.flyOne=flyOne;');
   const r=await p.evaluate(()=>{ chooseLevel('hard'); const o=flyOne(FLIGHTS.find(f=>f.name==='ring course')); return {ring:game.ring,time:game.ringTime,said:o.said.slice(-1),kept:bests('rings',2).classic}; }); check(r.ring===10&&r.time<400&&Math.abs(r.kept-r.time)<.02,'the ring course can be flown on Hard, in wind',r);
 }
-// every warning must fit on the screen, clear of the map, the readouts and the buttons
+// every warning must fit on the screen, clear of the map, the readouts and the buttons. So must the menu and the hangar
 async function screens(){
   for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[667,375],[844,390],[1180,820]]){
     const b=await open(page,{width:w,height:h,context:{hasTouch:true,isMobile:true}}), r=await b.page.evaluate(()=>{ const out=[]; document.head.append(Object.assign(document.createElement('style'),{textContent:'*{animation:none!important}'}));
@@ -138,7 +180,12 @@ async function screens(){
           if($('warn').classList.contains('hidden')||q.left<4||q.right>innerWidth-4||q.top<0||q.bottom>innerHeight) out.push(say+' off the screen '+[q.left,q.right].map(Math.round));
           for(const e of document.querySelectorAll('#map,#mapLbl,.gauge,#top button,#stick,.rud,.trm,.act')){ const k=e.getBoundingClientRect(); if(k.width&&q.left<k.right-1&&q.right>k.left+1&&q.top<k.bottom-1&&q.bottom>k.top+1) out.push(say+' over '+(e.id||e.className||e.textContent)); } } }
       return [...new Set(out)]; });
-    check(!r.length,`the warnings fit a ${w} x ${h} touch screen`,r); await b.close(); }
+    check(!r.length,`the warnings fit a ${w} x ${h} touch screen`,r);
+    const g=await b.page.evaluate(async()=>{ const out=[]; openMenu(); for(const id of FLEET){ S.def=PLANES[id]; showBest(); const c=document.querySelector('#menu .card'); for(const e of c.querySelectorAll('button,h1,span,b')) if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline') out.push(id+' menu: '+e.textContent.trim().slice(0,30)); if(c.getBoundingClientRect().right>innerWidth) out.push('menu too wide'); } S.def=PLANES[S.plane];
+      openHangar(); const card=$('hCard').getBoundingClientRect(), back=$('hBack').getBoundingClientRect(); if(back.right>card.left&&back.bottom>card.top) out.push('Back is under the card'); if(card.left<0||card.right>innerWidth||card.top<0||card.bottom>innerHeight+1) out.push('the card leaves the screen');
+      for(const id of FLEET){ browse(id); const go=$('hGo').getBoundingClientRect(); if(go.bottom>innerHeight||go.top<card.top||go.height<30) out.push(id+': the button is out of sight'); for(const e of document.querySelectorAll('#hPicks button,#hStats span,#hStats b,#hCard h2,#hList li')) if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline'||e.getBoundingClientRect().right>card.right) out.push(id+': '+e.textContent); }
+      const c=hangarCamera(0), free=(W*Hh-card.width*card.height)/(W*Hh); if(free<.35) out.push('no room for the plane'); closeHangar(); return [...new Set(out)]; });
+    check(!g.length,`the menu and the hangar fit it too`,g); await b.close(); }
 }
 async function cost(p){
   const r=await p.evaluate(()=>{ const time=h=>{ FLYER.go('free','normal',{handling:h}); const t=performance.now(); for(let i=0;i<6000;i++) step(1/120); return (performance.now()-t)/6000; }; time('real'); return {easy:time('easy'),real:time('real')}; });
@@ -148,7 +195,7 @@ async function cost(p){
 (async()=>{
   const b=await open(page); await b.page.evaluate(()=>loadModel('bush')); await b.page.evaluate(INSIDE);
   const only=(process.argv[2]||'').toLowerCase().split(',').filter(Boolean);          // e.g. node tests/physics.js landing,rules
-  for(const [name,fn] of [['Performance',()=>numbers(b.page)],['Flying',()=>flying(b.page)],['Landing',()=>landings(b.page)],['Rules',()=>rulesWork(b.page)],['Difficulty',()=>difficulty(b)],['Ring course',()=>course(b.page)],['Screens',()=>screens()],['Cost',()=>cost(b.page)]]){ if(only.length&&!only.includes(name.toLowerCase())) continue; console.log(name); await fn(); }
+  for(const [name,fn] of [['Performance',()=>numbers(b.page)],['Flying',()=>flying(b.page)],['Landing',()=>landings(b.page)],['Planes',()=>planes(b.page)],['Rules',()=>rulesWork(b.page)],['Difficulty',()=>difficulty(b)],['Ring course',()=>course(b.page)],['Aerobatic box',()=>routines(b.page)],['Screens',()=>screens()],['Cost',()=>cost(b.page)]]){ if(only.length&&!only.includes(name.toLowerCase())) continue; console.log(name); await fn(); }
   check(!b.errors.length,'no errors in the page',b.errors.join(' | ')); await b.close();
   console.log(bad?bad+' failed':'all passed'); process.exit(bad?1:0);
 })().catch(e=>{ console.error(e); process.exit(1); });

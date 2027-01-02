@@ -6,7 +6,7 @@ function newAircraft(id){ const a={ctl:{pitch:0,roll:0,yaw:0}}; become(a,id); re
 function become(a,id){ a.plane=id; a.def=PLANES[id]; a.model=MODELS[a.def.model]; return a; }
 function refresh(a){
   Object.assign(a,{pos:[0,0,0], q:[0,0,0,1], vel:[0,0,0], w:[0,0,0], thr:0, flaps:0, brake:false, onGround:false, crashed:false, stall:false, airTime:0, accY:0,
-    landing:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, propAng:a.propAng||0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null,
+    landing:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, propAng:a.propAng||0, paint:a.paint||0, gearUp:false, gearAt:0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null, pushed:0, wild:0,
     trim:0, hold:null, fuel:fuelOf(a.def), out:'', dead:null, strain:0, over:'', wind:null, swirl:0, margin:1, wing:null, broken:false, ease:null, floor:-1e9});
   a.ctl.pitch=a.ctl.roll=a.ctl.yaw=0;
   return a;
@@ -17,6 +17,7 @@ const ctl=S.ctl;                     // smoothed control surfaces
 const aircraft=[S];                  // everything that flies
 const game={mode:'takeoff', ring:0, ringStart:null, ringTime:null, prevSide:null, rank:NORMAL, failAt:0};
 let assist=true;
+const toLand=()=>['landing','strip','engine'].includes(game.mode);       // flights that start on the way down to a runway
 
 // put an aircraft at one of the places in the world file
 function place(a,st){
@@ -30,11 +31,11 @@ function place(a,st){
   a.onGround=!speed; a.airTime=a.onGround?0:10; a.flown=!a.onGround;
   if(modern(a)) ready(a,gamma);
   if(weather.on&&speed){ windAt(a,a.pos[1]-surfaceHeight(x,z)); a.vel=add(a.vel,a.wind); }      // the start speed is through the air
-  if(a.onGround) a.safe={pos:[...a.pos],q:[...a.q]};
+  if(a.onGround){ a.safe={pos:[...a.pos],q:[...a.q]}; a.floor=a.pos[1]; ease(a,0); }
   return a;
 }
 function reset(mode){
-  Object.assign(game,{mode, ring:0, ringStart:null, ringTime:null, prevSide:null, rank:rankOf(rules)});
+  Object.assign(game,{mode, ring:0, ringStart:null, ringTime:null, prevSide:null, rank:rankOf(rules), show:mode==='box'?newShow():null});
   FX.reset(); aircraft.length=1; document.body.classList.remove('crashed');
   newWeather(DATA.world.starts[mode].heading*DEG); place(S,DATA.world.starts[mode]); setFailure();
   cam.dir=attitude(S.q).f; cam.up=[0,1,0]; cam.lift=null;
@@ -64,7 +65,7 @@ function crash(a,why,kind){
   a.crashed=true;
   const vel=[...a.vel], pos=[...a.pos];
   if(!kind) kind=terrainHeight(pos[0],pos[2])<0?'water':'ground';
-  a.wreck=FX.crash({model:a.model,how:a.def.wreck,pos,q:[...a.q],vel,kind,lost:a.lost},S.wreck);
+  a.wreck=FX.crash({model:a.model,paint:schemeOf(a),how:a.def.wreck,pos,q:[...a.q],vel,kind,lost:a.lost},S.wreck);
   a.vel=[0,0,0]; a.w=[0,0,0]; a.thr=0;
   if(a===S){ document.body.classList.add('crashed'); startCrashCam(vel); }
   sound.boom(a.wreck.impact,1,kind==='water');
@@ -80,6 +81,7 @@ function step(dt){
   weather.t+=dt;
   for(const a of aircraft){ if(!a.crashed){ windAt(a,a.pos[1]-surfaceHeight(a.pos[0],a.pos[2])); engines(a,dt); } fly(a,dt); ease(a,dt); }
   if(flying && game.mode==='rings') rings();
+  if(flying && game.mode==='box') judge(S,dt);
 }
 // Easy handling: one set of totals for the whole plane. The other levels work it out from the plane's shape, in e1_physics.js
 function fly(a,dt){
@@ -123,13 +125,25 @@ function fly(a,dt){
   let de=ctl.pitch, da=ctl.roll, dr=ctl.yaw;
   if(a.holdStick && Math.abs(de)<.05) de=a.holdStick;
   const level=a===S&&rules.handling==='level';
-  if((level||(a===S?assist:a.assist)) && !a.onGround){
-    const bank=at.roll;
-    if(Math.abs(da)<.05) da=clamp(-bank*1.1+a.w[2]*.25,-.45,.45);
-    else if(Math.abs(bank)>50*DEG && da*bank>0) da*=clamp(1-(Math.abs(bank)-50*DEG)/(12*DEG),0,1) || -.1;
-    if(Math.abs(bank)<65*DEG) de=clamp(de+.45*(1/Math.cos(bank)-1),-1,1);
+  // An aerobatic plane goes right round if the stick is held hard over (at once in the box, elsewhere after a moment at the usual
+  // limit), loops if it is fast and high enough, and then the help holds whichever way up it is
+  let wild=false, over=false;
+  if(d.aerobatic && !a.onGround){
+    a.pushed=Math.abs(ctl.roll)>.6?a.pushed+dt:0; if(a.pushed>(game.mode==='box'?0:.7)||Math.abs(ctl.pitch)>.6&&V>46&&agl>90) a.wild=.5; else a.wild=Math.max(0,a.wild-dt);
+    over=at.u[1]<-.3; wild=a.wild>0||over;
   }
-  if(level && !a.onGround){          // Relaxed: let go and it flies level by itself, and it will not be pulled into a stall
+  if((level||(a===S?assist:a.assist)) && !a.onGround){
+    const bank=over?at.roll-Math.sign(at.roll)*Math.PI:at.roll;
+    if(wild&&Math.abs(at.f[1])>.8){ if(Math.abs(da)<.05) da=clamp(a.w[2]*.25,-.45,.45); }
+    else if(Math.abs(da)<.05) da=clamp(-bank*1.1+a.w[2]*.25,-.45,.45);
+    else if(wild){}
+    else if(Math.abs(bank)>50*DEG && da*bank>0) da*=clamp(1-(Math.abs(bank)-50*DEG)/(12*DEG),0,1) || -.1;
+    if(Math.abs(bank)<65*DEG&&!wild) de=clamp(de+.45*(1/Math.cos(bank)-1),-1,1);
+    if(over&&Math.abs(ctl.pitch)<.05&&Math.abs(ctl.roll)<.05&&Math.abs(at.f[1])<.7) de=clamp(a.vel[1]*.05+at.f[1]*1.2-a.w[0]*.5-.25,-.8,.5);
+  }
+  const held=wild&&(level||(a===S?assist:a.assist));
+  if(held) de-=clamp((alpha-(L.warnAngle-.03))*9,0,1.4)-clamp((-alpha+L.lowAngle*.8)*9,0,1.4);
+  else if(level && !a.onGround){          // Relaxed: let go and it flies level by itself, and it will not be pulled into a stall
     if(Math.abs(ctl.pitch)<.05 && !a.holdStick) de=clamp(de+(-a.vel[1]*.07-at.pitch*.35)-a.w[0]*.8,-.5,.5);
     de+=clamp((-.6-at.pitch)*4,0,1.2)-clamp((at.pitch-.35)*4,0,1.6)-clamp((alpha-(L.warnAngle-.06))*9,0,1.4);
   }
@@ -165,8 +179,8 @@ function fly(a,dt){
     const na=attitude(a.q);
     const fh=norm([na.f[0],0,na.f[2]]), rh=[-fh[2],0,fh[0]];
     let fwd=dot(a.vel,fh), side=dot(a.vel,rh);
-    const normal=Math.max(0,weight-lift)/d.mass;
-    const mu=G.rolling+(a.brake?G.brakes:0)+(onRunway(a.pos[0],a.pos[2])?0:.06)+(fwd<-.1?.16:0);   // a roll backwards dies out quickly
+    const normal=Math.max(0,weight-lift)/d.mass, on=onRunway(a.pos[0],a.pos[2]);
+    const mu=G.rolling+(a.brake?G.brakes:0)+(on?on.dirt?.02:0:.06)+(fwd<-.1?.16:0);   // a roll backwards dies out quickly
     fwd=Math.sign(fwd)*Math.max(0,Math.abs(fwd)-mu*normal*dt);
     side*=Math.exp(-8*dt*clamp(normal/AIR.g*2,0,1));
     a.vel=[fh[0]*fwd+rh[0]*side, a.vel[1], fh[2]*fwd+rh[2]*side];
@@ -177,7 +191,7 @@ function fly(a,dt){
   // the last clear spot on dry, gentle ground: where a bump puts the plane back
   if(a.airTime>.6) a.safe=null;          // properly airborne, so that spot is old news
   if(!a.crashed && a.onGround && terrainHeight(a.pos[0],a.pos[2])>=.1 && slopeAt(a.pos[0],a.pos[2])<=.45) a.safe={pos:[...a.pos],q:[...a.q]};
-  a.stall = !a.onGround && alpha>L.warnAngle && V>5;
+  a.stall = !a.onGround && alpha>(held?L.stallAngle:L.warnAngle) && V>5;       // in a figure the help holds it at the edge, which is no stall
   if(!a.crashed) strain(a,V,a.gload,a.gload,dt);
 }
 
@@ -219,16 +233,16 @@ function contact(a,dt){
 // Easy handling stops the descent and levels the nose in a single tick, which looked like a snap onto the runway. What is
 // drawn settles instead, as a body on sprung wheels would. Nothing here goes back into the flying.
 const SPRING=[10,8,8,8];                               // how fast height, pitch, bank and heading settle, 1/s
-// how much higher the plane must stand than when level, so that no wheel is under the ground
+// how much higher the plane must stand than when level, so that no wheel is under the ground (lower, for one that sits on its tail)
 function wheelsUp(d,pitch,roll){
   if(!d.shape) return 0;
-  const q=qEuler(0,pitch,roll); let up=0;
+  const q=qEuler(0,pitch,roll); let up=gearOf(d).rest?-1:0;
   for(const w of d.shape.wheels) up=Math.max(up,-qRot(q,w.at)[1]-d.gearHeight);
   return up;
 }
 function ease(a,dt){
   if(a.crashed||modern(a)){ a.ease=null; return; }     // the other levels have real springs
-  const e=a.ease||(a.ease={p:null,u:[0,0,0,0],x:[0,0,0,0],v:[0,0,0,0],up:0,held:false}), at=attitude(a.q), high=a.pos[1]-a.floor;
+  const e=a.ease||(a.ease={p:null,u:[0,0,0,0],x:[0,0,0,0],v:[0,0,0,0],up:0,sit:0,held:false}), at=attitude(a.q), high=a.pos[1]-a.floor;
   // p: where the flying puts it (height, pitch, bank, heading); u: how fast that changes; x and v: how far what is drawn is from it
   const p=[a.pos[1],at.pitch,at.roll,at.hdg], rate=[0,a.w[0],-a.w[2],-a.w[1]], by=e.p&&p.map((v,k)=>k>1?Math.atan2(Math.sin(v-e.p[k]),Math.cos(v-e.p[k])):v-e.p[k]-(k?0:e.up));
   const moved=!by||by.some(v=>Math.abs(v)>.9);         // put there, not flown there
@@ -238,14 +252,17 @@ function ease(a,dt){
     e.v[k]-=(w*w*e.x[k]+2*w*e.v[k])*dt; e.x[k]+=e.v[k]*dt; e.u[k]=u;
   };
   if(!moved) for(const k of [1,2,3]) spring(k,by[k],rate[k],a.onGround||e.held);
-  const up=high<1?Math.max(0,wheelsUp(a.def,at.pitch+e.x[1],at.roll+e.x[2])-high):0, held=a.onGround||up>0;
+  // the easy levels roll along level; a plane with a tailwheel is drawn sitting on it until the tail has enough air to fly
+  const rest=a.def.shape?gearOf(a.def).rest:0, sit=rest&&a.onGround?clamp(rest-at.pitch,0,rest)*(1-smooth(.25,.6,len(a.vel)*KT/a.def.speeds.liftOff)):0;
+  e.sit=moved?sit:e.sit+(sit-e.sit)*(1-Math.exp(-4*dt));
+  const need=high<1?wheelsUp(a.def,at.pitch+e.x[1]+e.sit,at.roll+e.x[2])-high:0, up=a.onGround&&rest?need:Math.max(0,need), held=a.onGround||up>0;
   if(!moved) spring(0,by[0]+up,(by[0]+up)/dt,held||e.held);
   e.p=p; e.up=up; e.held=held;
 }
 // where to draw an aircraft
 function poseOf(a){
   const e=a.ease; if(!e) return a;
-  const up=e.up+e.x[0], [,p,r,h]=e.x, turned=Math.max(Math.abs(p),Math.abs(r),Math.abs(h))>1e-5;
+  const up=e.up+e.x[0], [,x,r,h]=e.x, p=x+e.sit, turned=Math.max(Math.abs(p),Math.abs(r),Math.abs(h))>1e-5;
   if(!turned&&Math.abs(up)<1e-5) return a;
   const at=attitude(a.q); return {pos:[a.pos[0],a.pos[1]+up,a.pos[2]],q:turned?qEuler(at.hdg+h,at.pitch+p,at.roll+r):a.q};
 }
@@ -258,7 +275,7 @@ function stopped(a,high){
 function touchdown(a,vs,rw){
   const off = rw ? Math.abs(rw.axis==='z'?a.pos[0]-rw.x:a.pos[2]-rw.z) : 0;
   const fpm=Math.max(0,Math.round(-vs*196.85));
-  if(!a.landing){ a.landing={fpm,off,rw,shown:false}; if(a===S) toast('Touchdown · '+fpm+' ft/min'); }
+  if(!a.landing){ a.landing={fpm,off,rw,shown:false,from:[a.pos[0],a.pos[2]]}; if(a===S) toast('Touchdown · '+fpm+' ft/min'); }
   if(a===S) sound.chirp();
 }
 function landed(l){
@@ -269,6 +286,11 @@ function landed(l){
   // softness and the centreline make the score, the difficulty multiplies it
   const pts=Math.round((700*clamp(1-(l.fpm-60)/1020,0,1)*(l.rw?1:.5)+(l.rw?300*clamp(1-l.off/12,0,1):0))*SCORE[game.rank]), old=bests('landings',game.rank)[S.plane]||0;
   if(pts>old) saveBest('landings',game.rank,pts);
+  if(game.mode==='strip'&&l.rw&&l.rw.dirt){        // here the shortest stop wins
+    const ran=Math.max(1,Math.round(Math.hypot(S.pos[0]-l.from[0],S.pos[2]-l.from[1]))), best=bests('strip',game.rank)[S.plane];
+    if(!(best<=ran)) saveBest('strip',game.rank,ran); showBest();
+    return showResult('Stopped in '+ran+' m',text,true,best?best<=ran?'Your shortest is '+best+' m':'Your shortest yet, was '+best+' m':'Now try to stop shorter');
+  }
   const x=SCORE[game.rank]; showResult(title,text,true,'Score '+pts+(x===1?'':' (\u00d7'+x+' for '+LEVEL_NAMES[LEVELS[game.rank]]+')')+(pts>old?old?' \u00b7 your best yet':'':' \u00b7 best '+old));
   if(rules.fuel==='burns'&&l.rw&&S.def.shape){ S.fuel=ration(S); if(S.out==='fuel') S.out=''; }      // filled up again after a landing on a runway
 }

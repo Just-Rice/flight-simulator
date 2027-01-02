@@ -10,7 +10,7 @@ import base64, glob, gzip, hashlib, json, os, sys
 import numpy as np
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 FIRST = 'classic'                     # the plane a new player starts in
-SOURCES = ['a_math', 'a2_files', 'a3_rules', 'b_world', 'c_gl', 'd_scene', 'd2_plane', 'd3_fx', 'e0_fly', 'e1_physics', 'e_game', 'f_hud', 'g_main']
+SOURCES = ['a_math', 'a2_files', 'a3_rules', 'b_world', 'c_gl', 'd_scene', 'd2_plane', 'd3_fx', 'e0_fly', 'e1_physics', 'e2_box', 'e_game', 'f_hud', 'f2_hangar', 'g_main']
 IMAGES = ['ground', 'normal', 'light', 'trees', 'treesn', 'boomA', 'boomB', 'boomC', 'fire', 'puff', 'puffa']
 raw = lambda p: open(p, 'rb').read()
 text = lambda p: open(p, encoding='utf-8').read()
@@ -43,7 +43,8 @@ def build(check=False):
         if check: sys.exit(f'{path} is out of date. Run python3 build.py')
         os.makedirs('data', exist_ok=True); open(path, 'wb').write(gzip.compress(data, 9, mtime=0))
     P, W = planes(), json.loads(text('world/island.json')); parked = {k['plane'] for f in W['airfields'] for k in f.get('parked', [])}
-    model = lambda i: [f"assets/aircraft/{P[i]['model']}{e}" for e in ('.json', '.bin.gz', '.webp')]
+    ends = ('.json', '.bin.gz', '.webp')
+    model = lambda i: [f"assets/aircraft/{P[i]['model']}{e}" for e in ends]+([f"assets/cockpits/{P[i]['cockpit']}{e}" for e in ends] if P[i].get('cockpit') else [])
     start = [f'assets/{n}.webp' for n in IMAGES]+list(packed())+[f for i in sorted({FIRST}|parked) for f in model(i)]      # needed before the first flight
     done = [i for i in P if not P[i].get('draft')]
     every = lambda ids: list(dict.fromkeys(start+[f for i in ids for f in model(i)]))

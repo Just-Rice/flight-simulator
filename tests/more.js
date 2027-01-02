@@ -14,15 +14,32 @@ async function planes(){
     o.free=go('free',20); frameOnce(); cam.mode=1; frameOnce(); cam.mode=0;
     o.near=lodFor(S.model,15,1)===S.model.lods[0]; o.far=lodFor(S.model,900,1)===S.model.lods[2];
     o.boom=go('crash',20); o.pieces=S.wreck.bodies.length; sim.advance(2); frameOnce();
-    o.gl=gl.getError(); o.inMenu=$('menu').textContent.includes('Bush'); o.kept=saved.get('plane','none');
+    o.gl=gl.getError(); o.kept=saved.get('plane','none');
     return o; });
   const file=JSON.parse(fs.readFileSync(path.join(ROOT,'assets/aircraft/bush.json'))), parts=Object.keys(file.lods[0].ranges), loose=parts.filter(n=>!(file.parts[n]||{}).with).length;      // parts that are joined to another one stay with it in a crash
   check(r.plane==='bush'&&r.parts===parts.length&&r.lods===3,'a second plane loads from its data file alone',JSON.stringify(r));
   check(!r.take.crashed&&r.take.y>60,'it takes off and climbs',JSON.stringify(r.take)); check(!r.free.crashed&&r.free.v>25&&r.free.v<75,'it flies hands off',JSON.stringify(r.free));
   check(r.near&&r.far,'it is drawn simpler when far away'); check(r.boom.crashed&&r.pieces===loose&&loose<parts.length,'it breaks into its own parts',JSON.stringify([r.pieces,loose,r.boom]));
-  check(!r.gl,'no graphics error',r.gl); check(!r.inMenu&&r.kept==='none','it stays hidden: not in the menu, not remembered'); check(!b.errors.length,'no errors in the page',b.errors.join(' | ')); await b.close();
+  check(!r.gl,'no graphics error',r.gl); check(r.kept==='none','trying a plane from the address is not remembered'); check(!b.errors.length,'no errors in the page',b.errors.join(' | ')); await b.close();
 }
 
+// the hangar: look at planes, pick one and its colours, and never lose a paused flight by just looking
+async function hangarWorks(){
+  const b=await open(page,{width:640,height:400}), p=b.page, got=[]; p.on('request',r=>got.push(r.url()));
+  await p.evaluate(()=>{ start('free'); S.time=12; openMenu(); }); await p.click('#bHangar'); await p.waitForFunction(()=>hangar.plane);
+  const shown=()=>p.waitForFunction(()=>hangar.plane&&hangar.plane.plane===hangar.id), key=async k=>{ await p.keyboard.press(k); await shown(); };
+  const first=await p.evaluate(()=>[hangar.id,FLEET.length]); await key('ArrowRight'); const next=await p.evaluate(()=>{ frameOnce(); return {id:hangar.id,n:aircraft.length,name:$('hName').textContent,bars:document.querySelectorAll('#hStats .meter em').length,gl:gl.getError()}; });
+  check(first[0]==='classic'&&next.id!=='classic'&&next.n===2&&next.bars===4&&!next.gl,'the arrow keys look at the next plane, compared with yours',JSON.stringify(next)); check(!got.some(u=>/cockpits/.test(u)),'looking at a plane does not fetch its cockpit',got.join(' '));
+  const was=await p.evaluate(()=>hangar.turn); await p.mouse.move(120,200); await p.mouse.down(); await p.mouse.move(250,215,{steps:4}); await p.mouse.up(); check(Math.abs(await p.evaluate(()=>hangar.turn)-was)>.5,'dragging turns it around');
+  await p.keyboard.press('Escape'); const back=await p.evaluate(()=>({menu:!$('menu').classList.contains('hidden'),resume:!$('bResume').classList.contains('hidden'),time:S.time,plane:S.plane,n:aircraft.length})); check(back.menu&&back.resume&&back.time===12&&back.plane==='classic'&&back.n===1,'looking around keeps the paused flight',JSON.stringify(back));
+  const ids=await p.evaluate(()=>FLEET);
+  for(const id of ids.slice(1)){ await p.click('#bHangar'); await p.click(`[data-plane=${id}]`); await shown(); await p.click('#hPaints button:nth-child(2)'); await p.click('#hGo'); await p.waitForFunction(id=>S.plane===id&&!hangar.on,id);
+    const r=await p.evaluate(()=>{ frameOnce(); const o={resume:!$('bResume').classList.contains('hidden'),name:$('planeName').textContent,want:S.def.name,kept:saved.get('plane',''),paint:S.paint,own:S.def.special&&$('specialName').textContent,hid:$('bSpecial').hidden}; if(S.def.special){ $('bSpecial').click(); o.mode=game.mode; o.on=!paused; } cam.mode=1; frameOnce(); cam.mode=0; frameOnce(); o.gl=gl.getError(); openMenu(); return o; });
+    check(!r.resume&&r.name===r.want&&r.kept===id&&r.paint===1&&!r.hid&&r.on&&!r.gl,`${r.want}: chosen, painted, remembered, and its own challenge starts`,JSON.stringify(r)); }
+  const last=ids[ids.length-1]; await p.reload(); await p.waitForFunction(()=>window.frameOnce); check(await p.evaluate(id=>S.plane===id&&S.paint===1,last),'plane and colours are still there after a reload');
+  await p.evaluate(id=>{ const m=PLANES[id].model; delete MODELS[m]; delete coming[m]; },ids[1]); await b.stop(); await p.click('#bHangar'); await p.click(`[data-plane=${ids[1]}]`); await p.waitForFunction(()=>/could not be downloaded/.test($('hNote').textContent),null,{timeout:20000}); await p.click('#hGo'); await p.waitForFunction(()=>!$('hGo').disabled&&$('hGo').textContent==='Fly this plane',null,{timeout:20000});
+  check(await p.evaluate(id=>S.plane===id&&hangar.on,last),'with no connection it says so, and you keep the plane you had'); check(!b.errors.filter(e=>!/ERR_|Failed to load/.test(e)).length,'no errors in the page',b.errors.join(' | ')); await b.close();
+}
 async function several(){
   const b=await open(page), r=await b.page.evaluate(async()=>{
     const o={}; await loadModel('bush');
@@ -81,7 +98,7 @@ async function download(){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'game-')), one=path.join(dir,'game.html'); fs.copyFileSync(single,one);
   const b=await open(one,{offline:true}), asked=[]; b.page.on('request',r=>{ if(!/^(data|blob):/.test(r.url())) asked.push(r.url()); });
   const r=await b.page.evaluate(()=>{ start('takeoff'); paused=true; S.thr=1; for(let i=0;i<1200;i++) step(1/120); frameOnce(); return {v:len(S.vel),planes:Object.keys(DATA.planes),gl:gl.getError()}; });
-  check(r.v>20&&!r.gl&&!b.errors.length&&!asked.length,'the single file opens from disk, alone in a folder',JSON.stringify([r,b.errors,asked])); check(r.planes.join()==='classic','it leaves out unfinished planes',r.planes.join()); await b.close();
+  check(r.v>20&&!r.gl&&!b.errors.length&&!asked.length,'the single file opens from disk, alone in a folder',JSON.stringify([r,b.errors,asked])); const ready=fs.readdirSync(path.join(ROOT,'planes')).filter(f=>f.endsWith('.json')&&!JSON.parse(fs.readFileSync(path.join(ROOT,'planes',f),'utf8')).draft).map(f=>f.slice(0,-5)).sort(); check([...r.planes].sort().join()===ready.join()&&ready.length>2,'it holds every finished plane, and only those',r.planes.join()); await b.close();
   const w=await open(page,{offline:true,wait:false}); await w.page.waitForSelector('#load a'); check(/flight-simulator-offline/.test(await w.page.textContent('#load')),'opening the website page from disk explains what to open instead'); await w.close();
 }
 
@@ -105,7 +122,7 @@ async function offline(){
 }
 
 (async()=>{
-  const t0=Date.now(), only=process.argv[2], all={'A second plane':planes,'Several aircraft':several,'Landing gates':gates,'Home Screen':homeScreen,'Saved data':memory,'The download':download,'Without a connection':offline};
+  const t0=Date.now(), only=process.argv[2], all={'A second plane':planes,'The hangar':hangarWorks,'Several aircraft':several,'Landing gates':gates,'Home Screen':homeScreen,'Saved data':memory,'The download':download,'Without a connection':offline};
   for(const [name,fn] of Object.entries(all)){ if(only&&fn.name!==only) continue; console.log(name); await fn().catch(e=>check(false,name,e.message.split('\n').slice(0,3).join(' '))); }
   console.log(bad?`${bad} failed`:'all passed',`in ${((Date.now()-t0)/1000).toFixed(0)} s`); process.exit(bad?1:0);
 })();

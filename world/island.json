@@ -33,6 +33,19 @@
       "x": 5200, "z": -3800, "elev": 48, "len": 900, "w": 28, "axis": "x", "nums": ["09", "27"],
       "towerView": [-60, 30, 90],
       "buildings": [{ "type": "hut", "at": [-120, 82] }]
+    },
+    {
+      "id": "pine", "name": "Pine Island", "label": "Pine Island",
+      "x": -1523, "z": 2734, "elev": 10, "len": 340, "w": 16, "axis": "z", "dirt": true, "level": 70,
+      "cut": [26, 34, 280],
+      "towerView": [34, 9, 60],
+      "clear": [[10, 20, 62, 120]],
+      "buildings": [
+        { "type": "cabin", "at": [44, 70] },
+        { "type": "drums", "at": [30, 92] },
+        { "type": "windsock", "at": [-20, 120] },
+        { "type": "markers", "at": [0, 0], "size": [16, 340] }
+      ]
     }
   ],
   "landmarks": [{ "type": "lighthouse", "near": [-4300, 4300] }],
@@ -41,8 +54,11 @@
     "rings": { "field": "home", "at": [0, 660], "heading": 0 },
     "landing": { "field": "home", "at": [0, 3000], "heading": 0, "glide": 2600, "as": "approach" },
     "free": { "at": [-1500, 2900], "heading": 38, "above": 260, "atLeast": 380, "as": "cruise" },
+    "strip": { "field": "pine", "at": [0, 1568], "heading": 0, "glide": 1500, "as": "approach" },
+    "box": { "at": [-1500, 1000], "heading": 0, "above": 0, "atLeast": 480, "as": "cruise" },
     "crash": { "field": "home", "at": [-95, 1120], "heading": 0, "height": 125, "as": "dive" }
   },
+  "box": { "at": [-1500, 300], "half": 900, "low": 90, "high": 1100 },
   "rings": {
     "radius": 38, "from": [0, 20, 0], "to": [0, 20, 500],
     "at": [

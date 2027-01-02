@@ -1,8 +1,11 @@
 {
   "like": "classic",
-  "draft": true,
   "name": "Bush plane",
+  "order": 2,
   "model": "bush",
+  "cockpit": "bush",
+  "paints": { "key": [0.9, 0.52, 0.02], "list": [["Yellow"], ["Red", [0.62, 0.02, 0.02]], ["Forest green", [0.03, 0.2, 0.06]], ["Sky blue", [0.1, 0.38, 0.75]], ["White", [0.78, 0.78, 0.76]]] },
+  "special": { "mode": "strip", "name": "Bush strip", "note": "Land short on dirt", "best": "Shortest stop # m" },
   "mass": 900,
   "wingArea": 16.9,
   "gearHeight": 1.72,
@@ -27,11 +30,20 @@
     "hull": { "nose": [[0, -1.1, -2.72]], "tail": [], "wing": [[-5.45, 1.1, 0], [5.45, 1.1, 0]], "belly": [[0, -0.75, 0]], "roof": [[0, 1.4, -0.3], [0, 1.5, 4.3]] },
     "limits": { "speed": 133, "g": [-1.9, 3.8] }
   },
-  "targets": { "stall": 42, "stallFlaps": 36, "climb": 1300, "top": 112, "ceiling": 17000 },
+  "targets": { "stall": 42, "stallFlaps": 36, "climb": 1300, "top": 112, "ceiling": 17000, "roll": 65, "run": 85 },
   "collision": { "nose": 2.6, "tip": [5.3, 1.2] },
   "speeds": { "scale": [20, 130], "stall": 38, "slow": 44, "liftOff": 45, "addPower": 42, "approach": 65, "approachFast": 68, "cruise": 100 },
   "gauges": { "speed": 160, "arcs": [[34, 70, "#eee"], [40, 105, "#2ab34a"], [105, 133, "#e8c21c"]] },
   "starts": { "approach": { "speed": 26, "power": 0.3 }, "cruise": { "speed": 44, "power": 0.62 }, "dive": { "speed": 50, "stick": -0.5 } },
+  "sound": { "idle": 31, "rise": 47, "tone": 360, "loud": 1.15 },
+  "about": "Big tyres, big wing. Gets in and out of places no other plane can.",
+  "checklist": ["Flaps 20\u00b0 for a short takeoff", "The tail lifts first, then the plane at 40 to 45 knots", "Climb at 60, cruise at 95", "Land at 45 to 50 with full flaps, stick back once it is down"],
+  "tips": {
+    "roll": "The tail comes up by itself. Small taps keep it straight.",
+    "lift": "It flies early. One step of flaps gets it off even sooner.",
+    "land": "Full flaps and about 50 knots. It floats a long way if you come in faster.",
+    "stop": "Hold the brake and keep the stick back, so the tail stays down."
+  },
   "chase": { "back": 14.3 },
   "wreck": { "scraps": [[0.75, 0.5, 0.04], [0.75, 0.5, 0.04], [0.05, 0.05, 0.06], [0.35, 0.36, 0.38], [0.03, 0.03, 0.03]] }
 }

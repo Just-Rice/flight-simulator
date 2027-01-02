@@ -347,7 +347,7 @@ const FX={
   shed(a,names){
     for(const name of names){ const part=a.model.parts[name]; if(!part||part.with) continue;
       const e=part.e.map(v=>Math.max(v,.08));
-      this.loose.push({model:a.model,name,p:add(a.pos,qRot(a.q,part.c)),q:[...a.q],v:add(mul(a.vel,rnd(.85,.7)),qRot(a.q,[0,rnd(7,3),0])),w:mul(rndDir(),rnd(6,2)),e,inertia:(e[0]*e[0]+e[1]*e[1]+e[2]*e[2])/3+.05,c:part.c,rest:0,asleep:false,char:0,sunk:0,clank:0}); }
+      this.loose.push({model:a.model,paint:schemeOf(a),name,p:add(a.pos,qRot(a.q,part.c)),q:[...a.q],v:add(mul(a.vel,rnd(.85,.7)),qRot(a.q,[0,rnd(7,3),0])),w:mul(rndDir(),rnd(6,2)),e,inertia:(e[0]*e[0]+e[1]*e[1]+e[2]*e[2])/3+.05,c:part.c,rest:0,asleep:false,char:0,sunk:0,clank:0}); }
     for(let i=0;i<14;i++) this.puff({p:add(a.pos,qRot(a.q,[rnd(2,-2),1,rnd(1,-1)])),v:mul(a.vel,rnd(.6,.3)),life:rnd(1.2,.5),s0:.3,s1:rnd(2,1),a:.35,col:[.7,.7,.72],drag:1.5,rise:0,fadeIn:.02});
   },
   reset(){ for(const w of this.wrecks) w.clear(); this.loose.length=this.wrecks.length=this.puffs.length=this.sparks.length=0; },

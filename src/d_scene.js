@@ -156,7 +156,7 @@ const pFlat=program(`in vec3 aPos; in vec2 aUV; uniform mat4 uVP; out vec3 vW; o
 COMMON+SHADOWFN+`
 in vec3 vW; in vec2 vUV; out vec4 o; uniform sampler2D uTex,uLight; uniform vec2 uLightSel; uniform vec3 uTint; uniform float uDecal;
 void main(){
-  vec4 t=texture(uTex,vUV); if(uDecal>0.5){ if(t.a<0.5) discard; t.rgb=vec3(0.72,0.72,0.67); }   // runway numbers
+  vec4 t=texture(uTex,vUV); if(uDecal>0.5&&t.a<0.5) discard; if(uDecal>1.5) t.rgb=vec3(0.72,0.72,0.67);   // 1: ragged edges, 2: runway numbers
   vec3 alb=t.rgb*uTint; vec3 emit=vec3(0.0);
   alb*=1.0+(texture(uNoise,vW.xz/1.9).g-0.5)*0.3*clamp(1.0-length(vW-uEye)/250.0,0.0,1.0);
   scorch(alb,emit,vW);
@@ -318,6 +318,17 @@ const BUILD={
     m.cyl(x,e,z,.14,.1,6.5,[.8,.8,.8],6); addSolid(x,z,0,.3,.3,e+6.5,null,0).what='pole';
     Scene.socks.at.push([x,e+6.1,z]);       // the sock itself turns with the wind, so it is drawn on its own
   },
+  cabin(m,x,e,z){              // logs, a steep tin roof and a chimney
+    for(let i=0;i<6;i++) m.box(x,e+.25+i*.48,z,7.2,.44,9.4,i%2?[.33,.20,.11]:[.28,.17,.09]);
+    for(const s of [-1,1]) m.quad([x+s*4.4,e+2.6,z+s*5.6],[x+s*4.4,e+2.6,z-s*5.6],[x,e+5.4,z-s*5.6],[x,e+5.4,z+s*5.6],[.30,.13,.10],METAL);
+    for(const s of [-1,1]) m.tri([x-s*3.6,e+2.7,z+s*4.7],[x+s*3.6,e+2.7,z+s*4.7],[x,e+5.2,z+s*4.7],[.30,.18,.10]);
+    m.box(x-1.8,e+4.8,z-2.5,.9,2.6,.9,[.42,.40,.38]); m.box(x-3.66,e+1.1,z+1.6,.1,2.1,1,[.12,.20,.14]); for(const v of [-2.4,3.6]) m.box(x-3.66,e+1.6,z+v,.1,.9,1.2,[.10,.16,.20]);
+    addSolid(x,z,0,3.9,5,e+5.4,null,0);
+  },
+  drums(m,x,e,z){ for(const [u,v,c] of [[0,0,0],[.75,.1,1],[.3,.75,0],[1.1,.85,0],[2.4,.3,1]]) m.cyl(x+u,e,z+v,.3,.3,.9,c?[.55,.10,.06]:[.10,.22,.38],10); addSolid(x+1.2,z+.4,0,1.6,.8,e+1,null,0); },
+  markers(m,x,e,z,o){           // low white boards along both sides, a pair of red ones where the strip begins and ends
+    const [w,l]=o.size; for(const s of [-1,1]) for(let k=0;k<=10;k++) m.box(x+s*(w/2+2.2),e+.22,z-l/2+k*l/10,.5,.44,1.6,k%10?[.86,.86,.82]:[.70,.10,.06]);
+  },
   hut(m,x,e,z){ m.box(x,e+2.5,z,22,5,14,[.82,.80,.74],WALL); m.box(x,e+5.4,z,24,.8,16,[.45,.25,.18]); addSolid(x,z,0,11,7,e+6,null,0); },
   lighthouse(m,x,y,z){
     for(let i=0;i<5;i++) m.cyl(x,y-1+i*7,z,4.6-i*.4,4.2-i*.4,7,i%2?[.75,.10,.08]:[.95,.95,.93],14);
@@ -345,6 +356,17 @@ function turnSocks(){
   gl.bindBuffer(gl.ARRAY_BUFFER,K.o.ib); gl.bufferSubData(gl.ARRAY_BUFFER,0,K.o.data);
 }
 
+// Packed earth with two worn wheel tracks and edges that run out into the grass
+function dirtCanvas(ap){
+  const PXW=128, PXL=1024, W=ap.w+8, c=document.createElement('canvas'); c.width=PXW; c.height=PXL; const g=c.getContext('2d'), im=g.createImageData(PXW,PXL);
+  const soft=(x,y)=>{ const i=Math.floor(x), j=Math.floor(y), u=x-i, v=y-j, s=u*u*(3-2*u), t=v*v*(3-2*v); return (hash(i,j)*(1-s)+hash(i+1,j)*s)*(1-t)+(hash(i,j+1)*(1-s)+hash(i+1,j+1)*s)*t; };
+  for(let j=0;j<PXL;j++) for(let i=0;i<PXW;i++){
+    const u=(i+.5)/PXW*W-W/2, s=(j+.5)/PXL*ap.len, rough=soft(i/9+90,s/3.1)*2+soft(i/3+40,s/1.3+300), edge=Math.min(ap.w/2+2.6-Math.abs(u),Math.min(s,ap.len-s)*.6+1)-rough*1.5;
+    const track=Math.max(0,1-Math.abs(Math.abs(u)-1.5)/.75), worn=soft(i/22+7,s/17)*.34+soft(i/5,s/2+70)*.2, k=.74+worn+track*.16-(edge<.9?.16:0), grass=edge<1.4&&soft(i/2+11,s*1.4)>.45, o=(j*PXW+i)*4;
+    im.data[o]=(grass?104:158)*k; im.data[o+1]=(grass?118:128)*k; im.data[o+2]=(grass?58:88)*k; im.data[o+3]=edge>0?255:0;
+  }
+  g.putImageData(im,0,0); return c;
+}
 function runwayCanvas(ap){
   const PXW=256, PXL=ap.len>1000?4096:2048, W=ap.w+8, L=ap.len;
   const c=document.createElement('canvas'); c.width=PXW; c.height=PXL; const g=c.getContext('2d');
@@ -395,7 +417,7 @@ function buildAirfields(){
     const quads=[];
     for(let k=0;k<20;k++){ const s0=-L/2+k*L/20, s1=s0+L/20, v0=k/20, v1=(k+1)/20;
       quads.push([[...T(-W/2,s0),0,v0],[...T(-W/2,s1),0,v1],[...T(W/2,s1),1,v1],[...T(W/2,s0),1,v0]]); }
-    return {mesh:flatMesh(quads),tex:texture(runwayCanvas(ap),{srgb:true,aniso:16}),num:numberDecals(ap,T)};
+    return {mesh:flatMesh(quads),tex:texture((ap.dirt?dirtCanvas:runwayCanvas)(ap),{srgb:true,aniso:16}),num:ap.dirt?null:numberDecals(ap,T)};
   });
   const flat=(f,[x0,z0,x1,z1,y])=>{ const v=(x,z)=>[f.x+x,f.elev+y,f.z+z,(f.x+x)/12,(f.z+z)/12]; return [v(x0,z0),v(x0,z1),v(x1,z1),v(x1,z0)]; };
   Scene.apron=flatMesh(AIRPORTS.flatMap(f=>(f.apron||[]).map(r=>flat(f,r))));
@@ -403,7 +425,7 @@ function buildAirfields(){
   Scene.asphalt=texture(asphaltCanvas(),{srgb:true,repeat:true,aniso:8});
   // lights: [x,y,z,r,g,b,size]
   Scene.lights=[];
-  for(const ap of AIRPORTS){
+  for(const ap of AIRPORTS) if(!ap.dirt){
     for(let s=-ap.len/2;s<=ap.len/2;s+=50) for(const u of [-ap.w/2-1.6,ap.w/2+1.6]){
       const p=ap.axis==='z'?[ap.x+u,ap.elev+.45,ap.z+s]:[ap.x-s,ap.elev+.45,ap.z+u];
       Scene.lights.push([...p,1,.78,.35,.8]);

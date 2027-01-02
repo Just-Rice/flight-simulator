@@ -8,7 +8,7 @@ addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey) return;      // leave browser shortcuts such as Cmd+R alone
   if(!paused && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   keys[e.code]=true;
-  if(e.repeat) return;
+  if(e.repeat||hangarKey(e.code)) return;
   if(e.code==='Escape'||e.code==='KeyP'){ paused&&started&&!S.crashed ? resume() : openMenu(); }
   if(e.code==='KeyC') nextCam();
   if(e.code==='KeyR' && started) start(game.mode);
@@ -117,7 +117,7 @@ const sound={
     for(let i=0;i<curve.length;i++){ const x=(i/1024-1)*2, a=Math.abs(x); curve[i]=a<.7?x:Math.sign(x)*(.7+.27*Math.tanh((a-.7)/.27)); }
     lim.curve=curve; comp.connect(pre); pre.connect(lim); lim.connect(ac.destination);
     const out=this.out=ac.createGain(); out.gain.value=this.muted?0:.55; out.connect(comp);
-    const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=420;
+    const lp=this.lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=420;
     this.eg=ac.createGain(); this.eg.gain.value=0; lp.connect(this.eg); this.eg.connect(out);
     this.o1=ac.createOscillator(); this.o1.type='sawtooth'; this.o1.connect(lp); this.o1.start();
     this.o2=ac.createOscillator(); this.o2.type='square'; this.o2.connect(lp); this.o2.start();
@@ -136,9 +136,10 @@ const sound={
   update(){
     if(!this.ac) return;
     const t=this.ac.currentTime, V=len(S.vel||[0,0,0]), live=!paused&&!S.crashed;
-    const on=S.out?0:1, f=38*(.4+.6*on)+S.thr*62*on+V*.25;
-    this.o1.frequency.setTargetAtTime(f,t,.1); this.o2.frequency.setTargetAtTime(f*.503,t,.1);
-    this.eg.gain.setTargetAtTime(live?on?.14+S.thr*.2:.02:0,t,S.crashed?.02:on?.1:.5);
+    // every plane has a voice: how deep it idles, how far it winds up, how bright it is. Two engines never run quite alike, so they beat
+    const n=S.def.sound, two=S.def.shape.props.length>1, turns=S.def.shape.props.filter((_,i)=>running(S,i)).length, on=turns?1:0, f=n.idle*(.4+.6*on)+S.thr*n.rise*on+V*.25;
+    this.o1.frequency.setTargetAtTime(f,t,.1); this.o2.frequency.setTargetAtTime(two?turns>1?f*1.017+.4:f:f*.503,t,.1); this.lp.frequency.setTargetAtTime(n.tone,t,.1);
+    this.eg.gain.setTargetAtTime(live?on?(.14+S.thr*.2)*n.loud*(two&&turns<2?.7:1):.02:0,t,S.crashed?.02:on?.1:.5);
     this.wg.gain.setTargetAtTime(live?Math.min(.5,V*V/14000):0,t,.1);
     this.hg.gain.setTargetAtTime(live&&S.stall&&(S.time*5%1)<.55?.12:0,t,.01);
     this.cg.gain.setTargetAtTime(live&&S.over&&rules.strain==='damage'?(S.time*9%1<.6?.5+Math.min(1,S.strain)*.9:.1):0,t,.015);
