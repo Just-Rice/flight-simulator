@@ -20,9 +20,10 @@ function minimap(at,target){
   const map=(x,z)=>{ const dx=x-S.pos[0], dz=z-S.pos[2], c=Math.cos(at.hdg), s=Math.sin(at.hdg);
     return [cx+(dx*c+dz*s)*k, cy+(-dx*s+dz*c)*k]; };
   g.save(); g.translate(cx,cy); g.rotate(-at.hdg); g.scale(k,k); g.drawImage(chart,-HALF-S.pos[0],-HALF-S.pos[2],2*HALF,2*HALF); g.restore();
-  for(const ap of AIRPORTS){
-    const a=ap.axis==='z'?map(ap.x,ap.z-ap.len/2):map(ap.x-ap.len/2,ap.z), b=ap.axis==='z'?map(ap.x,ap.z+ap.len/2):map(ap.x+ap.len/2,ap.z);
-    g.strokeStyle='#fff'; g.lineWidth=5; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
+  for(const ap of fields()){
+    const end=s=>{ const p=runwayPoint(ap,s*ap.len/2,0,0); return map(p[0],p[2]); }, a=end(-1), b=end(1);
+    if(ap.ship){ g.strokeStyle='#26313c'; g.lineWidth=11; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
+    g.strokeStyle='#fff'; g.lineWidth=ap.ship?3:5; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
   }
   if(game.mode==='box'){ const p=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>map(BOX.at[0]+u*BOX.half,BOX.at[1]+v*BOX.half)); g.strokeStyle='#ffd23f'; g.lineWidth=2.5; g.beginPath(); p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q)); g.closePath(); g.stroke(); }
   if(game.mode==='rings') RINGS.forEach((o,i)=>{ if(i<game.ring) return; const p=map(o.p[0],o.p[2]); g.fillStyle=i===game.ring?'#ffd23f':'#ff8a50'; g.beginPath(); g.arc(p[0],p[1],i===game.ring?5.5:3,0,7); g.fill(); });
@@ -44,10 +45,10 @@ function minimap(at,target){
 // which runway end is the plane lined up with, if any
 function approach(at){
   if(S.onGround) return null;
-  for(const ap of AIRPORTS) for(const end of [1,-1]){
-    const s=ap.axis==='z'?S.pos[2]-ap.z:ap.x-S.pos[0], u=ap.axis==='z'?S.pos[0]-ap.x:S.pos[2]-ap.z;
+  for(const ap of fields()) for(const end of ap.ship?[1]:[1,-1]){
+    const [u,s]=ap.ship?shipSide(S.pos):ap.axis==='z'?[S.pos[0]-ap.x,S.pos[2]-ap.z]:[S.pos[2]-ap.z,ap.x-S.pos[0]];
     const aim=end*(ap.len/2-touchZone(ap)), dist=(s-aim)*end;
-    const rwHdg = ap.axis==='z' ? (end>0?0:Math.PI) : (end>0?Math.PI/2:-Math.PI/2);
+    const rwHdg = ap.ship ? ship.hdg : ap.axis==='z' ? (end>0?0:Math.PI) : (end>0?Math.PI/2:-Math.PI/2);
     const dh=Math.atan2(Math.sin(at.hdg-rwHdg),Math.cos(at.hdg-rwHdg));
     if(dist>-60 && dist<5500 && Math.abs(u)<60+Math.max(dist,0)*.18 && Math.abs(dh)<50*DEG && S.pos[1]-ap.elev<600){
       const ang=Math.atan2(S.pos[1]-S.def.gearHeight-ap.elev,Math.max(dist,1))/DEG;
@@ -56,7 +57,7 @@ function approach(at){
   }
   return null;
 }
-const runwayPoint=(ap,s,u,y)=>ap.axis==='z'?[ap.x+u,y,ap.z+s]:[ap.x-s,y,ap.z+u];
+const runwayPoint=(ap,s,u,y)=>ap.ship?shipSpot(u,s,y):ap.axis==='z'?[ap.x+u,y,ap.z+s]:[ap.x-s,y,ap.z+u];
 
 /* ---------- markers drawn over the world ---------- */
 function project(p){
@@ -111,7 +112,7 @@ function pointer(p,label){
 function wheelsForgotten(){
   if(!S.def.retract||!S.gearUp||S.onGround||S.crashed||rules.handling==='level') return false;
   if(overSea(S)) return false;
-  const h=S.pos[1]-surfaceHeight(S.pos[0],S.pos[2]); return h<170&&shown(S)*KT<S.def.speeds.approach+15&&S.vel[1]<-.8||h<60&&S.vel[1]<-1;
+  const h=S.pos[1]-floorFor(S); return h<170&&shown(S)*KT<S.def.speeds.approach+15&&S.vel[1]<-.8||h<60&&S.vel[1]<-1;
 }
 
 /* ---------- the one instruction shown at the top ---------- */
@@ -119,6 +120,13 @@ function coaching(ias,agl,ap){
   const t=document.body.classList.contains('touching'), kn=S.def.speeds, own=S.def.tips||{};
   const c=(title,msg,keys='',tip='')=>({title,msg,keys,tip});
   if(S.afloat) return c('On the water','Hold on until it stops');
+  if(S.shoe) return S.shoe.go?c('Launch','Hold on, then ease the nose up',t?'':hint(['↓'],'gently')):c('Carrier takeoff',t?'Slide POWER to the top':'Full power',t?'':hint(['W'],'hold'),'The launcher fires by itself once the engine gives full power.');
+  if(S.wire) return c('Caught wire '+S.wire.n,'Power off',t?'':hint(['S'],'power off'),'The wire does the braking.');
+  if(ship.on&&!(S.landing&&S.landing.shown)){
+    const [u,s]=shipSide(S.pos), low=agl<9&&Math.abs(u)<DECK.half&&s>DECK.bow;
+    if(low&&S.landing&&S.onGround&&s<DECK.wires[0]-4) return c('Missed the wires','Full power, go round',t?'':hint(['W'],'full power'),'The deck is short. Take off again and come back.');
+    if(low&&s<DECK.stern+60&&S.time>2&&ap) return c('Over the deck','Keep coming down onto the wires',t?'':hint(['S'],'power off'),'No need to hold it off as on a runway: the wheels can take it.');
+  }
   if(!S.onGround && agl<160 && (S.out||S.thr<.3) && S.vel[1]<-.5 && overSea(S) && game.mode!=='crash') return c('Emergency water landing',S.def.retract&&!S.gearUp&&rules.handling!=='level'?'Wheels up':agl<25?'Nose a little up, gently down':'Wings level, slow to '+Math.round(kn.liftOff*1.1)+' knots',S.def.retract&&!S.gearUp&&rules.handling!=='level'?t?'':hint(['L'],'wheels'):FLY,'Come down as softly as on a runway. Hold it just above the water until it stops flying.');
   if(S.out && !S.onGround) return c(S.out==='fuel'?'Out of fuel':'Engine failure','Glide at '+kn.approach+' knots and land',FLY,'Pick a runway or a flat field now, and do not pull up to stretch the glide.');
   const sick=S.dead&&!S.onGround?S.dead.indexOf(0):-1, good=sick<0?'':SIDES[1-sick].toLowerCase(), far=!ap||ap.dist>1800;
@@ -140,13 +148,18 @@ function coaching(ias,agl,ap){
   }
   const slow=ias<kn.addPower, fast=ap && ap.dist<2500 && ias>kn.approachFast;
   if(game.mode==='rings' && game.ring<RINGS.length) return c(`Ring ${game.ring+1} of ${RINGS.length} · ${fmt(game.ringStart==null?0:S.time-game.ringStart)}`,slow?'Too slow: add power':'Fly through the yellow ring',slow?hint(['W'],'more power'):FLY,'Turn toward the next ring before you reach this one.');
-  if(ap && agl<14 && ap.dist<500) return c('Touchdown',t?'Power off, pull gently':'Power off, ease the nose up',t?'':hint(['S'],'power off')+hint(['↓'],'gently'),'Hold it just above the runway and let it settle.');
+  if(ap && !ap.ap.ship && agl<14 && ap.dist<500) return c('Touchdown',t?'Power off, pull gently':'Power off, ease the nose up',t?'':hint(['S'],'power off')+hint(['↓'],'gently'),'Hold it just above the runway and let it settle.');
+  if(ap && ap.ap.ship && ap.dist>0 && (toLand()||S.time>40)){
+    const low=ap.ang<2.1, high=ap.ang>4.1;
+    return c('Carrier · '+km(ap.dist)+' to go',slow?'Too slow: add power':low?'Too low: add power':high?'Too high: less power':fast?'Too fast: less power':'Follow the gates to the deck',slow||low?hint(['W'],'more power'):high||fast?hint(['S'],'less power'):FLY,'On the left of the deck, the yellow light should stay level with the green ones.');
+  }
   if(toLand() || (ap && (game.mode!=='takeoff' || S.time>40))){
     if(ap) return c(`${game.mode==='strip'?'Bush strip':'Landing'} · ${km(Math.max(ap.dist,0))} to go`, slow?'Too slow: add power':fast?'Too fast: less power':'Fly through the green gates', slow?hint(['W'],'more power'):fast?hint(['S'],'less power'):FLY,own.land||'Keep the gates in the middle and the speed near '+(kn.approach-7)+' knots. Flaps help you slow down.');
+    if(game.mode==='trap') return c('Carrier landing','Line up with the back of the ship',FLY,'Follow the yellow arrow. Turn wide and come in from a few kilometres out.');
     return c('Landing','Line up with the runway',FLY,'Follow the yellow arrow. Turn wide and come in from a few kilometres out.');
   }
   if(game.mode==='rings') return c('Course complete · '+fmt(game.ringTime||0),'Now land back on a runway',FLY);
-  if(game.mode==='takeoff' && S.time<60 && agl<150) return c('Airborne','Climb gently, keep above '+kn.liftOff+' knots',FLY,'If it slows down, lower the nose a little.');
+  if((game.mode==='takeoff'||game.mode==='deck') && S.time<60 && agl<150) return c('Airborne','Climb gently, keep above '+kn.liftOff+' knots',FLY,'If it slows down, lower the nose a little.');
   if(S.time<9) return c(game.mode==='free'?'Free flight':'Airborne','Explore the island',FLY,'White lines on the map are runways. Fly toward one to practise a landing.');
   return null;
 }
@@ -162,7 +175,7 @@ function drawHud(){
   if(S.crashed) return;
   const at=attitude(S.q), ias=shown(S)*KT, full=rules.help==='full'||rules.help==='tips', bare=rules.help==='none';
   if(ui.help!==rules.help){ ui.help=rules.help; root.classList.toggle('quiet',!full); root.classList.toggle('bare',bare); root.classList.toggle('tips',rules.help==='tips'); }
-  const agl=Math.max(0,S.pos[1]-surfaceHeight(S.pos[0],S.pos[2])-S.def.gearHeight), vs=S.vel[1]*196.85;
+  const agl=Math.max(0,S.pos[1]-floorFor(S)-S.def.gearHeight), vs=S.vel[1]*196.85;
   const ap=approach(at);
   const landingNow=landingAhead(at);
 
@@ -175,13 +188,13 @@ function drawHud(){
     const d=Math.hypot(BOX.at[0]-S.pos[0],BOX.at[1]-S.pos[2]), mid=[BOX.at[0],500,BOX.at[1]]; label=inBox(S.pos)?'Inside the box':'Box '+km(d); if(!inBox(S.pos)){ target=mid; if(full) pointer(mid,'Box'); }
   } else {
     const best=nearestField(S.pos);
-    const aimEnd=ap?ap.aim:null, port=ap?ap.ap:toLand()?fieldById(DATA.world.starts[game.mode].field):best;
+    const aimEnd=ap?ap.aim:null, port=ap?ap.ap:toLand()?homeField():best;
     target=aimEnd!=null?runwayPoint(port,aimEnd,0,port.elev):[port.x,port.elev,port.z];
     const d=Math.hypot(target[0]-S.pos[0],target[2]-S.pos[2]);
-    label=port.label+' runway '+km(d);
+    label=port.label+(port.ship?' ':' runway ')+km(d);
     if(!S.onGround&&full){
-      if(landingNow){ if(d>350){ const q=project([target[0],port.elev,target[2]]); if(q[2]>0 && q[0]>60 && q[0]<W-60) tag(q[0],q[1]-Math.min(46,9000/d+14),'RUNWAY','#fff','#0c1b30'); } }
-      else if(toLand() && d>350) pointer([target[0],port.elev+30,target[2]],'Runway');
+      if(landingNow){ if(d>350){ const q=project([target[0],port.elev,target[2]]); if(q[2]>0 && q[0]>60 && q[0]<W-60) tag(q[0],q[1]-Math.min(46,9000/d+14),port.ship?'CARRIER':'RUNWAY','#fff','#0c1b30'); } }
+      else if(toLand() && d>350) pointer([target[0],port.elev+30,target[2]],port.ship?'Carrier':'Runway');
     }
   }
   if(!bare) minimap(at,full?target:null); put('mapLbl',label);

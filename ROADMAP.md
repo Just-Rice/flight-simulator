@@ -1,6 +1,6 @@
 # Expansion roadmap
 
-Status: phases 0, 1 and 2 are live. Phase 3 is next. The 3D models for all later planes, cockpits, scenery and plants are made too (see `art/blender/README.md`).
+Status: phases 0, 1 and 2 are live. Phase 3 has started: the aircraft carrier is done, standing still. The 3D models for all later planes, cockpits, scenery and plants are made too (see `art/blender/README.md`).
 
 The goal is to grow the game from one plane on one island to a hangar of distinct aircraft over an archipelago 25 times the size, with a flight model that makes each plane feel different, difficulty settings for every skill level, and a combat mode. It should still run in a browser, work offline, and be flyable by a beginner in the first minute.
 
@@ -200,7 +200,8 @@ Combat flights take off from an aircraft carrier in open sea, off the main islan
 - **Landing:** wires across the deck stop the plane, and a light beside the deck shows if you are too high or too low. If you miss the wires, add power and go around. Landing back on the ship repairs and rearms the plane.
 - **Out of reach of the ship:** Home Field works too, and the emergency water landing is the last resort.
 - **Help by difficulty:** on *Relaxed* the wires catch more easily and the approach has guide gates.
-- **Model:** the ship still has to be made. It needs a hull, a deck with markings, a tower, the wires and deck lights.
+- **Where:** open sea off the main islands, 256 m long with a flat deck 17 m above the water and ten wires. It has its own two buttons in the menu, *Ship takeoff* and *Ship landing*.
+- **Model:** made (`props/carrier`): open hangar, two side lifts, tower and funnel, gun turrets, working radars and approach light. Guide gates on *Relaxed* are still to do.
 
 ### Enemy aircraft
 
@@ -262,7 +263,7 @@ Harder enemies fly and aim better. They don't get extra health, faster planes or
 
 ### Build order
 
-1. The carrier, standing still: its model, taking off and landing on it.
+1. The carrier, standing still: its model, taking off and landing on it. **Done.**
 2. Two aircraft flying at once, then a drone to chase.
 3. Guns, hits and damage by part.
 4. One enemy, the Fighter, until a one-on-one is fun.

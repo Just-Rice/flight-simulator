@@ -6,6 +6,7 @@ const DITCH={sink:.55, bank:12, down:-3, up:17, fast:1.02, shore:3.5};         /
 function wetFault(a,sink){
   const at=attitude(a.q), d=a.def, V=Math.hypot(a.vel[0],a.vel[2])*KT, dug=d.retract&&a.gearAt<.5;
   if(a.broken) return 'You hit the water.';
+  if(ship.on&&sink>2){ const [u,s]=shipSide(a.pos); if(s<DECK.bow&&s>DECK.bow-160&&Math.abs(u)<25) return 'You went off the front of the ship and into the sea.'; }
   if(sink>hardest(a)*DITCH.sink*(dug?.6:1)) return 'You hit the water at '+Math.round(sink*196.85)+' feet per minute. Touch down more gently.';
   if(Math.abs(at.roll)>DITCH.bank*DEG) return 'A wingtip caught the water. Keep the wings level.';
   if(at.pitch<DITCH.down*DEG) return 'The nose dug into the water. Hold it a little up.';

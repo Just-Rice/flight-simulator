@@ -1,6 +1,6 @@
 # Flight Simulator
 
-A small flight simulator that runs in the browser: four planes, takeoff, landing, a ring course, free flight, a crash test, and a challenge for each of the new planes.
+A small flight simulator that runs in the browser: four planes, takeoff, landing, a ring course, free flight, a crash test, an aircraft carrier, and a challenge for each of the new planes.
 
 **Play:** https://just-rice.github.io/flight-simulator/
 
@@ -46,6 +46,17 @@ On *Relaxed* the twin's wheels look after themselves.
 ## Landing on water
 
 In an emergency any plane can come down on water. Keep the wings level and the nose a little up, slow down, and touch down gently. The plane skims to a stop and floats, or slides up a gentle beach. Too fast, too hard, banked or nose first, and it breaks up. In the twin, keep the wheels up: on *Hard* and *Expert* they dig in.
+
+## The aircraft carrier
+
+Any plane can fly from the ship in the open sea off the islands. Choose **Ship takeoff** or **Ship landing** in the menu.
+
+- **Takeoff:** give full power. The launcher takes hold after a moment and throws the plane off the bow.
+- **Landing:** come in with full flaps at a steady slope and don't level off. One of ten wires stops the plane; the middle ones score best.
+- **The light on the left:** a yellow lamp above the green row means too high, a flashing red one below it means too low.
+- **Missed the wires?** Full power, climb away and come round again.
+
+After a landing, **Take off again** puts you back on the launcher, mended and refuelled.
 
 ## Difficulty
 

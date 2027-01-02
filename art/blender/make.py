@@ -5,7 +5,8 @@ the plants, which have their own script (vegetation.py). --fast makes rough text
 --mesh rewrites only the mesh and data, keeping the paint; use it when the shapes and their order haven't changed."""
 import sys, os, json
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(HERE+'/../..'); sys.path.insert(0, HERE)
-import planes_light, planes_combat, planes_large, trainer, cockpits, scenery
+import planes_light, planes_combat, planes_large, trainer, cockpits, scenery, ships
+scenery.SETS.update(ships.SETS)
 PLANES = {**trainer.PLANES, **planes_light.PLANES, **planes_combat.PLANES, **planes_large.PLANES}
 ALL = list(PLANES)+['cockpit/'+k for k in cockpits.CRAFT]+['props/'+k for k in scenery.SETS]
 def make(i, fast=False, mesh=False):

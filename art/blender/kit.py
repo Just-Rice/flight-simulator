@@ -43,6 +43,7 @@ class Craft:
         self.id, self.name = id, name
         self.V, self.F, self.FP, self.names = [], [], [], []
         self.tyres, self.spins, self.wells, self.focus = [], {}, [], []   # notes for the painter: wheels, spinner shapes, gear wells, areas that need finer paint
+        self.plain, self.shade, self.near = (), None, ()   # parts of one colour, which share a speck of paint each; how light it is at x, y, z; parts too thin to see from further off
         self.off = None   # part index -> offset, for sets of props laid out side by side
         self.meta = dict(id=id, name=name, parts={}, props=[], wheels=[], lights=[], points=[], guns=[], hide=[], specs={})
 
@@ -252,7 +253,7 @@ class Craft:
 
     # ---------------------------------------------------------------- Blender: unwrap, bake, export
     def finish(self, out, blend=None, res=2048, spp=48, ao=1.2, only_mesh=False, angle=62, margin=.004, lods=3):
-        bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; ob = self._mesh(sc, angle, margin); me = ob.data
+        bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; ob = self._mesh(sc, angle, margin, res); me = ob.data
         sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; bake = None
         if not only_mesh: bake = self._bake(sc, me, res, spp, ao)
         co = self._local(); scale = float(np.abs(co).max())/32000; rec, tri, fp, pc = self._records(me, scale); out_lods = []; blob = b''
@@ -265,13 +266,16 @@ class Craft:
         json.dump(M, open(f'{out}/{self.id}.json', 'w'), separators=(',', ':'))
         print(self.id, 'size', M['size'], 'tris', [l['nt'] for l in lods], 'verts', lods[0]['nv'], 'KB', os.path.getsize(f'{out}/{self.id}.bin.gz')//1024, flush=True)
         self.ob, self.me = ob, me; return bake
-    def _mesh(self, sc, angle, margin):
+    def _mesh(self, sc, angle, margin, res):
         me = bpy.data.meshes.new(self.id); me.from_pydata(self.V, [], self.F); me.attributes.new('part', 'INT', 'FACE').data.foreach_set('value', self.FP)
         bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); self._outward(bm); bm.to_mesh(me); bm.free()
         ob = bpy.data.objects.new(self.id, me); sc.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
         me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(38))
+        plain = np.isin(self.FP, [self.pid(n) for n in self.plain])
+        if len(self.plain): me.polygons.foreach_set('hide', plain); sc.tool_settings.mesh_select_mode = (False, False, True)
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=margin, area_weight=.2); bpy.ops.object.mode_set(mode='OBJECT')
-        if self.focus: self._focus(me, margin)
+        if self.focus: self._focus(me, margin, plain)
+        if len(self.plain): self._specks(me, plain, res)
         return ob
     def _outward(self, bm):
         """turn round any closed piece that came out inside out"""
@@ -287,11 +291,18 @@ class Craft:
             if any(len(e.link_faces) != 2 for f in piece for e in f.edges): continue
             o = piece[0].verts[0].co; v = sum((a.co-o).cross(b.co-o).dot(f.verts[0].co-o) for f in piece for a, b in zip(f.verts[1:-1], f.verts[2:]))
             if v < 0: bmesh.ops.reverse_faces(bm, faces=piece)
-    def _focus(self, me, margin):
+    def _specks(self, me, plain, res):
+        """plain parts get a strip along the bottom of the paint: one speck for each part and shade"""
+        uv = me.uv_layers[0].uv; q = np.empty(len(uv)*2); uv.foreach_get('vector', q); q = q.reshape(-1, 2); s = 24/res; q[:, 1] = s+q[:, 1]*(1-s); self.specks = {}
+        for f, p in zip(me.polygons, self.FP):
+            if plain[f.index]: x, y, z = f.center; k = self.specks.setdefault((p, round(float(self.shade(x-self.off[p][0], y, z)) if self.shade else 1., 1)), len(self.specks)); q[list(f.loop_indices)] = (k*12+6)/res, 12/res
+        assert len(self.specks)*12 < res, len(self.specks); uv.foreach_set('vector', q.reshape(-1)); me.polygons.foreach_set('hide', np.zeros(len(plain), bool))
+    def _focus(self, me, margin, plain):
         """give chosen areas more paint: their pieces of the unwrap grow before everything is packed again"""
         from bpy_extras import mesh_utils
         uv = me.uv_layers[0].uv; q = np.empty(len(uv)*2); uv.foreach_get('vector', q); q = q.reshape(-1, 2)
         for isl in mesh_utils.mesh_linked_uv_islands(me):
+            if plain[isl[0]]: continue
             c = np.mean([me.polygons[i].center[:] for i in isl], 0); k = max([k(*c) if callable(k) else k for test, k in self.focus if test(*c)] or [1])
             if k != 1: l = [j for i in isl for j in me.polygons[i].loop_indices]; m = q[l].mean(0); q[l] = m+(q[l]-m)*k
         uv.foreach_set('vector', q.reshape(-1)); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=margin, margin_method='FRACTION', rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
@@ -325,6 +336,7 @@ class Craft:
         a = one('AO', None, spp, res//2)[..., 0]   # soft, so half size is enough and four times quicker
         q = (np.arange(res)+.5)/2-.5; a = map_coordinates(a, np.meshgrid(q, q, indexing='ij'), order=1, mode='nearest')
         for v, h in lift.items(): me.vertices[v].co.y -= h
+        for (p, s), k in getattr(self, 'specks', {}).items(): at = np.s_[:22, k*12:k*12+12]; prt[at] = p; a[at] = s; nor[at] = 1, 0, 0; pos[at] = (self.off[p] if self.off else vec(0, 0, 0))+[0, 50, 0]
         return dict(pos=pos, nor=nor, part=prt, ao=a, names=self.names, tyres=self.tyres, spins=self.spins, wells=self.wells, parts=self.meta['parts'], **{k: getattr(self, k, []) for k in ('knobs', 'slots', 'slotsy', 'grids')})
     def _records(self, me, scale):
         """every corner of every triangle as whole numbers, equal ones merged: position, part, normal, paint position"""
@@ -346,6 +358,7 @@ class Craft:
         big = {}
         for (c, p), t in bits.items(): v = P[np.unique(tri[t])]; e = float(np.ptp(v, 0).max()); bits[c, p] = (t, e); big[p] = max(big.get(p, 0), e)
         for (c, p), (t, e) in bits.items():
+            if self.names[p] in self.near: continue
             if e < size[p]*(0, .006, .02)[level] and e < big[p]: continue
             T = tri[t]; vs, ix = np.unique(T, return_inverse=True); ix = ix.reshape(-1).astype(np.uint32); q = P[vs]
             if len(t) > 12:

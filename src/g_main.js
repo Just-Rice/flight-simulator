@@ -8,18 +8,26 @@ function openMenu(){
   $('bResume').classList.toggle('hidden',!canResume); $('menu').classList.toggle('paused',canResume);
 }
 function resume(){ paused=false; menuOpen=false; overlay(false,false); sound.init(); }
+// the ship is only fetched for the flights that use it
+const needsShip=mode=>DATA.world.starts[mode].ship&&!MODELS[SHIP.model];
+let fetching=null;
+function fetchShip(mode){
+  const note=document.querySelector('[data-mode="'+mode+'"] i'), was=note&&note.textContent, mine=fetching={}; if(note) note.textContent='Getting the ship\u2026';
+  loadModel(SHIP.model).then(()=>{ if(note) note.textContent=was; if(fetching===mine) start(mode); },()=>{ if(note) note.textContent='No connection. Try again'; });
+}
 function start(mode){
-  clearTimeout(resultTimer); sound.hush(); reset(mode); started=true; resume(); toastUntil=0; cam.from=null;
+  if(needsShip(mode)) return fetchShip(mode);
+  fetching=null; clearTimeout(resultTimer); sound.hush(); reset(mode); started=true; resume(); toastUntil=0; cam.from=null;
   if(mode==='crash') toast('Crash test · hold on'); if(mode==='box') toast('First figure: '+FIGURES[0].name.toLowerCase());
   for(const k in keys) if(k!=='KeyR') keys[k]=false;
 }
-function showResult(title,msg,canContinue,score){
+function showResult(title,msg,canContinue,score,onward='Keep flying'){
   $('rTitle').textContent=title; $('rText').textContent=msg;
   $('rScore').textContent=score||''; $('rScore').hidden=!score;
   // three crashes in a row: offer an easier setting, once, and leave the choice to the player
   const offer=!canContinue && crashes>=3 && rankOf(rules)>0 && !saved.get('offered',false), b=$('rEasier'); b.hidden=!offer;
   if(offer){ const to=LEVELS[rankOf(rules)-1]; saved.set('offered',true); b.textContent='Try it on '+LEVEL_NAMES[to]; b.onclick=()=>{ b.blur(); chooseLevel(to); crashes=0; start(game.mode); }; }
-  $('rCont').classList.toggle('hidden',!canContinue);
+  $('rCont').classList.toggle('hidden',!canContinue); $('rCont').textContent=onward;
   $('result').classList.toggle('low',!canContinue);          // low: leave the plane in view
   if(!canContinue) setTimeout(()=>{ if(S.crashed) toast(document.body.classList.contains('touching')?'Watching the wreck…':'Press R to fly again'); },1200);
   clearTimeout(resultTimer);
@@ -47,7 +55,7 @@ function changeRules(change){
   saved.set('level',level); if(level==='custom') saved.set('custom',Object.assign({},rules));
   if(started&&!S.crashed){
     game.rank=Math.min(game.rank,rankOf(rules));
-    if(rules.wind!==was.wind) newWeather(attitude(S.q).hdg);
+    if(rules.wind!==was.wind) freshWind(attitude(S.q).hdg);
     if(rules.fuel!==was.fuel){ if(rules.fuel==='burns') S.fuel=ration(S); else refuel(S); }
     if(rules.failures!==was.failures){ if(rules.failures==='never'){ if(S.out==='failed') S.out=''; if(game.mode!=='engine') S.dead=null; } setFailure(S.time); }
     if(rules.handling!==was.handling) takeOver(S);
@@ -64,6 +72,7 @@ function buildRows(){
   }
 }
 function showBest(){ const t=bests('rings',rankOf(rules))[S.plane]; $('bestRings').textContent=t>0?'Best time '+fmt(t):'Race the clock';
+  const s=bests('ship',rankOf(rules))[S.plane]; $('bestShip').textContent=s>0?'Best score '+s:'Catch a wire';
   $('planeName').textContent=S.def.name;
   const own=S.def.special, b=own&&bests(own.mode,rankOf(rules))[S.plane]; $('bSpecial').hidden=!own; $('bCrash').classList.toggle('span',!own);       // each plane has a challenge of its own
   if(own){ $('specialName').textContent=own.name; $('specialNote').textContent=b>0?own.best.replace('#',b):own.note; }
@@ -84,7 +93,7 @@ function bindMenus(){
   $('bAssist').onclick=e=>{ assist=!assist; saved.set('assist',assist); labels(); e.target.blur(); };
   $('bTime').onclick=e=>{ setTime(TIME===DAY?GOLD:DAY); saved.set('sunset',TIME===GOLD); labels(); e.target.blur(); };
   $('rAgain').onclick=e=>{ e.target.blur(); start(game.mode); };
-  $('rCont').onclick=e=>{ e.target.blur(); resume(); };
+  $('rCont').onclick=e=>{ e.target.blur(); if(overDeck(S.pos)) relaunch(S); resume(); };
   $('rMenu').onclick=e=>{ e.target.blur(); openMenu(); };
   tap('bMenu',openMenu);
   tap('bCam',nextCam);
@@ -167,8 +176,8 @@ function camera(dt){
     const a=cam.a+t*.075, dist=(20+smooth(0,6,t)*17)*(W<Hh?1.35:1);
     eye=add(hit,[Math.sin(a)*dist, 6+smooth(0,6,t)*9, Math.cos(a)*dist]);
     for(let i=0;i<12;i++){ // stay clear of hills, trees and roofs
-      const blocked=eye[1]<surfaceHeight(eye[0],eye[2])+3 || insideSolid(eye[0],eye[1],eye[2],2) ||
-        [.35,.6,.85].some(k=>{ const p=add(cam.target,mul(sub(eye,cam.target),k)); return p[1]<surfaceHeight(p[0],p[2])+1 || insideSolid(p[0],p[1],p[2],.5) || treesNear(p[0],p[2],4,(ch,j,o)=>p[1]<ch.data[o+1]+ch.data[o+3]&&ch.data[o+6]===0); });
+      const blocked=eye[1]<floorAt(eye)+3 || insideSolid(eye[0],eye[1],eye[2],2) ||
+        [.35,.6,.85].some(k=>{ const p=add(cam.target,mul(sub(eye,cam.target),k)); return p[1]<floorAt(p)+1 || insideSolid(p[0],p[1],p[2],.5) || treesNear(p[0],p[2],4,(ch,j,o)=>p[1]<ch.data[o+1]+ch.data[o+3]&&ch.data[o+6]===0); });
       if(!blocked) break; eye[1]+=4;
     }
     fwd=norm(sub(cam.target,eye));
@@ -176,7 +185,7 @@ function camera(dt){
   } else if(cam.mode===1){
     eye=add(pos,qRot(q,S.model.info.eye)); fwd=qRot(q,norm([0,-.13,-1])); up=at.u; fov=(W<Hh?80:64)*DEG;
   } else if(cam.mode===2){
-    const ap=nearestField(pos), v=ap.towerView; eye=[ap.x+v[0],ap.elev+v[1],ap.z+v[2]];
+    const ap=nearestField(pos), v=ap.towerView; eye=ap.ship?shipSpot(v[0],v[2],ap.elev+v[1]):[ap.x+v[0],ap.elev+v[1],ap.z+v[2]];
     const tg=S.crashed?add(wk.impact,[0,8,0]):pos, d=sub(tg,eye); fwd=norm(d); fov=clamp(2*Math.atan((S.crashed?38:16)/len(d)),5*DEG,55*DEG);
   } else {
     const k=1-Math.exp(-5*dt);
@@ -184,7 +193,7 @@ function camera(dt){
     const dist=W<Hh?chase.backTall:chase.back;
     const over=add(pos,[0,1.2,0]);
     eye=add(over,clearView(over,add(mul(cam.dir,-dist),[0,chase.up,0]),dt));
-    eye[1]=Math.max(eye[1],surfaceHeight(eye[0],eye[2])+1.5);
+    eye[1]=Math.max(eye[1],floorAt(eye)+1.5);
     fwd=norm(sub(over,eye));
     up=cam.up=chaseUp(cam.up,fwd,at.u,dt);
   }
@@ -250,6 +259,7 @@ function drawCasters(prog,propProg,treeProg,shadowVP,focus,surf,nShards){
   for(const w of FX.wrecks) if(Math.hypot(w.impact[0]-focus[0],w.impact[2]-focus[2])<120){ const lod=w.model.lods[0]; gl.bindVertexArray(lod.vao); for(const b of w.bodies) drawPiece(prog,w.model,lod,b.name,bodyModel(b)); }
   for(const b of FX.loose) if(Math.hypot(b.p[0]-focus[0],b.p[2]-focus[2])<120){ const lod=b.model.lods[0]; gl.bindVertexArray(lod.vao); drawPiece(prog,b.model,lod,b.name,bodyModel(b)); }
   for(const k of parked) if(Math.hypot(k.p[0]-focus[0],k.p[2]-focus[2])<120) drawParked(prog,k);
+  if(ship.on&&Math.hypot(ship.pos[0]-focus[0],ship.pos[2]-focus[2])<200) drawShip(prog,focus,1,1);
   propProg.use().m('uVP',shadowVP);
   drawInst(Scene.fixtures); drawInst(Scene.socks.o);
   for(const h of Scene.houses) drawInst(h);
@@ -358,6 +368,7 @@ function render(dt){
   common(pPlane,c.eye,sm).m('uVP',vp).f('uPaint',0,0,0,0).f('uChar',0).f('uHeat',0).f('uAlpha',1);
   for(const k of parked) if(Math.hypot(k.p[0]-c.eye[0],k.p[2]-c.eye[2])<2500){ const M=MODELS[k.def.model]; paintOf(M).f('uPaint',k.paint); drawParked(pPlane,k,lodFor(M,far2(k.p),c.fov)); }
   pPlane.f('uPaint',0,0,0,0);
+  if(ship.on&&MODELS[SHIP.model]) drawShip(paintOf(MODELS[SHIP.model]),c.eye,c.fov);
   if(!paused) for(const a of flying) a.model.info.props.forEach((_,i)=>a.turned[i]=(a.turned[i]||0)+dt*(!running(a,i)?Math.min(len(a.vel)*.28,16):a.thr>.01?14+a.thr*60:0));
   for(const b of FX.loose){ const d=far2(b.p), lod=lodFor(b.model,d,c.fov); if(onScreen(5,d,c.fov)<TOO_SMALL) continue; paintOf(b.model,b.paint); gl.bindVertexArray(lod.vao); drawPiece(pPlane,b.model,lod,b.name,bodyModel(b)); }
   for(const w of FX.wrecks){
@@ -431,6 +442,7 @@ function render(dt){
       sprite(3,p,size,size,0,...(ang>2.5+i*.333?[1,1,1]:[1,.04,.02]),2.4);
     }
   }
+  shipLamps(c.eye);
   for(const l of Scene.beams){ const on=Math.pow(Math.max(0,Math.sin(T*1.6)),12); sprite(3,l,10+on*60,10+on*60,0,1,.9,.55,.5+on*2); }
   for(const a of flying){
     if(inside&&a===S) continue;

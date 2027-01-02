@@ -19,6 +19,7 @@ The game uses the bush, aero and twin planes with the bush, sport and twin cockp
 | `props/airfield` | Tower, hangar, terminal, jet bridge, fuel tanks, floodlight |
 | `props/vehicles` | Glider tow truck and rope, glider winch, boarding stairs, tug |
 | `props/harbour` | Pier, seaplane dock, crane, cargo ship, ferry, fishing boat, sailboat, lighthouse, buoy |
+| `props/carrier` | The aircraft carrier: hull, flight deck, hangar, lifts, tower, guns, wires, launcher, radars. Made by `ships.py`; its deck and solid parts are in its `.json` |
 | `props/city` | Four towers, office |
 | `props/town` | Flats, town hall, stadium, warehouse |
 | `props/landmarks` | Wind turbine, radio mast, pylon, observatory, water tower, temple, race pylon and gate, bridge, hut |
@@ -47,7 +48,7 @@ From the repo root, with Python 3.13:
 | `pack.py` | Makes the mesh files compress better |
 | `fit.py` | Finds wheels that stick out when folded, and parts or struts that end in the air |
 | `trainer.py`, `planes_light.py`, `planes_combat.py`, `planes_large.py` | The aircraft |
-| `cockpits.py`, `scenery.py`, `vegetation.py` | Everything else |
+| `cockpits.py`, `scenery.py`, `ships.py`, `vegetation.py` | Everything else |
 
 ## File format
 

@@ -2,7 +2,7 @@
 const HALF=10000, N=512, CELL=2*HALF/N;
 const AIRPORTS=DATA.world.airfields;          // the order means nothing: no airfield is special
 const fieldById=id=>AIRPORTS.find(f=>f.id===id);
-const nearestField=p=>AIRPORTS.reduce((best,f)=>Math.hypot(p[0]-f.x,p[2]-f.z)<Math.hypot(p[0]-best.x,p[2]-best.z)?f:best);
+const nearestField=p=>fields().reduce((best,f)=>Math.hypot(p[0]-f.x,p[2]-f.z)<Math.hypot(p[0]-best.x,p[2]-best.z)?f:best);
 const H=new Float32Array((N+1)*(N+1));
 function hash(ix,iz){
   let h=(Math.imul(ix,374761393)+Math.imul(iz,668265263)+1013904223)|0;
@@ -41,7 +41,7 @@ function levelGround(){
   }
 }
 // where a landing should touch down: this far in from the end of the runway
-const touchZone=ap=>Math.min(270,ap.len*.3);
+const touchZone=ap=>ap.touch||Math.min(270,ap.len*.3);
 function clearOfAirports(x,z,pad){
   for(const ap of AIRPORTS){
     if(ap.cut){        // a strip in the woods: only a narrow lane is free of trees
@@ -125,5 +125,5 @@ function insideSolid(x,y,z,pad){
     const u=dx*s.c+dz*s.s, v=-dx*s.s+dz*s.c;
     if(Math.abs(u)<s.hw+pad && Math.abs(v)<s.hd+pad) return s;
   }
-  return null;
+  return ship.on?insideShip(x,y,z,pad):null;
 }

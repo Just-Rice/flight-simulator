@@ -43,7 +43,7 @@ const pPlaneDepth=program(PVS,'out vec4 o; void main(){ o=vec4(1.0); }',['aPos',
 const MODELS={};          // the ones that are ready to draw, by name
 const coming={};
 const loadModel=id=>coming[id]=coming[id]||(async()=>{
-  const pit=id.startsWith('cockpit/'), at=pit?'assets/cockpits/'+id.slice(8):'assets/aircraft/'+id, [info,mesh,paint]=await Promise.all([readJson(at+'.json'),unz(at+'.bin.gz'),loadImg(at+'.webp')]);
+  const pit=id.startsWith('cockpit/'), at=pit?'assets/cockpits/'+id.slice(8):id.startsWith('props/')?'assets/'+id:'assets/aircraft/'+id, [info,mesh,paint]=await Promise.all([readJson(at+'.json'),unz(at+'.bin.gz'),loadImg(at+'.webp')]);
   const M=buildModel(info,mesh,texture(paint,{srgb:true,aniso:4})); if(pit) buildScreen(M); return MODELS[id]=M;
 })().catch(e=>{ delete coming[id]; throw e; });
 const pitOf=def=>def.cockpit?MODELS['cockpit/'+def.cockpit]:null;
@@ -71,7 +71,7 @@ function buildModel(info,raw,tex){
   M.joined={}; for(const n of M.names) if(M.parts[n].with) (M.joined[M.parts[n].with]=M.joined[M.parts[n].with]||[]).push(n);      // parts that stay with another one in a crash
   info.props.forEach((p,i)=>Object.assign(M.parts[p.part],{spin:{...p,i}}));
   const named=list=>new Set(M.names.filter(n=>list.some(w=>w.endsWith('*')?n.startsWith(w.slice(0,-1)):n===w)));
-  M.spinning=new Set(info.props.map(p=>p.part)); M.hidden=named(info.hide); M.hiddenFast=new Set([...M.hidden,...M.spinning]);
+  M.spinning=new Set(info.props.map(p=>p.part)); M.hidden=named(info.hide||[]); M.hiddenFast=new Set([...M.hidden,...M.spinning]);
   // the part each light is fixed to: the one whose box it is in, or closest to
   const gap=(p,l)=>Math.hypot(...l.p.map((v,k)=>Math.max(0,Math.abs(v-p.c[k])-p.e[k])));
   const solid=M.names.filter(n=>!M.parts[n].with&&!M.parts[n].spin); M.lights=info.lights.map(l=>({...l,on:solid.reduce((a,b)=>gap(M.parts[b],l)<gap(M.parts[a],l)-1e-6?b:a)}));

@@ -142,7 +142,7 @@ function flyReal(a,dt){
   const d=a.def, s=d.shape, G=gearOf(d), ctl=a.ctl, real=a.broken||handling(a)==='real', c=a.air||(a.air={v:[0,0,0],w:[0,0,0],elev:0,ail:0,rud:0,blow:[]});
   a.time+=dt;
   const m=massOf(a), W=m*AIR.g, I=s.inertia, rho=airAt(a.pos[1]), wind=a.wind||calm;
-  const at=attitude(a.q), ground=surfaceHeight(a.pos[0],a.pos[2]), va=sub(a.vel,wind), V=len(va), vb=qRot(qConj(a.q),va);
+  const at=attitude(a.q), ground=floorAt(a.pos), va=sub(a.vel,wind), V=len(va), vb=qRot(qConj(a.q),va);
   a.alpha=V>2?Math.atan2(-vb[1],-vb[2]):at.pitch; a.slip=V>2?Math.asin(clamp(vb[0]/V,-1,1)):0;
   pilot(a,c,at,V,rho,real,dt);
   c.flap=d.flaps[a.flaps]; c.thr=a.thr*(a.out?0:1); c.alive=a.dead; c.rho=rho; c.quirks=real?1:0; c.lost=a.lost; c.gear=1-a.gearAt; c.height=a.pos[1]+s.wing.at[0]-ground;
@@ -157,12 +157,12 @@ function flyReal(a,dt){
     if(a.pos[1]-ground<8){
       const f=qRot(a.q,[0,0,-1]);
       if(a.gearAt<.5) for(const w of G.list){
-        const r=qRot(a.q,w.at), x=a.pos[0]+r[0], z=a.pos[2]+r[2], deep=surfaceHeight(x,z)-a.pos[1]-r[1];
+        const r=qRot(a.q,w.at), x=add(a.pos,r), deep=floorAt(x)-x[1];
         if(deep<=0) continue;
         touching++;
-        const nn=terrainNormal(x,z), vp=add(a.vel,qRot(a.q,cross(a.w,w.at))), vn=dot(vp,nn), stop=Math.max(0,deep-w.sag*3.2);
+        const nn=normalAt(x), vp=add(a.vel,qRot(a.q,cross(a.w,w.at))), vn=dot(vp,nn), stop=Math.max(0,deep-w.sag*3.2);
         const N=Math.max(0,w.k*deep+w.k*6*stop-w.d*vn); if(N<=0) continue;
-        const on=onRunway(x,z), g=on?on.dirt?GRIP.dirt:GRIP.runway:GRIP.grass, turn=w.steer*steer, t=turn?Math.sin(turn):0, tc=turn?Math.cos(turn):1;
+        const on=surfaceOf(x), g=on?on.dirt?GRIP.dirt:GRIP.runway:GRIP.grass, turn=w.steer*steer, t=turn?Math.sin(turn):0, tc=turn?Math.cos(turn):1;
         let fx=f[0]*tc-f[2]*t, fz=f[2]*tc+f[0]*t; let F=sub([fx,f[1],fz],mul(nn,dot([fx,f[1],fz],nn))); F=norm(F); const R=cross(F,nn);
         const vf=dot(vp,F), vs=dot(vp,R), most=g.side*N;
         let along=-N*(g.roll+(a.brake?g.brake*w.brake:0))*Math.tanh(vf/.25), side=w.castor&&!w.steer?0:-most*Math.tanh(vs/(.13*Math.abs(vf)+.3));
@@ -173,8 +173,8 @@ function flyReal(a,dt){
       // the rest of the plane meeting the ground: a light scrape slides, a hard knock is a crash
       for(const part in s.hull) for(const p of s.hull[part]){
         if(a.lost.size&&part==='wing'&&a.lost.has(p[0]<0?'wingL':'wingR')) continue;
-        const r=qRot(a.q,p), x=a.pos[0]+r[0], z=a.pos[2]+r[2], deep=surfaceHeight(x,z)-a.pos[1]-r[1]; if(deep<=0) continue;
-        const nn=terrainNormal(x,z), vp=add(a.vel,qRot(a.q,cross(a.w,p))), vn=dot(vp,nn), vt=sub(vp,mul(nn,vn)), st=len(vt);
+        const r=qRot(a.q,p), x=add(a.pos,r), deep=floorAt(x)-x[1]; if(deep<=0) continue;
+        const nn=normalAt(x), vp=add(a.vel,qRot(a.q,cross(a.w,p))), vn=dot(vp,nn), vt=sub(vp,mul(nn,vn)), st=len(vt);
         if(-vn>SCRAPE[part]||(part!=='tail'&&!(part==='wing'&&a.onGround)&&st>12)||deep>.6) hull=hull||part; else if(st>6&&a.time-a.lastBump>1){ a.lastBump=a.time; sound.clank(a.pos,.5); if(a===S) toast(part==='tail'?'The tail scraped the ground':part==='wing'?'A wingtip scraped the ground':'Scraping the ground'); }
         const N=Math.max(0,W*9*deep-W*.35*vn); push(p,add(mul(nn,N),mul(vt,-.45*N*Math.tanh(st/.5)/(st||1))));
       }
@@ -222,9 +222,11 @@ const modern=a=>!!a.def.shape&&(a.broken||handling(a)==='standard'||handling(a)=
 const KNOCKS={nose:'You hit nose first.',tail:'The tail hit the ground.',wing:'A wingtip hit the ground.',belly:'You came down on the belly.',roof:'You hit the ground upside down.'};
 // landings, crashes and the ground, with the same rules as the Easy model
 function settle(a,dt,touching,sink,hull,G){
-  const [x,y,z]=a.pos, terr=terrainHeight(x,z), ground=Math.max(0,terr), high=y-ground-G.height, rw=onRunway(x,z), slope=slopeAt(x,z), T=a.def.landing, slow=slowOnGround(a);
+  const y=a.pos[1], edge=ship.on&&(touching||hull)&&y>DECK.top&&!overDeck(a.pos);          // past the end of the deck, with the last wheel still on it
+  const terr=edge?DECK.top:landAt(a.pos), ground=Math.max(0,terr), high=y-ground-G.height, rw=edge?ship.field:surfaceOf(a.pos), slope=edge?0:roughAt(a.pos), T=a.def.landing, slow=slowOnGround(a);
   if(terr<.1 && high<1 && slow) return bump(a,'water');
   if(slope>.45 && high<1 && slow && !rw) return bump(a,'slope');
+  if(high<-.9&&a.airTime>.3&&overDeck(a.pos)) return crash(a,RAMMED,'building');
   if(y<ground+.3) hull=hull||'roof';
   if(touching||hull){
     if(terr<.5 && !slow) return ditch(a,sink||Math.max(0,-a.vel[1]));

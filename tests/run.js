@@ -39,7 +39,7 @@ async function smoke(){
   await p.keyboard.press('KeyF'); ok(await p.evaluate(()=>sim.S.flaps===1),'F does not lower the flaps');
   await p.keyboard.press('KeyC'); ok(await p.evaluate(()=>sim.cam.mode===1),'C does not change the view');
   await p.waitForTimeout(300); await p.keyboard.press('Escape'); ok(await p.isVisible('#bResume'),'Esc does not open the menu');
-  for(const m of ['landing','rings','free','crash']){ await p.evaluate(()=>openMenu()); await p.click(`[data-mode="${m}"]`); ok(await p.evaluate(m=>(sim.game||sim.S).mode===m,m),m+' did not start'); await p.waitForTimeout(150); }
+  for(const m of ['landing','rings','free','crash',...await p.$('[data-mode="trap"]')?['deck','trap']:[]]){ await p.evaluate(()=>openMenu()); await p.click(`[data-mode="${m}"]`); if(m==='deck'||m==='trap') await p.waitForFunction(()=>ship.on&&started&&!paused,null,{timeout:20000}); ok(await p.evaluate(m=>(sim.game||sim.S).mode===m,m),m+' did not start'); await p.waitForTimeout(150); }
   const gl=await p.evaluate(()=>sim.gl.getError()); ok(!gl,'graphics error '+gl);
   const e=b.errors.concat(res); await b.close(); return e;
 }

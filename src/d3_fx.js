@@ -127,7 +127,7 @@ class Wreck{
     Object.assign(this,{model,how,t:0,real:0,bodies:[],shards:[],fires:[],booms:[],ripple:[0,0,-1],light:0,charred:[],houses:[]});
     const speed=len(vel), power=clamp(.62+speed/85,.75,1.35);
     const water=this.water=kind==='water';
-    const gy=surfaceHeight(pos[0],pos[2]);
+    const gy=floorAt(pos);
     const hit=this.impact=[pos[0], kind==='building'?pos[1]-1:gy, pos[2]];
     const flat=[vel[0],0,vel[2]], fs=len(flat);
     const dir=fs>1?mul(flat,1/fs):[0,0,-1];
@@ -139,7 +139,7 @@ class Wreck{
     // the airframe breaks into its parts
     for(const name of model.names){ if(model.parts[name].with||lost&&lost.has(name)) continue;
       const part=model.parts[name], off=qRot(q,part.c);
-      const p=add(pos,off); p[1]=Math.max(p[1],surfaceHeight(p[0],p[2])+Math.min(part.e[1],.4)+.1);
+      const p=add(pos,off); p[1]=Math.max(p[1],floorAt(p)+Math.min(part.e[1],.4)+.1);
       const out=norm(add(add(off,mul(rndDir(),1.4)),[0,.6,0]));
       const big=how.heavy[name], heavy=big?big.thrown:1;
       let v=add(mul(vel,rnd(.42,.16)*(big?big.carried:1)), mul(out,rnd(15,5)*power*heavy));
@@ -163,7 +163,7 @@ class Wreck{
       this.spark(add(hit,[0,1,0]), add(mul(d,rnd(48,6)*power),mul(vel,rnd(.3))), rnd(2.2,.35), rnd(1,.55));
     }
     // fireballs: the main blast, then fuel tanks cooking off
-    const at=(dx,dz,dy=0)=>{ const x=hit[0]+dx, z=hit[2]+dz; return [x,(kind==='building'?hit[1]:surfaceHeight(x,z))+dy,z]; };
+    const at=(dx,dz,dy=0)=>{ const x=hit[0]+dx, z=hit[2]+dz; return [x,(kind==='building'?hit[1]:floorAt([x,hit[1]+1,z]))+dy,z]; };
     const boom=(p,size,delay,extra)=>this.booms.push(Object.assign({p,size:size*power,delay,t:0,flip:Math.random()<.5,started:false},extra));
     const k=water?.62:1;
     boom(at(dir[0]*1.5,dir[2]*1.5),2.35*k,0,{main:true});
@@ -203,7 +203,7 @@ class Wreck{
     for(let i=0;i<spots;i++){
       const along=rnd(16,-4), side=rnd(1,-1)*(3+Math.max(along,0)*.35);
       const p=at(dir[0]*along-dir[2]*side, dir[2]*along+dir[0]*side);
-      if(kind!=='building'&&!water&&terrainHeight(p[0],p[2])<.3) continue;
+      if(kind!=='building'&&!water&&landAt(p)<.3) continue;
       this.fires.push({p,size:rnd(2.3,.8),born:rnd(1.6,.2),life:water?rnd(12,5):rnd(90,20),phase:rnd(24),smoke:i%4===0?.6:0,acc:rnd(1)});
     }
     // scorch and bend nearby trees, blacken buildings
@@ -267,7 +267,7 @@ class Wreck{
       s.v[1]-=9.8*dt; const k=Math.exp(-.35*dt); s.v[0]*=k; s.v[1]*=k; s.v[2]*=k;
       for(let i=0;i<3;i++) s.p[i]+=s.v[i]*dt;
       s.q=qNorm(qMul([s.w[0]*dt/2,s.w[1]*dt/2,s.w[2]*dt/2,1],s.q));
-      const wet=terrainHeight(s.p[0],s.p[2])<0, g=surfaceHeight(s.p[0],s.p[2])+.03;
+      const terr=landAt(s.p), wet=terr<0, g=Math.max(0,terr)+.03;
       if(wet&&s.p[1]<0){ s.v=mul(s.v,Math.exp(-6*dt)); s.v[1]=Math.max(s.v[1],-.35); s.w=mul(s.w,.9); if(s.p[1]<-3) s.asleep=true; continue; }
       if(!wet&&s.p[1]<g){ s.p[1]=g; if(Math.abs(s.v[1])<2){ s.asleep=true; s.q=qAxis(0,1,0,rnd(6.28)); } else { s.v[1]=-s.v[1]*.32; s.v[0]*=.62; s.v[2]*=.62; s.w=mul(s.w,.6); } }
     }
@@ -283,12 +283,12 @@ class Wreck{
     let pen=0, touching=0, wet=0;
     for(let i=0;i<8;i++){
       const r=qRot(b.q,[(i&1?1:-1)*b.e[0],(i&2?1:-1)*b.e[1],(i&4?1:-1)*b.e[2]]);
-      const x=add(b.p,r), terr=terrainHeight(x[0],x[2]);
+      const x=add(b.p,r), terr=landAt(x);
       if(terr<0){ if(x[1]<0) wet++; if(x[1]>terr) continue; }
       const g=Math.max(terr,terr<0?terr:0);
       if(x[1]>=g) continue;
       touching++; pen=Math.max(pen,g-x[1]);
-      const n=terrainNormal(x[0],x[2]), vc=add(b.v,cross(b.w,r)), vn=dot(vc,n);
+      const n=normalAt(x), vc=add(b.v,cross(b.w,r)), vn=dot(vc,n);
       if(vn>=0) continue;
       const rn=cross(r,n), j=-(1+(vn<-3?.28:0))*vn/(1+dot(rn,rn)/b.inertia);
       let imp=mul(n,j);
@@ -364,8 +364,8 @@ const FX={
     for(const s of this.sparks){
       s.age+=dt; s.v[1]-=9.8*dt; const k=Math.exp(-.45*dt); s.v[0]*=k; s.v[1]*=k; s.v[2]*=k;
       for(let i=0;i<3;i++) s.p[i]+=s.v[i]*dt;
-      const g=surfaceHeight(s.p[0],s.p[2]);
-      if(s.p[1]<g){ if(s.wet&&terrainHeight(s.p[0],s.p[2])<0){ s.age=s.life; } else { s.p[1]=g; s.v[1]=-s.v[1]*.35; s.v[0]*=.6; s.v[2]*=.6; } }
+      const g=floorAt(s.p);
+      if(s.p[1]<g){ if(s.wet&&landAt(s.p)<0){ s.age=s.life; } else { s.p[1]=g; s.v[1]=-s.v[1]*.35; s.v[0]*=.6; s.v[2]*=.6; } }
     }
     this.sparks=this.sparks.filter(s=>s.age<s.life);
     for(const w of this.wrecks) w.tumble(dt);
@@ -382,7 +382,7 @@ const FX={
       p.v[1]+=p.rise*dt; if(p.rise>0) p.v[1]=Math.min(p.v[1],7);
       for(let i=0;i<3;i++) p.p[i]+=p.v[i]*dt;
       p.rot+=p.vr*dt;
-      const g=surfaceHeight(p.p[0],p.p[2]); if(p.p[1]<g+.2){ if(p.drop) p.age=p.life; else { p.p[1]=g+.2; p.v[1]=Math.abs(p.v[1])*.2; } }
+      const g=floorAt(p.p); if(p.p[1]<g+.2){ if(p.drop) p.age=p.life; else { p.p[1]=g+.2; p.v[1]=Math.abs(p.v[1])*.2; } }
     }
     this.puffs=this.puffs.filter(p=>p.age<p.life);
   },

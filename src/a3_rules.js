@@ -36,9 +36,9 @@ setLevel('normal');
 // Steady wind that grows with height, and gusts: a few slow waves added together, different for every flight.
 const weather={on:false, from:0, speed:0, gust:0, t:0, waves:[]};
 // into: the way the flight starts, so the wind is ahead of it or across it and never pushes from behind
-function newWeather(into){
+function newWeather(into,spread=1){
   const r=Math.random, k=rules.wind; weather.on=k!=='none'; weather.t=0; if(!weather.on) return;
-  weather.from=(into+(r()-.5)*(k==='moderate'?100:160)*DEG+4*Math.PI)%(2*Math.PI); weather.speed=(k==='moderate'?6+r()*6:4+r()*14)/KT; weather.gust=(k==='moderate'?.18:.15+r()*.17);
+  weather.from=(into+(r()-.5)*(k==='moderate'?100:160)*spread*DEG+4*Math.PI)%(2*Math.PI); weather.speed=(k==='moderate'?6+r()*6:4+r()*14)/KT; weather.gust=(k==='moderate'?.18:.15+r()*.17);
   weather.waves=[0,1,2,3].map(()=>[.19,.43,.97].map(f=>[f*(.8+r()*.4)*2*Math.PI*.35, r()*6.283, .5/(1+f)]));       // three waves each for along, across, up and roll
 }
 const wave=(i,t)=>weather.waves[i].reduce((v,[f,p,a])=>v+Math.sin(f*t+p)*a,0);
