@@ -285,8 +285,10 @@ function strain(a,v,l,r,dt){
   const fast=v*KT/s.limits.speed, [lo,hi]=s.limits.g, pull=Math.max(l/hi,r/hi,l/lo,r/lo);
   if(fast>1) a.over='TOO FAST'; else if(pull>1) a.over='TOO HARD';
   if(rules.strain!=='damage') return;
-  a.strain=Math.max(0,a.strain+(fast>1.05?(fast-1.05)*3:0)*dt+(pull>1.1?(pull-1.1)*1.6:0)*dt-(fast<1&&pull<1?.02*dt:0));
-  if(pull>1.5||a.strain>1) breakOff(a,Math.max(l/hi,l/lo)>Math.max(r/hi,r/lo)?'L':'R');
+  // never at once: from the first warning to the break there is always more than a second to let go, and a rested wing recovers
+  const wear=Math.min(.8,(fast>1.06?(fast-1.06)*2.5:0)+(pull>1.1?(pull-1.1)*1.4:0));
+  a.strain=Math.max(0,a.strain+(wear||(a.over?0:-.3))*dt);
+  if(a.strain>1) breakOff(a,Math.max(l/hi,l/lo)>Math.max(r/hi,r/lo)?'L':'R');
 }
 // a wing comes off, with everything fixed to it
 function breakOff(a,side){

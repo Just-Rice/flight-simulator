@@ -38,7 +38,7 @@ Pick one in the menu, before or during a flight. Best times and landing scores a
 | Relaxed | Levels itself when you let go | Bounces off treetops, forgives hard landings, extra tips | ×0.5 |
 | Normal | Easy | Calm air, unlimited fuel, full help on screen | ×1 |
 | Hard | Standard: stalls, but won't spin | Wind, fuel burns, diving too fast breaks the wings, warnings only, a rare engine failure | ×1.5 |
-| Expert | Realistic: trim, spins, the propeller's pull to the left | Any wind, softer landings needed, no help on screen | ×2 |
+| Expert | Realistic: trim, spins, the propeller's pull to the left | Any wind, softer landings needed, no help on screen except a warning before a wing breaks | ×2 |
 
 **Custom** sets each line by itself. It counts as the level of its easiest line.
 

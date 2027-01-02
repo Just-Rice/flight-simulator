@@ -132,7 +132,8 @@ body.touching #coachKeys{display:none}
   body.touching #ui:not(.bare) #sys{right:calc(100% + 9px);top:4px}
   body.touching .big{font-size:36px}body.touching .zone,body.touching #trend,body.touching .gauge .pill{display:none}
   body.touching #toast{top:calc(176px + var(--st));max-width:calc(100vw - 130px);left:10px;transform:none;font-size:14px}
-  body.touching #warn{top:42%;left:calc(50% - 75px);font-size:26px}    /* centred in the space left of the map */
+  body.touching #warn{top:42%;left:calc(50% - 62px);font-size:22px;padding:9px 10px 10px;white-space:normal;width:max-content;max-width:calc(100vw - 138px)}    /* centred in the space left of the map */
+  body.touching #ui.quiet #warn{top:calc(113px + var(--st));left:50%;font-size:26px;padding:8px 20px 10px;max-width:calc(100vw - 20px)}    /* where the instructions are on the easier levels */
 }
 @media (orientation:landscape) and (max-height:560px){
   body.touching #top{gap:6px}
@@ -173,7 +174,7 @@ body.touching #coachKeys{display:none}
   #stick{width:136px;height:136px}#stick .l,#stick .r{top:56px}
   .rud{width:66px;bottom:calc(158px + var(--sb))}#rudR{left:calc(86px + var(--sl))}.trm{width:66px;bottom:calc(206px + var(--sb))}#trmD{left:calc(86px + var(--sl))}
   .act,#flapNow{width:68px;right:calc(92px + var(--sr))}
-  body.touching #warn{left:calc(50% - 56px);top:45%;font-size:21px;padding:8px 12px}
+  body.touching #warn{top:45%;font-size:20px;padding:8px 10px}body.touching #ui.quiet #warn{font-size:22px;padding:8px 12px}
   body.touching #warn small{font-size:12px}
 }
 /* cockpit view on touch screens: small readouts that leave the window, panel and controls clear */
@@ -454,7 +455,7 @@ const LINES={
   handling:{name:'Handling', by:['level','easy','standard','real'], say:{level:'Easy, levels itself',easy:'Easy',standard:'Standard',real:'Realistic'}},
   landing:{name:'Hardest landing', by:[1400,1080,800,600], say:{1400:'1,400 ft/min',1080:'1,080 ft/min',800:'800 ft/min',600:'600 ft/min'}},
   trees:{name:'Clipping a tree', by:['bounce','crash','crash','crash'], say:{bounce:'Bounce off',crash:'Crash'}},
-  help:{name:'On-screen help', by:['tips','full','warnings','none'], say:{tips:'Full, with tips',full:'Full',warnings:'Warnings only',none:'None'}},
+  help:{name:'On-screen help', by:['tips','full','warnings','none'], say:{tips:'Full, with tips',full:'Full',warnings:'Warnings only',none:'Wing danger only'}},
   strain:{name:'Too fast or too hard', by:['off','warn','damage','damage'], say:{off:'Ignored',warn:'Warning only',damage:'Breaks the plane'}},
   fuel:{name:'Fuel', by:['free','free','burns','burns'], say:{free:'Unlimited',burns:'Burns'}},
   wind:{name:'Wind and gusts', by:['none','none','moderate','weather'], say:{none:'None',moderate:'Moderate',weather:'Anything'}},
@@ -483,7 +484,7 @@ const weather={on:false, from:0, speed:0, gust:0, t:0, waves:[]};
 // into: the way the flight starts, so the wind is ahead of it or across it and never pushes from behind
 function newWeather(into){
   const r=Math.random, k=rules.wind; weather.on=k!=='none'; weather.t=0; if(!weather.on) return;
-  weather.from=(into+(r()-.5)*(k==='moderate'?100:160)*DEG+4*Math.PI)%(2*Math.PI); weather.speed=(k==='moderate'?6+r()*6:4+r()*18)/KT; weather.gust=(k==='moderate'?.18:.16+r()*.22);
+  weather.from=(into+(r()-.5)*(k==='moderate'?100:160)*DEG+4*Math.PI)%(2*Math.PI); weather.speed=(k==='moderate'?6+r()*6:4+r()*14)/KT; weather.gust=(k==='moderate'?.18:.15+r()*.17);
   weather.waves=[0,1,2,3].map(()=>[.19,.43,.97].map(f=>[f*(.8+r()*.4)*2*Math.PI*.35, r()*6.283, .5/(1+f)]));       // three waves each for along, across, up and roll
 }
 const wave=(i,t)=>weather.waves[i].reduce((v,[f,p,a])=>v+Math.sin(f*t+p)*a,0);
@@ -2453,8 +2454,10 @@ function strain(a,v,l,r,dt){
   const fast=v*KT/s.limits.speed, [lo,hi]=s.limits.g, pull=Math.max(l/hi,r/hi,l/lo,r/lo);
   if(fast>1) a.over='TOO FAST'; else if(pull>1) a.over='TOO HARD';
   if(rules.strain!=='damage') return;
-  a.strain=Math.max(0,a.strain+(fast>1.05?(fast-1.05)*3:0)*dt+(pull>1.1?(pull-1.1)*1.6:0)*dt-(fast<1&&pull<1?.02*dt:0));
-  if(pull>1.5||a.strain>1) breakOff(a,Math.max(l/hi,l/lo)>Math.max(r/hi,r/lo)?'L':'R');
+  // never at once: from the first warning to the break there is always more than a second to let go, and a rested wing recovers
+  const wear=Math.min(.8,(fast>1.06?(fast-1.06)*2.5:0)+(pull>1.1?(pull-1.1)*1.4:0));
+  a.strain=Math.max(0,a.strain+(wear||(a.over?0:-.3))*dt);
+  if(a.strain>1) breakOff(a,Math.max(l/hi,l/lo)>Math.max(r/hi,r/lo)?'L':'R');
 }
 // a wing comes off, with everything fixed to it
 function breakOff(a,side){
@@ -2590,6 +2593,7 @@ const sound={
     this.noise=noise(4,()=>Math.random()*2-1);
     const loop=(buf,type,freq,q)=>{ const s=ac.createBufferSource(); s.buffer=buf; s.loop=true; const f=ac.createBiquadFilter(); f.type=type; f.frequency.value=freq; f.Q.value=q; const g=ac.createGain(); g.gain.value=0; s.connect(f); f.connect(g); g.connect(out); s.start(); return g; };
     this.wg=loop(this.noise,'bandpass',700,.6);
+    this.cg=loop(this.noise,'bandpass',340,2.5);           // the airframe groaning when it is overloaded
     let pop=0;
     this.fg=loop(noise(5,()=>{ if(Math.random()<.0009) pop=.4+Math.random(); pop*=.985; return (Math.random()*2-1)*(pop+.06); }),'lowpass',3200,.5);
     this.rv=ac.createConvolver(); this.rv.buffer=noise(3,(i,n)=>(Math.random()*2-1)*Math.pow(1-i/n,3.2));
@@ -2605,6 +2609,7 @@ const sound={
     this.eg.gain.setTargetAtTime(live?on?.14+S.thr*.2:.02:0,t,S.crashed?.02:on?.1:.5);
     this.wg.gain.setTargetAtTime(live?Math.min(.5,V*V/14000):0,t,.1);
     this.hg.gain.setTargetAtTime(live&&S.stall&&(S.time*5%1)<.55?.12:0,t,.01);
+    this.cg.gain.setTargetAtTime(live&&S.over&&rules.strain==='damage'?(S.time*9%1<.6?.5+Math.min(1,S.strain)*.9:.1):0,t,.015);
     const near=menuOpen?[]:FX.wrecks.filter(w=>w.fires.some(x=>x.fade>.1)).map(w=>this.dist(w.impact));      // the closest burning wreck
     this.fg.gain.setTargetAtTime(near.length?.5/(1+Math.min(...near)/45):0,t,.3);
   },
@@ -2881,10 +2886,14 @@ function drawHud(){
   // warnings
   let warn='';
   const sink=-S.vel[1], touching=document.body.classList.contains('touching'), turn=S.w[1];
-  if(bare);
+  const wings=rules.strain==='damage', now=performance.now();
+  if(S.over) ui.over={say:S.over,until:now+600}; else if(ui.over&&(now>ui.over.until||S.onGround||S.broken)) ui.over=null;      // long enough to read
+  const fast=ui.over&&ui.over.say==='TOO FAST', over=!ui.over?wings&&S.strain>.45&&!S.broken?'WEAK WING<small>Fly gently for a moment</small>':'':wings&&S.strain>.45?'WING BREAKING<small>'+(fast?'Power off, raise the nose gently':'Let go of the stick')+'</small>':
+    ui.over.say+'<small>'+(fast?'Less power, raise the nose gently':'Ease off the stick')+'</small>';
+  if(bare) warn=S.broken?'BROKEN WING':wings?over:'';           // no instrument shows this, so Expert gets it too
   else if(S.broken) warn='BROKEN WING';
   else if(modern(S) && !S.onGround && S.alpha>.3 && Math.abs(turn)>.7) warn='SPIN<small>'+(touching?'Power off, stick up, RUD '+(turn<0?'◀':'▶'):'Power off, hold ↑ and '+(turn<0?'A':'D'))+'</small>';
-  else if(S.over) warn=S.over+'<small>'+(S.over==='TOO FAST'?'Less power, raise the nose gently':'Ease off the stick')+'</small>';
+  else if(over) warn=over;
   else if(S.stall) warn=document.body.classList.contains('touching')?'STALL<small>Push the stick up</small>':'STALL<small>Press ↑ to lower the nose</small>';
   else if(!S.onGround && game.mode!=='crash' && sink>5 && agl/sink<4.5 && !(ap && ap.dist<600 && sink<7)) warn='PULL UP';
   show('warn',!!warn); if(warn) put('warn',warn,'innerHTML');
@@ -2923,7 +2932,7 @@ function labels(){
   $('bMute').textContent=sound.muted?'Sound off':'Sound on';
 }
 /* ---------- difficulty ---------- */
-const LEVEL_NOTES={relaxed:'Flies level by itself and forgives mistakes. Score \u00d70.5.', normal:'Easy handling in calm air. Score \u00d71.', hard:'Wind, fuel, and wings that can break. Score \u00d71.5.', expert:'Spins, trim, any wind, and no help on screen. Score \u00d72.'};
+const LEVEL_NOTES={relaxed:'Flies level by itself and forgives mistakes. Score \u00d70.5.', normal:'Easy handling in calm air. Score \u00d71.', hard:'Wind, fuel, and wings that can break. Score \u00d71.5.', expert:'Spins, trim, any wind, and almost no help on screen. Score \u00d72.'};
 const countsAs=()=>{ const r=rankOf(rules); return 'Times and scores count as '+LEVEL_NAMES[LEVELS[r]]+', \u00d7'+SCORE[r]+'.'; };
 function showLevel(){
   document.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.level===level));
@@ -3077,6 +3086,9 @@ function camera(dt){
     const s=wk.shake*wk.shake*1.3*clamp(40/len(sub(wk.impact,eye)),0,1), t=wk.real*31;
     eye=add(eye,[Math.sin(t*1.9)*s,Math.sin(t*2.7+1)*s*.8,Math.sin(t*1.3+2)*s]);
     up=norm([up[0]+Math.sin(t*2.2)*s*.035,up[1],up[2]]);
+  }
+  if(started&&!S.crashed&&S.over&&rules.strain==='damage'&&cam.mode!==2){          // an overloaded wing can be felt
+    const s=(cam.mode===1?.006:.035)*(.5+Math.min(1,S.strain)*1.5), t=S.time*60; eye=add(eye,[Math.sin(t*1.9)*s,Math.sin(t*2.7+1)*s,Math.sin(t*1.3+2)*s]);
   }
   return {eye,fwd,up,fov};
 }

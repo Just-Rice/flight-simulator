@@ -31,7 +31,7 @@ function labels(){
   $('bMute').textContent=sound.muted?'Sound off':'Sound on';
 }
 /* ---------- difficulty ---------- */
-const LEVEL_NOTES={relaxed:'Flies level by itself and forgives mistakes. Score \u00d70.5.', normal:'Easy handling in calm air. Score \u00d71.', hard:'Wind, fuel, and wings that can break. Score \u00d71.5.', expert:'Spins, trim, any wind, and no help on screen. Score \u00d72.'};
+const LEVEL_NOTES={relaxed:'Flies level by itself and forgives mistakes. Score \u00d70.5.', normal:'Easy handling in calm air. Score \u00d71.', hard:'Wind, fuel, and wings that can break. Score \u00d71.5.', expert:'Spins, trim, any wind, and almost no help on screen. Score \u00d72.'};
 const countsAs=()=>{ const r=rankOf(rules); return 'Times and scores count as '+LEVEL_NAMES[LEVELS[r]]+', \u00d7'+SCORE[r]+'.'; };
 function showLevel(){
   document.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.level===level));
@@ -185,6 +185,9 @@ function camera(dt){
     const s=wk.shake*wk.shake*1.3*clamp(40/len(sub(wk.impact,eye)),0,1), t=wk.real*31;
     eye=add(eye,[Math.sin(t*1.9)*s,Math.sin(t*2.7+1)*s*.8,Math.sin(t*1.3+2)*s]);
     up=norm([up[0]+Math.sin(t*2.2)*s*.035,up[1],up[2]]);
+  }
+  if(started&&!S.crashed&&S.over&&rules.strain==='damage'&&cam.mode!==2){          // an overloaded wing can be felt
+    const s=(cam.mode===1?.006:.035)*(.5+Math.min(1,S.strain)*1.5), t=S.time*60; eye=add(eye,[Math.sin(t*1.9)*s,Math.sin(t*2.7+1)*s,Math.sin(t*1.3+2)*s]);
   }
   return {eye,fwd,up,fov};
 }

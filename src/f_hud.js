@@ -207,10 +207,14 @@ function drawHud(){
   // warnings
   let warn='';
   const sink=-S.vel[1], touching=document.body.classList.contains('touching'), turn=S.w[1];
-  if(bare);
+  const wings=rules.strain==='damage', now=performance.now();
+  if(S.over) ui.over={say:S.over,until:now+600}; else if(ui.over&&(now>ui.over.until||S.onGround||S.broken)) ui.over=null;      // long enough to read
+  const fast=ui.over&&ui.over.say==='TOO FAST', over=!ui.over?wings&&S.strain>.45&&!S.broken?'WEAK WING<small>Fly gently for a moment</small>':'':wings&&S.strain>.45?'WING BREAKING<small>'+(fast?'Power off, raise the nose gently':'Let go of the stick')+'</small>':
+    ui.over.say+'<small>'+(fast?'Less power, raise the nose gently':'Ease off the stick')+'</small>';
+  if(bare) warn=S.broken?'BROKEN WING':wings?over:'';           // no instrument shows this, so Expert gets it too
   else if(S.broken) warn='BROKEN WING';
   else if(modern(S) && !S.onGround && S.alpha>.3 && Math.abs(turn)>.7) warn='SPIN<small>'+(touching?'Power off, stick up, RUD '+(turn<0?'◀':'▶'):'Power off, hold ↑ and '+(turn<0?'A':'D'))+'</small>';
-  else if(S.over) warn=S.over+'<small>'+(S.over==='TOO FAST'?'Less power, raise the nose gently':'Ease off the stick')+'</small>';
+  else if(over) warn=over;
   else if(S.stall) warn=document.body.classList.contains('touching')?'STALL<small>Push the stick up</small>':'STALL<small>Press ↑ to lower the nose</small>';
   else if(!S.onGround && game.mode!=='crash' && sink>5 && agl/sink<4.5 && !(ap && ap.dist<600 && sink<7)) warn='PULL UP';
   show('warn',!!warn); if(warn) put('warn',warn,'innerHTML');

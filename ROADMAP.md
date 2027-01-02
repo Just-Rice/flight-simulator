@@ -132,7 +132,7 @@ One choice at the start sets everything, and *Custom* lets players change each l
 | Handling | Easy, levels itself | Easy | Standard | Realistic |
 | Hardest landing you survive | 1,400 ft/min | 1,080 ft/min (today) | 800 ft/min | 600 ft/min |
 | Clipping a tree | Bounce off | Crash | Crash | Crash |
-| On-screen help | Full, plus extra tips | Full | Warnings only | None |
+| On-screen help | Full, plus extra tips | Full | Warnings only | Only when a wing is about to break |
 | Overspeed and over-stress | Off | Warning only | Damage | Damage |
 | Fuel | Unlimited | Unlimited | Burns | Burns |
 | Wind and gusts | None | None unless you turn it on | Moderate | As the weather sets |

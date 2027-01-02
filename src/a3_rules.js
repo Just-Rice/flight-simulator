@@ -8,7 +8,7 @@ const LINES={
   handling:{name:'Handling', by:['level','easy','standard','real'], say:{level:'Easy, levels itself',easy:'Easy',standard:'Standard',real:'Realistic'}},
   landing:{name:'Hardest landing', by:[1400,1080,800,600], say:{1400:'1,400 ft/min',1080:'1,080 ft/min',800:'800 ft/min',600:'600 ft/min'}},
   trees:{name:'Clipping a tree', by:['bounce','crash','crash','crash'], say:{bounce:'Bounce off',crash:'Crash'}},
-  help:{name:'On-screen help', by:['tips','full','warnings','none'], say:{tips:'Full, with tips',full:'Full',warnings:'Warnings only',none:'None'}},
+  help:{name:'On-screen help', by:['tips','full','warnings','none'], say:{tips:'Full, with tips',full:'Full',warnings:'Warnings only',none:'Wing danger only'}},
   strain:{name:'Too fast or too hard', by:['off','warn','damage','damage'], say:{off:'Ignored',warn:'Warning only',damage:'Breaks the plane'}},
   fuel:{name:'Fuel', by:['free','free','burns','burns'], say:{free:'Unlimited',burns:'Burns'}},
   wind:{name:'Wind and gusts', by:['none','none','moderate','weather'], say:{none:'None',moderate:'Moderate',weather:'Anything'}},
@@ -37,7 +37,7 @@ const weather={on:false, from:0, speed:0, gust:0, t:0, waves:[]};
 // into: the way the flight starts, so the wind is ahead of it or across it and never pushes from behind
 function newWeather(into){
   const r=Math.random, k=rules.wind; weather.on=k!=='none'; weather.t=0; if(!weather.on) return;
-  weather.from=(into+(r()-.5)*(k==='moderate'?100:160)*DEG+4*Math.PI)%(2*Math.PI); weather.speed=(k==='moderate'?6+r()*6:4+r()*18)/KT; weather.gust=(k==='moderate'?.18:.16+r()*.22);
+  weather.from=(into+(r()-.5)*(k==='moderate'?100:160)*DEG+4*Math.PI)%(2*Math.PI); weather.speed=(k==='moderate'?6+r()*6:4+r()*14)/KT; weather.gust=(k==='moderate'?.18:.15+r()*.17);
   weather.waves=[0,1,2,3].map(()=>[.19,.43,.97].map(f=>[f*(.8+r()*.4)*2*Math.PI*.35, r()*6.283, .5/(1+f)]));       // three waves each for along, across, up and roll
 }
 const wave=(i,t)=>weather.waves[i].reduce((v,[f,p,a])=>v+Math.sin(f*t+p)*a,0);

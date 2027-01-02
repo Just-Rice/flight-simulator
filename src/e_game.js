@@ -125,6 +125,7 @@ const sound={
     this.noise=noise(4,()=>Math.random()*2-1);
     const loop=(buf,type,freq,q)=>{ const s=ac.createBufferSource(); s.buffer=buf; s.loop=true; const f=ac.createBiquadFilter(); f.type=type; f.frequency.value=freq; f.Q.value=q; const g=ac.createGain(); g.gain.value=0; s.connect(f); f.connect(g); g.connect(out); s.start(); return g; };
     this.wg=loop(this.noise,'bandpass',700,.6);
+    this.cg=loop(this.noise,'bandpass',340,2.5);           // the airframe groaning when it is overloaded
     let pop=0;
     this.fg=loop(noise(5,()=>{ if(Math.random()<.0009) pop=.4+Math.random(); pop*=.985; return (Math.random()*2-1)*(pop+.06); }),'lowpass',3200,.5);
     this.rv=ac.createConvolver(); this.rv.buffer=noise(3,(i,n)=>(Math.random()*2-1)*Math.pow(1-i/n,3.2));
@@ -140,6 +141,7 @@ const sound={
     this.eg.gain.setTargetAtTime(live?on?.14+S.thr*.2:.02:0,t,S.crashed?.02:on?.1:.5);
     this.wg.gain.setTargetAtTime(live?Math.min(.5,V*V/14000):0,t,.1);
     this.hg.gain.setTargetAtTime(live&&S.stall&&(S.time*5%1)<.55?.12:0,t,.01);
+    this.cg.gain.setTargetAtTime(live&&S.over&&rules.strain==='damage'?(S.time*9%1<.6?.5+Math.min(1,S.strain)*.9:.1):0,t,.015);
     const near=menuOpen?[]:FX.wrecks.filter(w=>w.fires.some(x=>x.fade>.1)).map(w=>this.dist(w.impact));      // the closest burning wreck
     this.fg.gain.setTargetAtTime(near.length?.5/(1+Math.min(...near)/45):0,t,.3);
   },

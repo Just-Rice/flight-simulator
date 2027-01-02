@@ -86,6 +86,10 @@ async function rulesWork(p){
     FLYER.go('free','relaxed'); S.pos[1]+=3000; warned=false; FLYER.fly(40,t=>{ warned=warned||!!S.over; return {thr:1,pitch:t<5?-.6:t<16?-.1:1}; }); o.relaxed={warned,broken:S.broken};
     FLYER.go('free','hard',FLYER.calm); let bad=0; FLYER.fly(60,()=>{ if(S.over) bad++; const at=attitude(S.q); return {thr:.9,pitch:.3,roll:FLYER.lim((45*DEG-at.roll)*2)}; }); o.turns={bad,strain:S.strain,crashed:S.crashed}; return o; });
   check(r.broken&&r.gone.length>1&&r.loose===r.gone.length-0||r.broken&&r.loose>0,'Hard: diving too fast and pulling hard breaks a wing',r); check(r.down&&r.most<260&&r.pieces===0,'a plane without a wing falls, and the wreck does not grow it back',r);
+  // a fair warning: a dive far past the red line with full stick, held or let go half a second after the message
+  for(const lv of ['hard','expert']) for(const lets of [false,true]){ const w=await p.evaluate(([lv,lets])=>{ FLYER.go('free',lv,{wind:'none',failures:'never'}); S.wind=null; S.pos[1]+=2500; S.q=qEuler(0,-.5,0); S.vel=attitude(S.q).f.map(v=>v*175/KT); let on=null, text='', none=true;
+      FLYER.fly(lets?6:20,t=>{ if(on===null&&S.over){ on=t; } if(on!==null&&!text&&t-on>.1){ frameOnce(); none=$('warn').classList.contains('hidden'); text=$('warn').textContent; } return {thr:1-(lets&&on!==null&&t-on>.5),pitch:lets&&on!==null&&t-on>.5?0:1,stop:S.broken}; }); return {lv,lets,broken:S.broken,after:S.time-on,text,none}; },[lv,lets]);
+    check(!w.none&&/TOO (FAST|HARD)|WING/.test(w.text),`${lv}: the warning is on the screen`,w); check(lets?!w.broken:w.broken&&w.after>1.2,lets?`${lv}: letting go saves the wing`:`${lv}: holding on breaks it, after ${w.after.toFixed(1)} s`,w); }
   check(r.normal.warned&&!r.normal.broken,'Normal: the same dive only warns',r.normal); check(!r.relaxed.warned&&!r.relaxed.broken,'Relaxed: the same dive is ignored',r.relaxed); check(!r.turns.bad&&!r.turns.strain&&!r.turns.crashed,'steep turns in the cruise do no harm',r.turns); check(!r.gl&&r.clean,'pieces are drawn, and cleared for the next flight',r);
   const f=await p.evaluate(()=>{ const o={}, level=()=>({thr:.65,pitch:FLYER.lim(-S.vel[1]*.03),roll:FLYER.lim(-attitude(S.q).roll*2)});
     FLYER.go('free','hard',FLYER.calm); o.start=S.fuel; FLYER.fly(120,level); o.after=S.fuel; S.fuel=.02; FLYER.fly(30,()=>({thr:1,pitch:0,roll:FLYER.lim(-attitude(S.q).roll*2)})); o.out=S.out; o.slow=S.vel[1]; o.toast=$('toast').textContent;
@@ -124,6 +128,17 @@ async function course(p){
   await p.evaluate(fs.readFileSync(path.join(__dirname,'flights.js'),'utf8')+';window.FLIGHTS=FLIGHTS;window.flyOne=flyOne;');
   const r=await p.evaluate(()=>{ chooseLevel('hard'); const o=flyOne(FLIGHTS.find(f=>f.name==='ring course')); return {ring:game.ring,time:game.ringTime,said:o.said.slice(-1),kept:bests('rings',2).classic}; }); check(r.ring===10&&r.time<400&&Math.abs(r.kept-r.time)<.02,'the ring course can be flown on Hard, in wind',r);
 }
+// every warning must fit on the screen, clear of the map, the readouts and the buttons
+async function screens(){
+  for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[667,375],[844,390],[1180,820]]){
+    const b=await open(page,{width:w,height:h,context:{hasTouch:true,isMobile:true}}), r=await b.page.evaluate(()=>{ const out=[]; document.head.append(Object.assign(document.createElement('style'),{textContent:'*{animation:none!important}'}));
+      for(const lv of ['hard','expert']){ chooseLevel(lv); start('free'); paused=true; weather.on=false; S.wind=null; S.pos[1]+=900; toastUntil=0; document.body.classList.add('touching');
+        for(const [over,st] of [['TOO FAST',0],['TOO HARD',0],['TOO FAST',.7],['TOO HARD',.7],['',.7]]){ S.over=over; S.strain=st; ui.over=null; drawHud(); const q=$('warn').getBoundingClientRect(), say=lv+' '+$('warn').textContent;
+          if($('warn').classList.contains('hidden')||q.left<4||q.right>innerWidth-4||q.top<0||q.bottom>innerHeight) out.push(say+' off the screen '+[q.left,q.right].map(Math.round));
+          for(const e of document.querySelectorAll('#map,#mapLbl,.gauge,#top button,#stick,.rud,.trm,.act')){ const k=e.getBoundingClientRect(); if(k.width&&q.left<k.right-1&&q.right>k.left+1&&q.top<k.bottom-1&&q.bottom>k.top+1) out.push(say+' over '+(e.id||e.className||e.textContent)); } } }
+      return [...new Set(out)]; });
+    check(!r.length,`the warnings fit a ${w} x ${h} touch screen`,r); await b.close(); }
+}
 async function cost(p){
   const r=await p.evaluate(()=>{ const time=h=>{ FLYER.go('free','normal',{handling:h}); const t=performance.now(); for(let i=0;i<6000;i++) step(1/120); return (performance.now()-t)/6000; }; time('real'); return {easy:time('easy'),real:time('real')}; });
   check(r.real*2<1.2,`a picture at 60 a second needs ${(r.real*2).toFixed(2)} ms of Realistic flight (Easy ${(r.easy*2).toFixed(2)} ms)`,r);
@@ -131,7 +146,8 @@ async function cost(p){
 
 (async()=>{
   const b=await open(page); await b.page.evaluate(()=>loadModel('bush')); await b.page.evaluate(INSIDE);
-  for(const [name,fn] of [['Performance',()=>numbers(b.page)],['Flying',()=>flying(b.page)],['Landing',()=>landings(b.page)],['Rules',()=>rulesWork(b.page)],['Difficulty',()=>difficulty(b)],['Ring course',()=>course(b.page)],['Cost',()=>cost(b.page)]]){ console.log(name); await fn(); }
+  const only=(process.argv[2]||'').toLowerCase().split(',').filter(Boolean);          // e.g. node tests/physics.js landing,rules
+  for(const [name,fn] of [['Performance',()=>numbers(b.page)],['Flying',()=>flying(b.page)],['Landing',()=>landings(b.page)],['Rules',()=>rulesWork(b.page)],['Difficulty',()=>difficulty(b)],['Ring course',()=>course(b.page)],['Screens',()=>screens()],['Cost',()=>cost(b.page)]]){ if(only.length&&!only.includes(name.toLowerCase())) continue; console.log(name); await fn(); }
   check(!b.errors.length,'no errors in the page',b.errors.join(' | ')); await b.close();
   console.log(bad?bad+' failed':'all passed'); process.exit(bad?1:0);
 })().catch(e=>{ console.error(e); process.exit(1); });

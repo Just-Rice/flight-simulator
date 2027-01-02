@@ -132,7 +132,8 @@ body.touching #coachKeys{display:none}
   body.touching #ui:not(.bare) #sys{right:calc(100% + 9px);top:4px}
   body.touching .big{font-size:36px}body.touching .zone,body.touching #trend,body.touching .gauge .pill{display:none}
   body.touching #toast{top:calc(176px + var(--st));max-width:calc(100vw - 130px);left:10px;transform:none;font-size:14px}
-  body.touching #warn{top:42%;left:calc(50% - 75px);font-size:26px}    /* centred in the space left of the map */
+  body.touching #warn{top:42%;left:calc(50% - 62px);font-size:22px;padding:9px 10px 10px;white-space:normal;width:max-content;max-width:calc(100vw - 138px)}    /* centred in the space left of the map */
+  body.touching #ui.quiet #warn{top:calc(113px + var(--st));left:50%;font-size:26px;padding:8px 20px 10px;max-width:calc(100vw - 20px)}    /* where the instructions are on the easier levels */
 }
 @media (orientation:landscape) and (max-height:560px){
   body.touching #top{gap:6px}
@@ -173,7 +174,7 @@ body.touching #coachKeys{display:none}
   #stick{width:136px;height:136px}#stick .l,#stick .r{top:56px}
   .rud{width:66px;bottom:calc(158px + var(--sb))}#rudR{left:calc(86px + var(--sl))}.trm{width:66px;bottom:calc(206px + var(--sb))}#trmD{left:calc(86px + var(--sl))}
   .act,#flapNow{width:68px;right:calc(92px + var(--sr))}
-  body.touching #warn{left:calc(50% - 56px);top:45%;font-size:21px;padding:8px 12px}
+  body.touching #warn{top:45%;font-size:20px;padding:8px 10px}body.touching #ui.quiet #warn{font-size:22px;padding:8px 12px}
   body.touching #warn small{font-size:12px}
 }
 /* cockpit view on touch screens: small readouts that leave the window, panel and controls clear */
