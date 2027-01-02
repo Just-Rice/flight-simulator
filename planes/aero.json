@@ -40,6 +40,8 @@
     "lift": "A light touch: the nose comes up at once.",
     "land": "There are no flaps, so come in at about 75 knots and let it settle."
   },
+  "arms": { "guns": [[-0.19, 0.445, -2.0], [0.19, 0.445, -2.0]], "rate": 12, "hit": 1, "rounds": 700 },
+  "tough": { "engine": 18, "wing": 24, "tail": 18, "body": 26 },
   "chase": { "back": 10.5, "backTall": 13, "up": 1.7 },
   "wreck": { "scraps": [[0.6, 0.03, 0.03], [0.6, 0.03, 0.03], [0.85, 0.85, 0.85], [0.03, 0.05, 0.2], [0.35, 0.36, 0.38], [0.03, 0.03, 0.03]] }
 }

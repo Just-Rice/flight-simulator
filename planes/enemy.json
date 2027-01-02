@@ -1,0 +1,22 @@
+{
+  "like": "fighter",
+  "name": "Fighter",
+  "enemy": true,
+  "skin": "fighter_enemy",
+  "model": "fighter",
+  "tough": {
+    "engine": 18,
+    "wing": 23,
+    "tail": 18,
+    "body": 27
+  },
+  "arms": {
+    "rate": 8
+  },
+  "brain": {
+    "kind": "fighter",
+    "cruise": 180,
+    "best": 165,
+    "fear": 0.7
+  }
+}

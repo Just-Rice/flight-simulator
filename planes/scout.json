@@ -1,0 +1,45 @@
+{
+  "like": "aero",
+  "name": "Scout",
+  "enemy": true,
+  "skin": "aero_scout",
+  "model": "aero",
+  "engine": {
+    "thrust": 4300,
+    "power": 185000
+  },
+  "shape": {
+    "props": [
+      {
+        "at": [
+          0,
+          -0.03,
+          -2.46
+        ],
+        "radius": 0.98,
+        "power": 205000,
+        "static": 4400,
+        "rpm": 2700,
+        "turn": 1
+      }
+    ]
+  },
+  "arms": {
+    "rate": 8,
+    "hit": 0.55
+  },
+  "tough": {
+    "engine": 8,
+    "wing": 11,
+    "tail": 8,
+    "body": 13
+  },
+  "brain": {
+    "kind": "scout",
+    "cruise": 125,
+    "best": 118,
+    "fear": 0.45,
+    "pull": 0.6,
+    "rank": -1
+  }
+}

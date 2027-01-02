@@ -3,7 +3,7 @@
    game itself, so it looks the same as in the air; only the camera is different. A flight that is paused stays as it was
    until another plane is really chosen. */
 const SHOWROOM={field:'home',at:[150,190],heading:-35};
-const FLEET=Object.keys(PLANES).filter(id=>!PLANES[id].draft).sort((a,b)=>PLANES[a].order-PLANES[b].order);
+const FLEET=Object.keys(PLANES).filter(id=>!PLANES[id].draft&&!PLANES[id].enemy).sort((a,b)=>PLANES[a].order-PLANES[b].order);
 const hangar={on:false, id:'', plane:null, turn:2.5, tilt:.2, zoom:1, touched:false, since:0, paint:0};
 // how good each plane is at something, 0 to 1, and the number behind it
 const STATS=[

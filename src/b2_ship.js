@@ -2,11 +2,28 @@
    It is out at sea only in the flights that use it. A place on it is [u, s]: metres to the right of the middle of the deck, and metres
    towards the stern. Planes leave over the bow and land over the stern. Its measures come from its model file, its place from the world file. */
 const SHIP=DATA.world.ship, DECK=SHIP.deck;
-const ship={on:false, pos:[0,0,0], hdg:0, c:1, s:0,
+const ship={on:false, pos:[0,0,0], hdg:0, c:1, s:0, v:0, pace:0, sailed:0, still:false,          // v: how fast it sails, m/s, and pace: how fast it means to; still: keeps it where it is, for the tests
   field:{id:'ship',name:'the carrier',label:'Carrier',ship:true,elev:DECK.top,len:DECK.stern-DECK.bow,w:2*DECK.half,touch:SHIP.touch,towerView:SHIP.towerView}};
 function putShip(on){
   ship.on=on; ship.pos=[SHIP.at[0],0,SHIP.at[1]]; ship.hdg=SHIP.heading*DEG; ship.c=Math.cos(ship.hdg); ship.s=Math.sin(ship.hdg);
-  ship.field.x=ship.pos[0]; ship.field.z=ship.pos[2];
+  ship.v=ship.pace=0; ship.sailed=0; ship.field.x=ship.pos[0]; ship.field.z=ship.pos[2];
+}
+// It sails into the wind, slower when there is enough of that already, and comes to rest at the end of its stretch of open water
+function setSail(){ if(ship.on&&!ship.still) ship.v=ship.pace=clamp(SHIP.knots+6-(weather.on?weather.speed*KT:0),SHIP.knots*.45,SHIP.knots)/KT; }
+function sail(dt){
+  if(!ship.on||!ship.v) return;
+  if(S.crashed&&carried(S)){ ship.v=0; return; }          // a wreck on the deck stays where it is
+  const left=SHIP.range-ship.sailed, d=ship.v*dt, f=shipWay(); ship.v=left<1?0:Math.min(ship.pace,Math.sqrt(left*.05)+.1);
+  ship.sailed+=d; ship.pos[0]+=f[0]*d; ship.pos[2]+=f[2]*d; ship.field.x=ship.pos[0]; ship.field.z=ship.pos[2];
+}
+// On the deck and close above it, a plane is flown as if the ship stood still and the air came towards it: brakes, wheels, wires and the
+// launcher then need to know nothing about sailing. Afterwards it gets the speed of the ship back
+const carried=a=>{ if(!ship.on||!ship.v||a.afloat||a.pos[1]<DECK.top-3||a.pos[1]>DECK.top+30) return false; const [u,s]=shipSide(a.pos); return Math.abs(u)<80&&s>-170&&s<200; };
+function onShip(a,dt,move){
+  if(!carried(a)) return move();
+  const W=mul(shipWay(),ship.v), wind=a.wind, d=mul(W,dt), on=a.onGround; a.vel=sub(a.vel,W); a.wind=sub(wind||[0,0,0],W);
+  move(); a.wind=wind; if(a.crashed) return;
+  a.vel=add(a.vel,W); a.pos=add(a.pos,d); if(a.safe&&(on||a.onGround)) a.safe.pos=add(a.safe.pos,d); if(a.landing) a.landing.from=[a.landing.from[0]+d[0],a.landing.from[1]+d[2]];
 }
 const shipSide=p=>{ const dx=p[0]-ship.pos[0], dz=p[2]-ship.pos[2]; return [dx*ship.c+dz*ship.s, dz*ship.c-dx*ship.s]; };
 const shipSpot=(u,s,y)=>[ship.pos[0]+u*ship.c-s*ship.s, y, ship.pos[2]+u*ship.s+s*ship.c];
@@ -47,16 +64,17 @@ function deckGear(a,dt){
   const f=shipWay(), [u,s]=shipSide(a.pos), was=a.deckS; a.deckS=s;
   const high=a.pos[1]-DECK.top-(modern(a)?gearOf(a.def).height:a.def.gearHeight), along=v=>{ a.vel[0]=f[0]*v; a.vel[2]=f[2]*v; };
   if(a.shoe){
-    const g=a.shoe, V=a.def.speeds.liftOff*(modern(a)?LAUNCH.over:LAUNCH.easy)/KT; a.w[1]=0; if(high>.02) a.vel[1]=Math.min(a.vel[1],0);
+    const g=a.shoe, V=a.def.speeds.liftOff*(modern(a)?LAUNCH.over:LAUNCH.easy)/KT, ahead=weather.on?-dot(a.wind||f,f)-ship.v:0, need=V-ship.v-clamp(ahead*.6,0,6); a.w[1]=0;          // sailing and the wind give it some of its speed, so it lets go earlier
+    if(high>.02) a.vel[1]=Math.min(a.vel[1],0);
     if(!g.go){       // held still until the engine has given full power for a moment
-      along(0); a.pos[0]=g.at[0]; a.pos[2]=g.at[2]; g.t=a.thr>.9?g.t+dt:0;
+      along(0); [a.pos[0],,a.pos[2]]=shipSpot(...g.at,0); g.t=a.thr>.9?g.t+dt:0;
       if(g.t>LAUNCH.wait){ g.go=true; sound.clank(a.pos,.9); }
       return;
     }
-    if(!modern(a)){ const at=attitude(a.q); a.q=qEuler(at.hdg,Math.max(at.pitch,LAUNCH.nose*DEG*smooth(.72,1,g.v/V)),at.roll); }      // the easy levels leave the deck with the nose already up
+    if(!modern(a)){ const at=attitude(a.q); a.q=qEuler(at.hdg,Math.max(at.pitch,LAUNCH.nose*DEG*smooth(.72,1,g.v/need)),at.roll); }      // the easy levels leave the deck with the nose already up
     g.v+=V*V/2/(DECK.track[0]-DECK.track[1])*dt; along(g.v);
     if((g.steam-=g.v*dt)<0){ g.steam=3; const p=shipSpot(rnd(.4,-.4),s+2,DECK.top+.2); FX.puff({p,v:[rnd(.6,-.6),rnd(1.2,.4),rnd(.6,-.6)],life:rnd(2.6,1.4),s0:.5,s1:rnd(3.4,2),a:.34,col:[.86,.88,.9],drag:1.5,rise:.5,fadeIn:.05}); }
-    if(s<=DECK.track[1]){ a.shoe=null; a.away=modern(a)?0:LAUNCH.help; sound.clank(a.pos,.6); }
+    if(s<=DECK.track[1]||g.v>=need){ a.shoe=null; a.away=modern(a)?0:LAUNCH.help; sound.clank(a.pos,.6); }
     return;
   }
   if(a.away>0){     // the easy levels keep the nose up for the first seconds, until somebody takes the stick
@@ -79,7 +97,7 @@ function deckGear(a,dt){
   a.wire={n:DECK.wires.length-n,v,slow:v*v/2/WIRE.run}; sound.clank(a.pos,.8); if(a===S) toast('Caught wire '+a.wire.n);
 }
 // back on the launcher, mended and with full tanks
-function relaunch(a){ place(a,DATA.world.starts.deck); if(a===S){ cam.dir=attitude(a.q).f; cam.up=[0,1,0]; cam.lift=null; setFailure(); } }
+function relaunch(a){ place(a,DATA.world.starts.deck); if(fight.on) arm(a); if(a===S){ cam.dir=attitude(a.q).f; cam.up=[0,1,0]; cam.lift=null; setFailure(); } }
 
 /* ---------- how it looks ---------- */
 function drawShip(prog,eye,fov,level){

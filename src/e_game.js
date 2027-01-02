@@ -1,6 +1,6 @@
 /* ================= input ================= */
 const keys={};
-const touch={x:0,y:0,active:false,rud:0,brake:false,trim:0};
+const touch={x:0,y:0,active:false,rud:0,brake:false,trim:0,fire:false};
 const $=id=>document.getElementById(id);
 let paused=true, started=false;
 
@@ -16,7 +16,12 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyF') setFlaps(1);
   if(e.code==='KeyV') setFlaps(-1);
   if(e.code==='KeyL') moveWheels();
+  if(e.code==='KeyX') shootRocket();
+  if(e.code==='KeyE'||e.code==='KeyT'&&rules.handling!=='real') nextTarget();
 });
+const inFight=()=>fight.on&&!paused&&!S.crashed;
+const shootRocket=()=>{ if(inFight()&&!launchRocket(S)&&S.def.arms&&!S.onGround) toast(S.def.arms.rails?'No rockets left':'This plane carries no rockets'); };
+const nextTarget=()=>{ if(inFight()) fight.pick(true); };
 addEventListener('keyup',e=>{
   if(e.key==='Meta'){ for(const k in keys) keys[k]=false; }   // macOS drops other key releases while Cmd is held
   else keys[e.code]=false;
@@ -68,6 +73,10 @@ hold('rudR',()=>touch.rud=1,()=>touch.rud=0);
 hold('trmU',()=>touch.trim=1,()=>touch.trim=0);
 hold('trmD',()=>touch.trim=-1,()=>touch.trim=0);
 hold('bBrake',()=>touch.brake=true,()=>touch.brake=false);
+hold('bFire',()=>touch.fire=true,()=>touch.fire=false);
+tap('bRocket',shootRocket);
+// a tap takes the next target, holding it looks at this one
+let lookFrom=0; hold('bNext',()=>{ touch.look=true; lookFrom=performance.now(); },()=>{ touch.look=false; if(performance.now()-lookFrom<260) nextTarget(); });
 tap('bFlapD',()=>setFlaps(1));
 tap('bFlapU',()=>setFlaps(-1));
 tap('bWheels',moveWheels);
@@ -75,11 +84,12 @@ if(matchMedia('(pointer: coarse)').matches) document.body.classList.add('touchin
 addEventListener('touchstart',()=>document.body.classList.add('touching'),{passive:true});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 
-const padsSeen=new Set();
+const padsSeen=new Set(), padWas={};
 function readControls(dt){
   const k=c=>keys[c]?1:0;
   let tp=k('ArrowDown')-k('ArrowUp'), tr=k('ArrowRight')-k('ArrowLeft'), ty=k('KeyD')-k('KeyA');
-  let brake=!!(keys.KeyB||keys.Space||touch.brake);
+  const air=fight.on&&!S.onGround;          // Space is the brake on the ground and the trigger in the air
+  let brake=!!(keys.KeyB||keys.Space&&!air||touch.brake), fire=air&&!!(keys.Space||touch.fire), gaze=!!keys.KeyQ||touch.look&&performance.now()-lookFrom>=260;
   let thr=k('KeyW')-k('KeyS'), trim=k('KeyT')-k('KeyG')+touch.trim;
   const expo=v=>Math.sign(v)*Math.pow(Math.abs(v),1.5);
   let direct=false;
@@ -98,12 +108,16 @@ function readControls(dt){
     if(std && pad.buttons[5]&&pad.buttons[5].pressed) ty=1;
     if(std) trim+=(pad.buttons[13]&&pad.buttons[13].pressed?1:0)-(pad.buttons[12]&&pad.buttons[12].pressed?1:0);      // the cross: down is nose up, like the stick
     if(pad.buttons[0]&&pad.buttons[0].pressed) brake=true;
+    if(std&&fight.on){
+      const on=i=>!!(pad.buttons[i]&&(pad.buttons[i].pressed||pad.buttons[i].value>.4)), tapped=i=>{ const was=padWas[i]; padWas[i]=on(i); return padWas[i]&&!was; };
+      if(air&&on(7)) fire=true; if(on(3)) gaze=true; if(tapped(1)) shootRocket(); if(tapped(2)) nextTarget();
+    }
   }
   const move=(c,t)=>{ const rate=direct?12:(t===0||t*c<0?6:2.6); return c+clamp(t-c,-rate*dt,rate*dt); };
-  ctl.pitch=move(ctl.pitch,tp); ctl.roll=move(ctl.roll,tr); ctl.yaw=move(ctl.yaw,ty);
-  if(!S.crashed) S.thr=clamp(S.thr+thr*.55*dt,0,1);
+  if(!empty(S)){ ctl.pitch=move(ctl.pitch,tp); ctl.roll=move(ctl.roll,tr); ctl.yaw=move(ctl.yaw,ty); }
+  if(!S.crashed&&!empty(S)) S.thr=clamp(S.thr+thr*.55*dt,0,1);
   if(trim&&modern(S)&&rules.handling==='real') S.trim=clamp(S.trim+clamp(trim,-1,1)*.14*dt,-.9,.9);
-  S.brake=brake;
+  S.brake=brake; S.firing=fire&&!S.crashed&&!S.downed; fight.looking=fight.on&&gaze;
 }
 
 /* ================= sound ================= */
@@ -201,7 +215,15 @@ const sound={
   },
   splash(p){ if(this.ac){ const t=this.ac.currentTime, v=.9*clamp(18/(20+this.dist(p)),.05,.55); this.play(this.noise,t,.5,v,'bandpass',2400,500,this.rv); this.play(this.noise,t+.08,.7,v*.5,'highpass',1800,3200); } },
   chirp(){ if(this.ac) this.play(this.noise,this.ac.currentTime,.25,.7,'bandpass',2200,1800); },
-  ding(){ this.tone(880,.3,.3); this.tone(1320,.5,.2); }
+  ding(){ this.tone(880,.3,.3); this.tone(1320,.5,.2); },
+  // guns fire faster than sounds can follow: no more than about twenty a second, and only the near ones
+  shot(p,own){
+    if(!this.ac) return; const t=this.ac.currentTime, d=own?4:this.dist(p); if(d>900||t<(this.nextShot||0)) return; this.nextShot=t+(own?.045:.06);
+    const v=own?.5:.9*clamp(30/(30+d),.03,.6), when=t+Math.min(d/343,1.5); this.play(this.noise,when,.07,v,'lowpass',own?2100:1700,320); this.play(this.noise,when,.03,v*.7,'highpass',1800,2600);
+  },
+  tick(){ if(!this.ac) return; const t=this.ac.currentTime; if(t<(this.nextTick||0)) return; this.nextTick=t+.05; this.tone(1500,.05,.1,'square'); },
+  pop(p){ if(this.ac){ const d=this.dist(p), t=this.ac.currentTime+Math.min(d/343,2); this.play(this.noise,t,.2,clamp(60/(40+d),.15,.9),'bandpass',1500,500,this.rv); } },
+  rocket(p){ if(this.ac){ const t=this.ac.currentTime, v=clamp(30/(20+this.dist(p)),.05,.7); this.play(this.noise,t,1.5,v,'bandpass',900,260,this.rv); this.play(this.noise,t,.5,v,'highpass',2400,1400); } }
 };
 // iOS can suspend audio after an interruption; the next tap or key wakes it
 for(const ev of ['touchend','click','keydown']) addEventListener(ev,()=>{ if(sound.ac && !paused && sound.ac.state!=='running') sound.ac.resume(); });

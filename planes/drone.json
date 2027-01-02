@@ -1,0 +1,25 @@
+{
+  "like": "classic",
+  "name": "Drone",
+  "enemy": true,
+  "skin": "trainer_drone",
+  "model": "trainer",
+  "mass": 1150,
+  "engine": {
+    "thrust": 4200,
+    "power": 170000
+  },
+  "handling": {
+    "roll": 5.5
+  },
+  "tough": {
+    "engine": 12,
+    "wing": 14,
+    "tail": 12,
+    "body": 16
+  },
+  "brain": {
+    "kind": "drone",
+    "cruise": 105
+  }
+}

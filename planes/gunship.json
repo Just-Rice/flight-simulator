@@ -1,0 +1,55 @@
+{
+  "like": "twin",
+  "name": "Gunship",
+  "enemy": true,
+  "skin": "twin_gunship",
+  "model": "twin",
+  "mass": 2900,
+  "engine": {
+    "thrust": 10000,
+    "power": 420000
+  },
+  "handling": {
+    "pitch": 3.9,
+    "roll": 4.4,
+    "mostG": 3.4
+  },
+  "arms": {
+    "guns": [
+      [
+        -0.16,
+        -0.2,
+        -4.2
+      ],
+      [
+        0.16,
+        -0.2,
+        -4.2
+      ]
+    ],
+    "rate": 9,
+    "hit": 1,
+    "rounds": 900,
+    "turrets": [
+      {
+        "base": "arm_turret",
+        "gun": "arm_gun",
+        "length": 1.3,
+        "rate": 6,
+        "hit": 0.7
+      }
+    ]
+  },
+  "tough": {
+    "engine": 32,
+    "wing": 46,
+    "tail": 36,
+    "body": 54
+  },
+  "brain": {
+    "kind": "gunship",
+    "cruise": 150,
+    "best": 135,
+    "fear": 9
+  }
+}

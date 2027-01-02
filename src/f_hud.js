@@ -16,7 +16,7 @@ function minimap(at,target){
   const g=mapG, cx=size/2, cy=size/2, r=size/2-2;
   g.setTransform(DPR,0,0,DPR,0,0); g.clearRect(0,0,size,size);
   g.save(); g.beginPath(); g.arc(cx,cy,r,0,7); g.fillStyle='#1f4f7c'; g.fill(); g.clip();
-  const range=2800, k=r/range;
+  const range=fight.on?4200:2800, k=r/range;
   const map=(x,z)=>{ const dx=x-S.pos[0], dz=z-S.pos[2], c=Math.cos(at.hdg), s=Math.sin(at.hdg);
     return [cx+(dx*c+dz*s)*k, cy+(-dx*s+dz*c)*k]; };
   g.save(); g.translate(cx,cy); g.rotate(-at.hdg); g.scale(k,k); g.drawImage(chart,-HALF-S.pos[0],-HALF-S.pos[2],2*HALF,2*HALF); g.restore();
@@ -32,6 +32,7 @@ function minimap(at,target){
     g.strokeStyle='#ffd23f'; g.lineWidth=2; g.setLineDash([5,4]); g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+dx,cy+dy); g.stroke(); g.setLineDash([]);
     g.fillStyle='#ffd23f'; g.beginPath(); g.arc(cx+dx,cy+dy,4.5,0,7); g.fill();
   }
+  if(fight.on) mapDots(g,map,cx,cy,r);
   g.restore();
   g.strokeStyle='rgba(255,255,255,.8)'; g.lineWidth=2.5; g.beginPath(); g.arc(cx,cy,r,0,7); g.stroke();
   g.fillStyle='#ffd23f'; g.strokeStyle='#111'; g.lineWidth=1.2; g.beginPath(); g.moveTo(cx,cy-11); g.lineTo(cx+9,cy+10); g.lineTo(cx,cy+5); g.lineTo(cx-9,cy+10); g.closePath(); g.fill(); g.stroke();
@@ -73,6 +74,7 @@ function tag(x,y,label,bg,fg){
 // The landing in progress, if the gates and the runway sign should show
 function landingAhead(at){
   const ap=approach(at);
+  if(fight.on) return comingHome(ap)?ap:null;
   return ap && (toLand() || (game.mode==='rings'?game.ring>=RINGS.length:game.mode==='free'||S.time>40)) ? ap : null;
 }
 // The green gates down to the runway, as flat triangles for the graphics card: part of the scene, so the plane and the hills can
@@ -134,6 +136,7 @@ function coaching(ias,agl,ap){
   if(S.def.retract&&S.gearUp&&rules.handling!=='level'&&ap&&ap.dist<2600) return c('Landing · '+km(Math.max(ap.dist,0))+' to go','Wheels down',t?'':hint(['L'],'wheels'),'They take four seconds.');
   if(S.def.retract&&!S.gearUp&&rules.handling!=='level'&&!S.onGround&&!ap&&!toLand()&&agl>40&&S.vel[1]>1&&game.mode!=='crash') return c('Airborne','Wheels up',t?'':hint(['L'],'wheels'),'The plane is faster without them in the wind.');
   if(S.landing && !S.landing.shown && S.onGround && S.thr<.8) return c('Touched down','Slow to a stop',t?'':hint(['S'],'power off')+hint(['Space'],'brake'),own.stop||'Hold the brake, and steer with small taps.');
+  if(fight.on){ const say=fightCoach(ias,agl,ap,t,c); if(say) return say; if(!S.onGround&&!comingHome(ap)) return null; }
   if(S.onGround){
     const name=game.mode==='rings' && game.ring<RINGS.length?'Ring course':'Takeoff';
     if(S.thr<.8) return c(name+' · step 1 of 3',t?'Slide POWER to the top':'Full power',t?'':hint(['W'],'hold'),'The plane rolls by itself once it has power.');
@@ -149,7 +152,7 @@ function coaching(ias,agl,ap){
   const slow=ias<kn.addPower, fast=ap && ap.dist<2500 && ias>kn.approachFast;
   if(game.mode==='rings' && game.ring<RINGS.length) return c(`Ring ${game.ring+1} of ${RINGS.length} · ${fmt(game.ringStart==null?0:S.time-game.ringStart)}`,slow?'Too slow: add power':'Fly through the yellow ring',slow?hint(['W'],'more power'):FLY,'Turn toward the next ring before you reach this one.');
   if(ap && !ap.ap.ship && agl<14 && ap.dist<500) return c('Touchdown',t?'Power off, pull gently':'Power off, ease the nose up',t?'':hint(['S'],'power off')+hint(['↓'],'gently'),'Hold it just above the runway and let it settle.');
-  if(ap && ap.ap.ship && ap.dist>0 && (toLand()||S.time>40)){
+  if(ap && ap.ap.ship && ap.dist>0 && (toLand()||S.time>40||fight.on)){
     const low=ap.ang<2.1, high=ap.ang>4.1;
     return c('Carrier · '+km(ap.dist)+' to go',slow?'Too slow: add power':low?'Too low: add power':high?'Too high: less power':fast?'Too fast: less power':'Follow the gates to the deck',slow||low?hint(['W'],'more power'):high||fast?hint(['S'],'less power'):FLY,'On the left of the deck, the yellow light should stay level with the green ones.');
   }
@@ -170,6 +173,7 @@ function drawHud(){
   if(ui.crashed!==!!S.crashed){ ui.crashed=!!S.crashed; root.classList.toggle('crashed',ui.crashed); }
   const inCockpit=cam.mode===1; if(ui.cockpit!==inCockpit){ ui.cockpit=inCockpit; root.classList.toggle('cockpit',inCockpit); }
   if(!started) return;
+  const b=document.body.classList, war=fight.on?(S.def.arms?' armed':'')+(S.def.arms&&S.def.arms.rockets?' rockets':'')+(S.onGround||S.shoe?' grounded':''):null; if(ui.war!==war){ ui.war=war; for(const [k,on] of [['fighting',war!=null],['armed',/armed/.test(war)],['rockets',/rockets/.test(war)],['grounded',/grounded/.test(war)]]) b.toggle(k,on); }
   const toasting=performance.now()<toastUntil;
   show('toast',toasting); if(toasting) put('toast',toastMsg);
   if(S.crashed) return;
@@ -186,6 +190,8 @@ function drawHud(){
     if(full) pointer([g.p[0],g.p[1]+g.R+4,g.p[2]],km(len(sub(g.p,S.pos))));
   } else if(figure()){
     const d=Math.hypot(BOX.at[0]-S.pos[0],BOX.at[1]-S.pos[2]), mid=[BOX.at[0],500,BOX.at[1]]; label=inBox(S.pos)?'Inside the box':'Box '+km(d); if(!inBox(S.pos)){ target=mid; if(full) pointer(mid,'Box'); }
+  } else if(fight.on&&!landingNow&&!needsHome()&&!S.onGround){
+    const t=fight.target; if(t&&(bare?false:marked(t))){ target=t.pos; label=nameOf(t)+' '+km(len(sub(t.pos,S.pos))); }
   } else {
     const best=nearestField(S.pos);
     const aimEnd=ap?ap.aim:null, port=ap?ap.ap:toLand()?homeField():best;
@@ -194,12 +200,13 @@ function drawHud(){
     label=port.label+(port.ship?' ':' runway ')+km(d);
     if(!S.onGround&&full){
       if(landingNow){ if(d>350){ const q=project([target[0],port.elev,target[2]]); if(q[2]>0 && q[0]>60 && q[0]<W-60) tag(q[0],q[1]-Math.min(46,9000/d+14),port.ship?'CARRIER':'RUNWAY','#fff','#0c1b30'); } }
-      else if(toLand() && d>350) pointer([target[0],port.elev+30,target[2]],port.ship?'Carrier':'Runway');
+      else if((toLand()||needsHome()) && d>350) pointer([target[0],port.elev+30,target[2]],port.ship?'Carrier':'Runway');
     }
   }
+  if(fight.on) fightMarks(at);
   if(!bare) minimap(at,full?target:null); put('mapLbl',label);
   // what the chosen difficulty adds: fuel, wind and trim
-  const sys=[];
+  const sys=fight.on?fightLines():[];
   if(figure()&&!full) sys.push('Next: '+figure().name.toLowerCase()+' · '+game.show.points.reduce((a,b)=>a+b,0));
   if(rules.fuel==='burns'&&S.def.shape){ const left=Math.round(S.fuel/ration(S)*100), txt='Fuel '+left+'%'; sys.push(left<20?'<b>'+txt+'</b>':txt); }
   if(weather.on) sys.push('Wind '+String(Math.round(weather.from/DEG/10)*10%360).padStart(3,'0')+'° '+Math.round(weather.speed*KT)+' kt');

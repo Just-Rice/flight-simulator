@@ -1,7 +1,7 @@
 /* ================= menus ================= */
 let toastMsg='', toastUntil=0, menuOpen=true, resultTimer=0;
 function toast(t){ toastMsg=t; toastUntil=performance.now()+2600; }
-const overlay=(menu,result)=>{ if(hangar.on){ hangar.on=false; takeAway(); $('hangar').classList.add('hidden'); } $('custom').classList.add('hidden'); $('menu').classList.toggle('hidden',!menu); $('result').classList.toggle('hidden',!result); document.body.classList.toggle('menuopen',menu||result); };
+const overlay=(menu,result)=>{ if(hangar.on){ hangar.on=false; takeAway(); $('hangar').classList.add('hidden'); } $('custom').classList.add('hidden'); $('combat').classList.add('hidden'); $('menu').classList.toggle('hidden',!menu); $('result').classList.toggle('hidden',!result); document.body.classList.toggle('menuopen',menu||result); };
 function openMenu(){
   paused=true; menuOpen=true; overlay(true,false);
   const canResume=started&&!S.crashed;
@@ -9,14 +9,15 @@ function openMenu(){
 }
 function resume(){ paused=false; menuOpen=false; overlay(false,false); sound.init(); }
 // the ship is only fetched for the flights that use it
-const needsShip=mode=>DATA.world.starts[mode].ship&&!MODELS[SHIP.model];
+const missingFor=mode=>[...(DATA.world.starts[mode].ship?[SHIP.model]:[]),...(fighting(mode)?[...COMBAT,...fight.planes().map(id=>look(PLANES[id]))]:[])].filter(m=>!MODELS[m]);
 let fetching=null;
-function fetchShip(mode){
-  const note=document.querySelector('[data-mode="'+mode+'"] i'), was=note&&note.textContent, mine=fetching={}; if(note) note.textContent='Getting the ship\u2026';
-  loadModel(SHIP.model).then(()=>{ if(note) note.textContent=was; if(fetching===mine) start(mode); },()=>{ if(note) note.textContent='No connection. Try again'; });
+function fetchFor(mode,list){
+  const note=fighting(mode)?$('combat').classList.contains('hidden')?$('rText'):$('fNote'):document.querySelector('[data-mode="'+mode+'"] i'), was=note&&note.textContent, mine=fetching={}; let got=0; const tell=()=>{ if(note) note.textContent=fighting(mode)?'Getting the planes\u2026 '+Math.round(got/list.length*100)+'%':'Getting the ship\u2026'; }; tell();
+  Promise.all(list.map(m=>loadModel(m).then(()=>{ got++; tell(); }))).then(()=>{ if(note) note.textContent=was; if(fetching===mine) start(mode); },()=>{ if(note) note.textContent='No connection. Try again'; });
 }
 function start(mode){
-  if(needsShip(mode)) return fetchShip(mode);
+  if(!fighting(mode)) giveBack();
+  const list=missingFor(mode); if(list.length) return fetchFor(mode,list);
   fetching=null; clearTimeout(resultTimer); sound.hush(); reset(mode); started=true; resume(); toastUntil=0; cam.from=null;
   if(mode==='crash') toast('Crash test · hold on'); if(mode==='box') toast('First figure: '+FIGURES[0].name.toLowerCase());
   for(const k in keys) if(k!=='KeyR') keys[k]=false;
@@ -71,10 +72,10 @@ function buildRows(){
     pick.onchange=()=>chooseRule(k,LINES[k].by.find(v=>String(v)===pick.value)); row.append(pick); $('rows').append(row);
   }
 }
-function showBest(){ const t=bests('rings',rankOf(rules))[S.plane]; $('bestRings').textContent=t>0?'Best time '+fmt(t):'Race the clock';
-  const s=bests('ship',rankOf(rules))[S.plane]; $('bestShip').textContent=s>0?'Best score '+s:'Catch a wire';
-  $('planeName').textContent=S.def.name;
-  const own=S.def.special, b=own&&bests(own.mode,rankOf(rules))[S.plane]; $('bSpecial').hidden=!own; $('bCrash').classList.toggle('span',!own);       // each plane has a challenge of its own
+function showBest(){ const id=ownPlane(), def=PLANES[id], t=bests('rings',rankOf(rules))[id]; $('bestRings').textContent=t>0?'Best time '+fmt(t):'Race the clock';
+  const s=bests('ship',rankOf(rules))[id]; $('bestShip').textContent=s>0?'Best score '+s:'Catch a wire';
+  $('planeName').textContent=def.name;
+  const own=def.special, b=own&&bests(own.mode,rankOf(rules))[id]; $('bSpecial').hidden=!own; $('bCrash').classList.toggle('span',!!own);       // each plane has a challenge of its own
   if(own){ $('specialName').textContent=own.name; $('specialNote').textContent=b>0?own.best.replace('#',b):own.note; }
 }
 // the settings from last time; the tower view is for looking, so the game never starts in it
@@ -84,8 +85,8 @@ function restore(){
 }
 function bindMenus(){
   document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ b.blur(); start(b.dataset.mode); });
-  bindHangar();
-  $('bSpecial').onclick=e=>{ e.currentTarget.blur(); start(S.def.special.mode); };
+  bindHangar(); bindCombat();
+  $('bSpecial').onclick=e=>{ e.currentTarget.blur(); start(PLANES[ownPlane()].special.mode); };
   buildRows();
   document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{ b.blur(); chooseLevel(b.dataset.level); if(b.dataset.level==='custom'){ $('menu').classList.add('hidden'); $('custom').classList.remove('hidden'); } });
   $('cDone').onclick=()=>{ $('custom').classList.add('hidden'); $('menu').classList.remove('hidden'); };
@@ -93,7 +94,7 @@ function bindMenus(){
   $('bAssist').onclick=e=>{ assist=!assist; saved.set('assist',assist); labels(); e.target.blur(); };
   $('bTime').onclick=e=>{ setTime(TIME===DAY?GOLD:DAY); saved.set('sunset',TIME===GOLD); labels(); e.target.blur(); };
   $('rAgain').onclick=e=>{ e.target.blur(); start(game.mode); };
-  $('rCont').onclick=e=>{ e.target.blur(); if(overDeck(S.pos)) relaunch(S); resume(); };
+  $('rCont').onclick=e=>{ e.target.blur(); if(fight.on&&fight.over&&fight.next) return nextRival(); if(overDeck(S.pos)) relaunch(S); resume(); };
   $('rMenu').onclick=e=>{ e.target.blur(); openMenu(); };
   tap('bMenu',openMenu);
   tap('bCam',nextCam);
@@ -163,7 +164,7 @@ function startCrashCam(vel){
 }
 function camera(dt){
   if(hangar.on) return hangarCamera(dt);
-  const {pos,q}=poseOf(S), at=attitude(q), wk=S.wreck, chase=S.def.chase; let eye,fwd,up=[0,1,0],fov=(W<Hh?74:58)*DEG;
+  const {pos,q}=poseOf(S), at=attitude(q), wk=S.wreck, chase=S.def.chase, prey=fight.on&&fight.looking&&fight.target; let eye,fwd,up=[0,1,0],fov=(W<Hh?74:58)*DEG;
   if(!started){
     cam.orbit+=dt*.1;
     eye=add(pos,[Math.sin(cam.orbit+2.4)*14,2.6,Math.cos(cam.orbit+2.4)*14]); fwd=norm(sub(add(pos,[0,.3,0]),eye));
@@ -183,19 +184,19 @@ function camera(dt){
     fwd=norm(sub(cam.target,eye));
     if(cam.from){ const k=smooth(0,.45,t); eye=add(mul(cam.from.eye,1-k),mul(eye,k)); fwd=norm(add(mul(cam.from.fwd,1-k),mul(fwd,k))); }
   } else if(cam.mode===1){
-    eye=add(pos,qRot(q,S.model.info.eye)); fwd=qRot(q,norm([0,-.13,-1])); up=at.u; fov=(W<Hh?80:64)*DEG;
+    eye=add(pos,qRot(q,S.model.info.eye)); fwd=qRot(q,norm([0,-.13,-1])); up=at.u; cam.turn=clamp((cam.turn||0)+(prey?dt:-dt)*4,0,1); if(prey) cam.prey=norm(sub(prey.pos,eye)); if(cam.turn>0&&cam.prey){ const k=smooth(0,1,cam.turn), d=qRot(qConj(q),cam.prey), yaw=Math.atan2(d[0],-d[2])*k, tip=lerp(-.13,clamp(Math.asin(clamp(d[1],-1,1)),-.5,1.45),k); fwd=qRot(q,[Math.sin(yaw)*Math.cos(tip),Math.sin(tip),-Math.cos(yaw)*Math.cos(tip)]); up=Math.abs(dot(fwd,at.u))>.98?at.f:at.u; } fov=(W<Hh?80:64)*DEG;
   } else if(cam.mode===2){
     const ap=nearestField(pos), v=ap.towerView; eye=ap.ship?shipSpot(v[0],v[2],ap.elev+v[1]):[ap.x+v[0],ap.elev+v[1],ap.z+v[2]];
     const tg=S.crashed?add(wk.impact,[0,8,0]):pos, d=sub(tg,eye); fwd=norm(d); fov=clamp(2*Math.atan((S.crashed?38:16)/len(d)),5*DEG,55*DEG);
   } else {
     const k=1-Math.exp(-5*dt);
-    cam.dir=norm(add(cam.dir,mul(sub(at.f,cam.dir),k)));
+    const aim=prey?norm(add(norm(sub(prey.pos,pos)),[0,-.06,0])):at.f, to=add(cam.dir,mul(sub(aim,cam.dir),prey?1-Math.exp(-7*dt):k)); cam.dir=len(to)>.05?norm(to):norm(add(aim,mul(at.r,.1)));          // straight behind: swing round the side
     const dist=W<Hh?chase.backTall:chase.back;
     const over=add(pos,[0,1.2,0]);
     eye=add(over,clearView(over,add(mul(cam.dir,-dist),[0,chase.up,0]),dt));
     eye[1]=Math.max(eye[1],floorAt(eye)+1.5);
     fwd=norm(sub(over,eye));
-    up=cam.up=chaseUp(cam.up,fwd,at.u,dt);
+    up=cam.up=chaseUp(cam.up,fwd,prey?[0,1,0]:at.u,dt);
   }
   if(S.crashed && wk.shake>.01){
     const s=wk.shake*wk.shake*1.3*clamp(40/len(sub(wk.impact,eye)),0,1), t=wk.real*31;
@@ -209,7 +210,7 @@ function camera(dt){
 }
 
 /* ================= frame ================= */
-let T=0, shadowRT=null, TEX={}, gaugeTick=0;
+let paintWith=null, T=0, shadowRT=null, TEX={}, gaugeTick=0;
 function frustum(m){
   const row=i=>[m[i],m[4+i],m[8+i],m[12+i]], r3=row(3), out=[];
   for(let i=0;i<3;i++){ const r=row(i); out.push(r3.map((v,k)=>v+r[k]),r3.map((v,k)=>v-r[k])); }
@@ -317,7 +318,7 @@ function render(dt){
     gl.bindVertexArray(lod.vao); gl.drawElements(gl.TRIANGLES,lod.n,gl.UNSIGNED_SHORT,0);
   }
   // water
-  common(pWater,c.eye).m('uVP',vp).f('uCenter',Math.round(c.eye[0]/200)*200,Math.round(c.eye[2]/200)*200).v('uRipple',3,marks.ripple)
+  common(pWater,c.eye).m('uVP',vp).f('uCenter',Math.round(c.eye[0]/200)*200,Math.round(c.eye[2]/200)*200).v('uRipple',3,marks.ripple).f('uShip',ship.pos[0],ship.pos[2],ship.c,ship.s).f('uWake',ship.on?ship.v*KT/SHIP.knots:0,ship.sailed+700)
     .t('uWaves',2,TEX.waves).t('uHeight',3,Scene.heightTex).t('uLight',4,TEX.light);
   gl.bindVertexArray(Scene.water.vao); gl.drawElements(gl.TRIANGLES,Scene.water.n,gl.UNSIGNED_SHORT,0);
   // runways and apron, pulled toward the camera so they never fight the ground
@@ -363,7 +364,7 @@ function render(dt){
   gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
 
   // aircraft and wreckage
-  const far2=p=>Math.hypot(p[0]-c.eye[0],p[1]-c.eye[1],p[2]-c.eye[2]), paintOf=(M,c)=>{ pPlane.t('uTex',2,M.tex); if(c) pPlane.f('uPaint',...c.to,2).f('uKey',...c.key); else pPlane.f('uPaint',0,0,0,0); return pPlane; };
+  const far2=p=>Math.hypot(p[0]-c.eye[0],p[1]-c.eye[1],p[2]-c.eye[2]), paintOf=paintWith=(M,c)=>{ pPlane.t('uTex',2,M.tex); if(c) pPlane.f('uPaint',...c.to,2).f('uKey',...c.key); else pPlane.f('uPaint',0,0,0,0); return pPlane; };
   const fast=(a,i)=>started && a.thr>.18 && running(a,i), skip=a=>new Set([...a.lost,...a.model.info.props.filter((_,i)=>fast(a,i)).map(p=>p.part)]);
   common(pPlane,c.eye,sm).m('uVP',vp).f('uPaint',0,0,0,0).f('uChar',0).f('uHeat',0).f('uAlpha',1);
   for(const k of parked) if(Math.hypot(k.p[0]-c.eye[0],k.p[2]-c.eye[2])<2500){ const M=MODELS[k.def.model]; paintOf(M).f('uPaint',k.paint); drawParked(pPlane,k,lodFor(M,far2(k.p),c.fov)); }
@@ -383,6 +384,7 @@ function render(dt){
     paintOf(a.model,schemeOf(a)); drawAircraft(pPlane,a.model,lodFor(a.model,d,c.fov),matrixOf(a),surf.get(a),a.turned,skip(a));
   }
 
+  if(fight.on) drawItems(pPlane,c.eye,c.fov);
   drawGates(at,vp);          // before the cockpit, which covers them like everything else outside
 
   const model=mModel(q,pos);
@@ -429,7 +431,7 @@ function render(dt){
   gl.bindFramebuffer(gl.FRAMEBUFFER,RT.fx.f);
   gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   cloudSprites(T,c.eye);
-  FX.sprites();
+  FX.sprites(); if(fight.on) drawArms(c.eye);
   for(const l of Scene.lights){
     const d=Math.hypot(l[0]-c.eye[0],l[1]-c.eye[1],l[2]-c.eye[2]); if(d>5000) continue;
     const s=Math.max(l[6],d*.0045); sprite(3,l,s,s,0,l[3],l[4],l[5],TIME===GOLD?1.8:.8);
@@ -530,10 +532,10 @@ function frame(now){
 
 // change the player's plane, fetching it first if this is the first time
 async function setPlane(id){
-  await loadPlane(id);
+  await loadPlane(id); fight.borrowed='';
   if(S.plane!==id){ become(S,id); started=false; reset('takeoff'); }        // a flight in the old plane ends here
   S.paint=paintOf(id); showBest();
-  if(!PLANES[id].draft) saved.set('plane',id);
+  if(FLEET.includes(id)) saved.set('plane',id);
 }
 async function boot(){
   const load=$('load');
@@ -542,7 +544,7 @@ async function boot(){
   }
   const tell=EMBED?0:setInterval(()=>{ if(loading.want) load.textContent='Loading the island… '+Math.round(loading.got/loading.want*100)+'%'; },120);
   // the plane asked for in the address (?plane=bush, also how unfinished planes are tried), or the last one flown
-  let pick=[new URLSearchParams(location.search).get('plane'),saved.get('plane',''),DATA.first].find((id,i)=>Object.hasOwn(PLANES,id||'')&&(!i||!PLANES[id].draft));
+  let pick=[new URLSearchParams(location.search).get('plane'),saved.get('plane',''),DATA.first].find((id,i)=>Object.hasOwn(PLANES,id||'')&&(!i||FLEET.includes(id)));
   let missing='';         // no connection and never saved: fly the standard plane instead of nothing
   const names=['ground','normal','light','trees','treesn','boomA','boomB','boomC','fire','puff','puffa'];
   const [imgs,hb,fb,eb,ob]=await Promise.all([Promise.all(names.map(n=>loadImg('assets/'+n+'.webp'))),unz('data/height.gz'),unz('data/forest.gz'),unz('data/extra.gz'),unz('data/houses.gz'),

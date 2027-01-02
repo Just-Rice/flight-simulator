@@ -170,7 +170,7 @@ void main(){
 
 const pWater=program(`in vec2 aP; uniform mat4 uVP; uniform vec2 uCenter; out vec3 vW; void main(){ vW=vec3(aP.x+uCenter.x,0.0,aP.y+uCenter.y); gl_Position=uVP*vec4(vW,1.0); }`,
 COMMON+`
-in vec3 vW; out vec4 o; uniform sampler2D uWaves,uHeight,uLight; uniform vec2 uLightSel; uniform vec3 uRipple[${WRECKS}];
+in vec3 vW; out vec4 o; uniform sampler2D uWaves,uHeight,uLight; uniform vec2 uLightSel; uniform vec3 uRipple[${WRECKS}]; uniform vec4 uShip; uniform vec2 uWake;
 void main(){
   vec2 p=vW.xz; vec2 uv=(p+10000.0)/20000.0;
   bool inside=all(greaterThan(uv,vec2(0.0)))&&all(lessThan(uv,vec2(1.0)));
@@ -186,6 +186,20 @@ void main(){
     float a=sin((r-front)*1.3)*exp(-abs(r-front)*0.16)*exp(-t*0.22);
     s+=q/max(r,0.1)*a*0.55*step(r,front+4.0);
     foam+=smoothstep(0.5,0.8,texture(uNoise,p/7.0).r+exp(-r*0.11)*exp(-t*0.06)*0.75-0.28)*exp(-r*0.07)*min(t*2.0,1.0);
+  }
+  // the wake of the ship: u to its right, b back from its bow. White water along the hull and behind it, and two long waves that spread from the bow
+  if(uWake.x>0.0){
+    vec2 q=p-uShip.xy; float u=abs(q.x*uShip.z+q.y*uShip.w), b=q.y*uShip.z-q.x*uShip.w+126.0, k=uWake.x, far=uWake.y+260.0;
+    if(b>-14.0&&b<far&&u<30.0+b*0.5){
+      float rough=texture(uNoise,p/9.0).r*0.6+texture(uNoise,p/31.0+0.3).g*0.6, hull=min(15.2,14.0*pow(max(b,0.01)/76.6,0.62));
+      float side=b<250.0?exp(-max(u-hull,0.0)*mix(0.17,0.42,smoothstep(0.0,60.0,b)))*(0.72+0.6*exp(-max(b,0.0)*0.022))*smoothstep(-5.0,1.0,b):0.0;
+      float a=b-244.0, tail=a>0.0?smoothstep(1.0,0.3,u/(13.0+a*0.035))*exp(-a/520.0):0.0;
+      float arm=u-hull-max(b,0.0)*0.2, wide=2.2+max(b,0.0)*0.035, crest=exp(-arm*arm/(wide*wide))*exp(-max(b,0.0)/260.0)*smoothstep(-6.0,6.0,b);
+      float end=smoothstep(far,far-200.0,b);
+      foam+=k*end*(smoothstep(0.38,1.0,rough*1.25+tail*0.7-0.34)*tail*1.1+smoothstep(0.35,0.85,rough*0.9+side*0.6-0.1)*side+smoothstep(0.45,0.9,rough*0.8+crest*0.45)*crest*0.75);
+      vec2 outward=sign(q.x*uShip.z+q.y*uShip.w)*uShip.zw; s+=k*end*(outward*crest*0.30*(arm>0.0?1.0:-1.0)+(vec2(rough-0.6)*0.35)*tail);
+      s+=k*end*outward*sin(arm*0.55)*0.10*exp(-abs(arm)*0.05)*exp(-max(b,0.0)/420.0)*step(-40.0,arm);
+    }
   }
   vec3 n=normalize(vec3(s.x,1.0,s.y));
   vec3 V=(uEye-vW)/d; vec3 R=reflect(-V,n); R.y=abs(R.y);

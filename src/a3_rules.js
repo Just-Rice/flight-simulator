@@ -12,18 +12,27 @@ const LINES={
   strain:{name:'Too fast or too hard', by:['off','warn','damage','damage'], say:{off:'Ignored',warn:'Warning only',damage:'Breaks the plane'}},
   fuel:{name:'Fuel', by:['free','free','burns','burns'], say:{free:'Unlimited',burns:'Burns'}},
   wind:{name:'Wind and gusts', by:['none','none','moderate','weather'], say:{none:'None',moderate:'Moderate',weather:'Anything'}},
-  failures:{name:'Engine failures', by:['never','never','rare','possible'], say:{never:'Never',rare:'Rare',possible:'Possible'}}
+  failures:{name:'Engine failures', by:['never','never','rare','possible'], say:{never:'Never',rare:'Rare',possible:'Possible'}},
+  // these only count in the combat flights
+  enemies:{fight:true, name:'Enemy pilots', by:['rookie','trained','skilled','expert'], say:{rookie:'Beginners',trained:'Trained',skilled:'Skilled',expert:'Experts'}},
+  aim:{fight:true, name:'Help with aiming', by:['strong','light','lead','none'], say:{strong:'Strong',light:'Light',lead:'Lead marker only',none:'Plain gunsight'}},
+  hits:{fight:true, name:'Damage you take', by:[.4,.7,1,1], say:{.4:'40%',.7:'70%',1:'100%'}},
+  ammo:{fight:true, name:'Ammunition', by:['free','plenty','real','real'], say:{free:'Unlimited',plenty:'Plenty',real:'Realistic'}},
+  marks:{fight:true, name:'Enemy markers', by:['always','always','near','none'], say:{always:'Always',near:'Nearby only',none:'None'}}
 };
 const rules={};
 let level='normal';
 const rulesFor=i=>Object.fromEntries(Object.entries(LINES).map(([k,l])=>[k,l.by[i]]));
 // The level a set of rules counts as: the easiest line decides, so a best time always means the same thing
-const rankOf=r=>Math.min(...Object.entries(LINES).map(([k,l])=>l.by.lastIndexOf(r[k])));
+const rankOf=(r,fight=false)=>Math.min(...Object.entries(LINES).filter(([,l])=>fight||!l.fight).map(([k,l])=>l.by.lastIndexOf(r[k])));
 function setLevel(name,own){
   level=LEVELS.includes(name)||name==='custom'?name:'normal';
   const base=rulesFor(level==='custom'?NORMAL:LEVELS.indexOf(level));
   if(own&&own.landing===600) own={...own,landing:700};          // what Expert allowed before
-  if(level==='custom') for(const k in LINES) if(own&&LINES[k].by.includes(own[k])) base[k]=own[k];
+  if(level==='custom'&&own){
+    const old=Object.assign({},base); for(const k in LINES) if(LINES[k].by.includes(own[k])) base[k]=old[k]=own[k];
+    const i=rankOf(old); for(const k in LINES) if(LINES[k].fight&&!(k in own)) base[k]=LINES[k].by[i];          // saved before there was any combat
+  }
   Object.assign(rules,base);
 }
 function setRule(k,v){

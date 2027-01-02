@@ -42,14 +42,17 @@ const pPlaneDepth=program(PVS,'out vec4 o; void main(){ o=vec4(1.0); }',['aPos',
 // A model is one file of vertices and triangles at up to three levels of detail, one file about its parts, and its paint.
 const MODELS={};          // the ones that are ready to draw, by name
 const coming={};
+const SKINS=Object.fromEntries(Object.values(DATA.planes).filter(d=>d.skin).map(d=>[d.skin,d.model])), look=d=>d.skin||d.model;      // a second paint for the same shape
+const shapes={};
 const loadModel=id=>coming[id]=coming[id]||(async()=>{
-  const pit=id.startsWith('cockpit/'), at=pit?'assets/cockpits/'+id.slice(8):id.startsWith('props/')?'assets/'+id:'assets/aircraft/'+id, [info,mesh,paint]=await Promise.all([readJson(at+'.json'),unz(at+'.bin.gz'),loadImg(at+'.webp')]);
-  const M=buildModel(info,mesh,texture(paint,{srgb:true,aniso:4})); if(pit) buildScreen(M); return MODELS[id]=M;
+  const pit=id.startsWith('cockpit/'), at=pit?'assets/cockpits/'+id.slice(8):id.startsWith('props/')?'assets/'+id:'assets/aircraft/'+id, form=SKINS[id]?'assets/aircraft/'+SKINS[id]:at;
+  shapes[form]=shapes[form]||Promise.all([readJson(form+'.json'),unz(form+'.bin.gz')]).then(f=>buildModel(...f)).catch(e=>{ delete shapes[form]; throw e; });
+  const [shape,paint]=await Promise.all([shapes[form],loadImg(at+'.webp')]), M=Object.assign({},shape,{tex:texture(paint,{srgb:true,aniso:4})}); if(pit) buildScreen(M); return MODELS[id]=M;
 })().catch(e=>{ delete coming[id]; throw e; });
 const pitOf=def=>def.cockpit?MODELS['cockpit/'+def.cockpit]:null;
-const loadPlane=id=>Promise.all([loadModel(PLANES[id].model),...(PLANES[id].cockpit?[loadModel('cockpit/'+PLANES[id].cockpit)]:[])]);       // all it takes to fly one
-function buildModel(info,raw,tex){
-  const M={info,tex,parts:{},names:Object.keys(info.lods[0].ranges).filter(n=>!(info.optional||[]).includes(n)),size:info.size?Math.max(...info.size):10};
+const loadPlane=id=>Promise.all([loadModel(look(PLANES[id])),...(PLANES[id].cockpit?[loadModel('cockpit/'+PLANES[id].cockpit)]:[])]);       // all it takes to fly one
+function buildModel(info,raw){
+  const M={info,parts:{},size:info.size?Math.max(...info.size):10};
   M.lods=info.lods.map((L,level)=>{
     // vertex: int16 xyz (times the plane's own scale), int16 part, int8 normal, uint16 uv
     const n=L.nv, i16=new Int16Array(raw,L.offset,n*8), i8=new Int8Array(raw,L.offset,n*16), u16=new Uint16Array(raw,L.offset,n*8), idx=new Uint16Array(raw,L.offset+n*16,L.nt*3);
@@ -68,15 +71,23 @@ function buildModel(info,raw,tex){
     }
     return {ranges:L.ranges,vao:vao([[vb,0,3,gl.FLOAT,false,32,0],[vb,1,3,gl.FLOAT,false,32,12],[vb,2,2,gl.FLOAT,false,32,24]],ib)};
   });
-  M.joined={}; for(const n of M.names) if(M.parts[n].with) (M.joined[M.parts[n].with]=M.joined[M.parts[n].with]||[]).push(n);      // parts that stay with another one in a crash
   info.props.forEach((p,i)=>Object.assign(M.parts[p.part],{spin:{...p,i}}));
-  const named=list=>new Set(M.names.filter(n=>list.some(w=>w.endsWith('*')?n.startsWith(w.slice(0,-1)):n===w)));
-  M.spinning=new Set(info.props.map(p=>p.part)); M.hidden=named(info.hide||[]); M.hiddenFast=new Set([...M.hidden,...M.spinning]);
+  M.spinning=new Set(info.props.map(p=>p.part));
+  return wearing(M,Object.keys(info.lods[0].ranges).filter(n=>!(info.optional||[]).includes(n)));
+}
+// which of its parts a model shows, and what follows from that
+function wearing(M,names){
+  const info=M.info; M.names=names;
+  M.joined={}; for(const n of names) if(M.parts[n].with) (M.joined[M.parts[n].with]=M.joined[M.parts[n].with]||[]).push(n);      // parts that stay with another one in a crash
+  const named=list=>new Set(names.filter(n=>list.some(w=>w.endsWith('*')?n.startsWith(w.slice(0,-1)):n===w)));
+  M.hidden=named(info.hide||[]); M.hiddenFast=new Set([...M.hidden,...M.spinning]);
   // the part each light is fixed to: the one whose box it is in, or closest to
   const gap=(p,l)=>Math.hypot(...l.p.map((v,k)=>Math.max(0,Math.abs(v-p.c[k])-p.e[k])));
-  const solid=M.names.filter(n=>!M.parts[n].with&&!M.parts[n].spin); M.lights=info.lights.map(l=>({...l,on:solid.reduce((a,b)=>gap(M.parts[b],l)<gap(M.parts[a],l)-1e-6?b:a)}));
+  const solid=names.filter(n=>!M.parts[n].with&&!M.parts[n].spin); M.lights=info.lights.map(l=>({...l,on:solid.reduce((a,b)=>gap(M.parts[b],l)<gap(M.parts[a],l)-1e-6?b:a)}));
   return M;
 }
+// the same model with its guns fitted
+const armed=M=>!M.info.optional?M:M.full||(M.full=wearing(Object.assign({},M),Object.keys(M.info.lods[0].ranges)));
 // the lights it can still show: one on a part that broke off has lost its power
 const lightsOf=a=>a===hangar.plane?[]:a.lost.size?a.model.lights.filter(l=>!a.lost.has(l.on)):a.model.lights;
 const mT=(p)=>[1,0,0,0, 0,1,0,0, 0,0,1,0, p[0],p[1],p[2],1];
@@ -96,7 +107,7 @@ function surfaceMatrices(M,state){
   }
   return m;
 }
-const surfacesOf=a=>{ const c=a.air, s=c&&modern(a)?{roll:c.ail,pitch:c.elev,yaw:c.rud}:{roll:a.ctl.roll,pitch:a.ctl.pitch,yaw:a.ctl.yaw}; s.flap=a.flapAng; s.gear=a.gearAt; return surfaceMatrices(a.model,s); };
+const surfacesOf=a=>{ const c=a.air, s=c&&modern(a)?{roll:c.ail,pitch:c.elev,yaw:c.rud}:{roll:a.ctl.roll,pitch:a.ctl.pitch,yaw:a.ctl.yaw}; s.flap=a.flapAng; s.gear=a.gearAt; s.bay=a.mind&&a.mind.bombs>0&&a.mind.wait!=null?1:0; const m=surfaceMatrices(a.model,s); return a.turrets?turretMoves(a,m):m; };
 // the levers in its cockpit follow the pilot's hands
 const leversOf=a=>surfaceMatrices(pitOf(a.def),{roll:a.ctl.roll,pitch:a.ctl.pitch,yaw:a.ctl.yaw,throttle:a.thr,flap:a.flapAng/(a.def.flaps[a.def.flaps.length-1].deg*DEG||1),gear:a.gearAt});
 // the colours it wears: [paint, 2, main colour of the original], or nothing for the paint it came with
@@ -179,7 +190,7 @@ function drawGauges(screen,s,dials){
   dial(at[0],90,'AIRSPEED',()=>{
     const top=dials.speed, n=top/20;
     dials.arcs.forEach(([a,b,col],i)=>{ g.strokeStyle=col; g.lineWidth=i?6:3; g.beginPath(); g.arc(0,0,i?66:60,a/top*5.2-1.57,b/top*5.2-1.57); g.stroke(); });      // flaps, normal, caution
-    ticks(n,0,5.2,Array.from({length:n+1},(_,i)=>String(i*20))); needle(clamp(s.ias,0,top)/top*5.2,60,4); });
+    ticks(n,0,5.2,Array.from({length:n+1},(_,i)=>top>260&&i%2?'':String(i*20))); needle(clamp(s.ias,0,top)/top*5.2,60,4); });
   dial(at[1],90,'',()=>{
     g.save(); g.beginPath(); g.arc(0,0,72,0,7); g.clip(); g.rotate(-s.roll); const off=s.pitch/DEG*2.4;
     g.fillStyle='#3d86d8'; g.fillRect(-120,-220+off,240,220); g.fillStyle='#8a5a32'; g.fillRect(-120,off,240,220);

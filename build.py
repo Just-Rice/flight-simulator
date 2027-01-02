@@ -10,7 +10,7 @@ import base64, glob, gzip, hashlib, json, os, sys
 import numpy as np
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 FIRST = 'classic'                     # the plane a new player starts in
-SOURCES = ['a_math', 'a2_files', 'a3_rules', 'b_world', 'b2_ship', 'c_gl', 'd_scene', 'd2_plane', 'd3_fx', 'e0_fly', 'e1_physics', 'e2_box', 'e3_water', 'e_game', 'f_hud', 'f2_hangar', 'g_main']
+SOURCES = ['a_math', 'a2_files', 'a3_rules', 'b_world', 'b2_ship', 'c_gl', 'd_scene', 'd2_plane', 'd3_fx', 'e0_fly', 'e1_physics', 'e2_box', 'e3_water', 'e4_guns', 'e5_pilots', 'e6_fight', 'e_game', 'f_hud', 'f1_fight', 'f2_hangar', 'g_main']
 IMAGES = ['ground', 'normal', 'light', 'trees', 'treesn', 'boomA', 'boomB', 'boomC', 'fire', 'puff', 'puffa']
 raw = lambda p: open(p, 'rb').read()
 text = lambda p: open(p, encoding='utf-8').read()
@@ -44,11 +44,12 @@ def build(check=False):
         os.makedirs('data', exist_ok=True); open(path, 'wb').write(gzip.compress(data, 9, mtime=0))
     P, W = planes(), json.loads(text('world/island.json')); parked = {k['plane'] for f in W['airfields'] for k in f.get('parked', [])}
     ends = ('.json', '.bin.gz', '.webp')
-    model = lambda i: [f"assets/aircraft/{P[i]['model']}{e}" for e in ends]+([f"assets/cockpits/{P[i]['cockpit']}{e}" for e in ends] if P[i].get('cockpit') else [])
+    look = lambda d: [f"assets/aircraft/{d['model']}{e}" for e in ends[:2]]+[f"assets/aircraft/{d.get('skin', d['model'])}.webp"]
+    model = lambda i: look(P[i])+([f"assets/cockpits/{P[i]['cockpit']}{e}" for e in ends] if P[i].get('cockpit') else [])
     start = [f'assets/{n}.webp' for n in IMAGES]+list(packed())+[f for i in sorted({FIRST}|parked) for f in model(i)]      # needed before the first flight
     sh = W['ship']; part = json.loads(text(f"assets/{sh['model']}.json"))['items'][sh['model'].split('/')[1]]; sh.update({k: part[k] for k in ('deck', 'solid', 'ball', 'mast')})      # the ship's measures come from its model
     done = [i for i in P if not P[i].get('draft')]
-    every = lambda ids: list(dict.fromkeys(start+[f for i in ids for f in model(i)]+[f"assets/{sh['model']}{e}" for e in ends]))
+    every = lambda ids: list(dict.fromkeys(start+[f for i in ids for f in model(i)]+[f"assets/{m}{e}" for m in (sh['model'], 'props/combat', 'props/ordnance') for e in ends]))
     head, sums = text('src/page.html'), {}
     for f in every(P): sums[f] = [base64.b64encode(hashlib.sha256(raw(f)).digest()).decode(), os.path.getsize(f)]
     out['index.html'] = page(head, dict(first=FIRST, planes=P, world=W), sums, 'FILES')

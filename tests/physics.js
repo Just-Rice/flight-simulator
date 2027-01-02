@@ -67,7 +67,7 @@ const INSIDE=()=>{
     o.up=Math.round(S.pos[1]); o.end=S.crashed?$('rText').textContent:S.afloat?'afloat':'flying'; return o; };
   // down to the ship: no flare, power off over the deck, and the wire does the rest
   FLYER.aboard=()=>{ const speed=S.def.speeds.approach*.8/KT, say=new Set(); let miss=0, far=null;
-    FLYER.fly(300,t=>{ const at=attitude(S.q), [off,s]=shipSide(S.pos), dist=s-ship.field.len/2+ship.field.touch, up=S.pos[1]-DECK.top-S.def.gearHeight, V=FLYER.kt()/KT, side=S.vel[0]*ship.c+S.vel[2]*ship.s, along=dot(S.vel,shipWay());
+    FLYER.fly(300,t=>{ const at=attitude(S.q), [off,s]=shipSide(S.pos), dist=s-ship.field.len/2+ship.field.touch, up=S.pos[1]-DECK.top-S.def.gearHeight, V=FLYER.kt()/KT, side=S.vel[0]*ship.c+S.vel[2]*ship.s, along=dot(S.vel,shipWay())-ship.v;
       if(Math.round(t*120)%60===0){ const m=coaching(FLYER.kt(),Math.max(0,S.pos[1]-floorFor(S)-S.def.gearHeight),approach(at)); if(m){ say.add(m.title.replace(/[\d.]+ k?m/,'#')+': '+m.msg); if(dist>150&&/Power off|Wheels up/.test(m.msg)) far=m.msg; } }
       if(S.onGround) return {thr:0,brake:!S.wire,stop:S.crashed||S.landing&&S.landing.shown};
       const low=Math.tan(3*DEG)*Math.max(dist,0)-up; miss=FLYER.lim(miss+low*.001,-1.2,1.2); const sink=FLYER.lim(low*.25+miss,-1.5,1.5)-Math.tan(3*DEG)*Math.max(8,along), bank=FLYER.lim(-(off*.012+side*.05),-.3,.3), pull=FLYER.lim((sink-S.vel[1])*.12-S.w[0]*1.2,-.6,.6);
@@ -78,7 +78,7 @@ const INSIDE=()=>{
   FLYER.deckhand=(lv,n)=>{ const A=S.def.speeds.approach, late=.28-.1*(n%3), top=S.def.flaps.length-1, seen=[], key={p:0,r:0}, c={p:0,r:0}; let next=0, round=false; FLYER.seed(n*977+13); FLYER.go('trap',lv,{failures:'never'});
     const move=(a,t)=>{ const rate=(t===0||t*a<0?6:2.6)/120; return a+Math.max(-rate,Math.min(rate,t-a)); }, press=(e,d)=>Math.abs(e)<d?0:Math.sign(e);
     FLYER.fly(300,T=>{ const at=attitude(S.q), [x,s]=shipSide(S.pos), up=S.pos[1]-DECK.top-S.def.gearHeight; seen.push({T,roll:at.roll/DEG,x,d:s-ship.field.len/2+ship.field.touch,vx:S.vel[0]*ship.c+S.vel[2]*ship.s,vy:S.vel[1],kt:FLYER.kt(),up}); while(seen.length>1&&seen[1].T<=T-late) seen.shift(); const o=seen[0];
-      if(T>=next){ next=T+.12; const V=len(S.vel), way=.06; if(!S.wire&&o.d<-45&&!S.crashed) round=true; const path=round?3:-way*V+Math.max(-1.6,Math.min(2.2,(way*(o.d+10)-o.up)*.3)); key.p=press((path-o.vy)*1.6+(o.up>6?(o.kt-A*.92)*.2:0)-S.w[0]/DEG*.35,1.4); key.r=press(Math.max(-12,Math.min(12,(Math.max(-3,Math.min(3,-o.x*.1))-o.vx)*4))-o.roll+S.w[2]/DEG*.3,2); if(S.onGround) key.p=key.r=0; }
+      if(T>=next){ next=T+.12; const V=len(S.vel)-ship.v, way=.06; if(!S.wire&&o.d<-45&&!S.crashed) round=true; const path=round?3:-way*V+Math.max(-1.6,Math.min(2.2,(way*(o.d+10)-o.up)*.3)); key.p=press((path-o.vy)*1.6+(o.up>6?(o.kt-A*.92)*.2:0)-S.w[0]/DEG*.35,1.4); key.r=press(Math.max(-12,Math.min(12,(Math.max(-3,Math.min(3,-o.x*.1))-o.vx)*4))-o.roll+S.w[2]/DEG*.3,2); if(S.onGround) key.p=key.r=0; }
       c.p=move(c.p,key.p); c.r=move(c.r,key.r); const aboard=S.landing&&S.onGround; return {pitch:c.p,roll:c.r,thr:round?1:o.d<35||aboard?0:Math.max(0,Math.min(.8,.35+(A*.92-o.kt)*.05)),flaps:top,brake:aboard&&!S.wire&&!round,stop:S.crashed||S.afloat||S.landing&&S.landing.shown||round&&o.up>40}; });
     return {lv,n,wire:S.landing&&S.landing.wire||0,fpm:S.landing&&S.landing.fpm,end:S.crashed||S.afloat?$('rText').textContent:S.landing&&S.landing.shown?S.landing.wire?'wire':'no wire':round&&S.pos[1]>50?'went round':'still flying'}; };
   // slows to a stall, holds full back stick and full rudder, then recovers the way a pilot is taught
@@ -144,7 +144,7 @@ async function landings(p){
 async function planes(p){
   for(const id of await p.evaluate(()=>FLEET)){ const r=await p.evaluate(async id=>{ await loadPlane(id); become(S,id); const o={real:[1,-1].map(d=>FLYER.spin('real',d)),hard:[1,-1].map(d=>FLYER.spin('standard',d)),easy:FLYER.spin('easy',1)}; become(S,DATA.first); return o; },id);
     check(r.real.every(x=>x.turn>60&&x.alpha>24&&x.after!==null&&x.after<5&&!x.crashed),`${id}: on Expert it spins both ways and recovers`,r.real); check([...r.hard,r.easy].every(x=>x.turn<60&&x.alpha<25&&x.after!==null),`${id}: on the easier levels it cannot be made to spin`,[r.hard,r.easy]); }
-  const ids=await p.evaluate(()=>Object.keys(PLANES).filter(id=>!PLANES[id].draft&&id!==DATA.first)); check(ids.length>0,'there are more planes than the first');
+  const ids=await p.evaluate(()=>FLEET.filter(id=>id!==DATA.first)); check(ids.length>0,'there are more planes than the first');
   for(const id of ids){ const name=await p.evaluate(async id=>{ await loadPlane(id); become(S,id); return S.def.name; },id);
     for(const lv of ['relaxed','normal','hard','expert']){ const r=await p.evaluate(([id,lv])=>{ const o={}; become(S,id); FLYER.seed(7); FLYER.go('takeoff',lv,FLYER.calm); let up=null, wide=0; const go=S.def.speeds.liftOff;
         FLYER.fly(45,()=>{ const at=attitude(S.q), V=FLYER.kt(); if(S.onGround) wide=Math.max(wide,Math.abs(S.pos[0])); else if(up===null&&S.pos[1]>12+S.def.gearHeight+2) up=660-S.pos[2]; return {thr:1,flaps:S.def.flaps.length>1&&S.time<20?1:0,pitch:S.onGround?(V>go-4?.45:0):FLYER.lim((9*DEG-at.pitch)*2-S.w[0]),roll:S.onGround?0:FLYER.lim(-at.roll*2),yaw:S.onGround?FLYER.lim(-(S.pos[0]*.05+at.hdg*3-S.w[1])):0}; });
@@ -262,17 +262,17 @@ async function course(p){
   const r=await p.evaluate(()=>{ chooseLevel('hard'); const o=flyOne(FLIGHTS.find(f=>f.name==='ring course')); return {ring:game.ring,time:game.ringTime,said:o.said.slice(-1),kept:bests('rings',2).classic}; }); check(r.ring===10&&r.time<400&&Math.abs(r.kept-r.time)<.02,'the ring course can be flown on Hard, in wind',r);
 }
 // every warning must fit on the screen, clear of the map, the readouts and the buttons. So must the menu and the hangar
-async function aboard(p){
+async function aboard(p){          // planes are flown onto a deck without a flare: 600 to 850 ft/min in the gusts, where the wheels take about 1400
   const LV=['relaxed','normal','hard','expert']; await p.evaluate(()=>loadModel(SHIP.model));
   for(const id of await p.evaluate(()=>FLEET)){
-    const r=await p.evaluate(async([id,LV])=>{ await loadPlane(id); await loadModel(id); become(S,id); const o={off:[],free:[],on:[],hand:[]};
+    const r=await p.evaluate(async([id,LV])=>{ await loadPlane(id); await loadModel(id); become(S,id); const o={off:[],free:[],on:[],hand:[]}; for(const still of [false,true]){ ship.still=still;
       for(const [i,lv] of LV.entries()){ FLYER.seed(21+i); FLYER.go('deck',lv,{failures:'never'}); o.off.push(FLYER.launch(8)); if(i<2){ FLYER.go('deck',lv); o.free.push(FLYER.launch(0)); }
-        FLYER.seed(31+i); FLYER.go('trap',lv,{failures:'never'}); o.on.push(FLYER.aboard()); if(id!=='aero') for(let n=1;n<=2;n++) o.hand.push(FLYER.deckhand(lv,n)); }
-      become(S,DATA.first); return o; },[id,LV]);
-    check(r.off.every(x=>x.end==='flying'&&x.low>16.5&&x.up>30),`${id}: the launcher gets it flying at every level`,r.off); check(r.free.every(x=>x.end==='flying'&&x.low>16.5&&x.up>22),`${id}: hands off on Relaxed and Normal too`,r.free);
-    check(r.on.every(x=>x.end==='aboard'&&x.wire>0&&x.fpm<800&&x.title==='Back aboard'&&/caught wire/.test(x.text)&&x.next==='Take off again'),`${id}: lands on the ship and catches a wire at every level`,r.on); check(r.on.every(x=>!x.far),`${id}: no early word to cut the power`,r.on.map(x=>x.say));
+        FLYER.seed(31+i); FLYER.go('trap',lv,{failures:'never'}); o.on.push(FLYER.aboard()); if(id!=='aero'&&!still) for(let n=1;n<=2;n++) o.hand.push(FLYER.deckhand(lv,n)); } }
+      ship.still=false; become(S,DATA.first); return o; },[id,LV]);
+    check(r.off.every(x=>x.end==='flying'&&x.low>16.5&&x.up>30),`${id}: the launcher gets it flying at every level, sailing and standing still`,r.off); check(r.free.every(x=>x.end==='flying'&&x.low>16.5&&x.up>22),`${id}: hands off on Relaxed and Normal too`,r.free);
+    check(r.on.every(x=>x.end==='aboard'&&x.wire>0&&x.fpm<1000&&x.title==='Back aboard'&&/caught wire/.test(x.text)&&x.next==='Take off again'),`${id}: lands on the ship and catches a wire at every level, sailing and standing still`,r.on); check(r.on.every(x=>!x.far),`${id}: no early word to cut the power`,r.on.map(x=>x.say));
     if(r.hand.length) check(r.hand.every(x=>x.wire>0),`${id}: lands on it with a keyboard at every level`,r.hand); }
-  const bad=await p.evaluate(LV=>{ const o={}, at=(lv,u,s,up,vel,hdg=0)=>{ FLYER.seed(3); FLYER.go('trap',lv,FLYER.calm); S.pos=shipSpot(u,s,DECK.top+S.def.gearHeight+up); S.q=qEuler(ship.hdg+hdg*DEG,3*DEG,0); S.vel=vel; S.thr=0; S.deckS=null; $('rText').textContent='nothing'; }, end=()=>S.crashed?$('rText').textContent:S.afloat?'afloat':'flying';
+  const bad=await p.evaluate(LV=>{ const o={}, from=(u,y,s)=>add([u*ship.c-s*ship.s,y,u*ship.s+s*ship.c],mul(shipWay(),ship.v)), at=(lv,u,s,up,vel,hdg=0)=>{ FLYER.seed(3); FLYER.go('trap',lv,FLYER.calm); S.pos=shipSpot(u,s,DECK.top+S.def.gearHeight+up); S.q=qEuler(ship.hdg+hdg*DEG,3*DEG,0); S.vel=from(...vel); S.thr=0; S.deckS=null; $('rText').textContent='nothing'; }, end=()=>S.crashed?$('rText').textContent:S.afloat?'afloat':'flying';
     for(const lv of LV){ const q=o[lv]={};
       at(lv,0,150,-5,[0,0,-32]); FLYER.fly(4,()=>({thr:.5})); q.stern=end(); at(lv,20,60,4,[0,0,-32]); FLYER.fly(4,()=>({thr:.5})); q.tower=end(); at(lv,60,60,-14,[-30,0,0],-90); FLYER.fly(3,()=>({thr:.5})); q.side=end();
       at(lv,0,-90,0,[0,0,-8]); FLYER.fly(9,()=>({thr:0})); q.bow=end();
@@ -281,7 +281,7 @@ async function aboard(p){
   for(const lv of LV){ const q=bad[lv]; check(/ship/.test(q.stern)&&/hit the ship/.test(q.tower)&&/hit the ship/.test(q.side)&&/off the front/.test(q.bow)&&q.round==='flying',`${lv}: what goes wrong at the ship is called by its name, and past the wires you can go round`,q); }
   const end=await p.evaluate(()=>{ const o={}; FLYER.seed(5); FLYER.go('trap','normal',FLYER.calm); try{ localStorage.clear(); }catch(e){} const r=FLYER.aboard(); o.wire=r.wire; o.best=+(bests('ship',1)[S.plane]||0); showBest(); o.menu=$('bestShip').textContent; o.land=bests('landings',1)[S.plane]||0;
     S.fuel*=.5; const low=S.fuel; $('rCont').click(); paused=true; o.again=!!S.shoe&&S.onGround&&S.fuel>low&&Math.abs(shipSide(S.pos)[1]-DECK.track[0])<1; o.off=FLYER.launch(8).end; FLYER.go('landing','normal'); o.gone=!ship.on&&!overDeck([SHIP.at[0],20,SHIP.at[1]]);
-    FLYER.go('trap','normal',FLYER.calm); S.pos=shipSpot(0,60,DECK.top+12); S.vel=[0,-25,-20]; S.q=qEuler(0,-60*DEG,0); FLYER.fly(3,()=>({})); for(let i=0;i<600;i++) FX.update(1/60,1/60); o.wreck=S.crashed&&overDeck([S.wreck.impact[0],S.wreck.impact[1]+.5,S.wreck.impact[2]]); return o; });
+    FLYER.go('trap','normal',FLYER.calm); S.pos=shipSpot(0,60,DECK.top+12); S.vel=[0,-25,-20]; S.q=qEuler(ship.hdg,-60*DEG,0); FLYER.fly(3,()=>({})); for(let i=0;i<600;i++) FX.update(1/60,1/60); o.wreck=S.crashed&&overDeck([S.wreck.impact[0],S.wreck.impact[1]+.5,S.wreck.impact[2]]); return o; });
   check(end.wire&&end.best>0&&end.menu==='Best score '+end.best&&!end.land,'the landing score is kept for the ship alone and shown in the menu',end); check(end.again&&end.off==='flying','"Take off again" puts the plane back on the launcher, with full tanks',end); check(end.gone,'there is no ship in the other flights',end); check(end.wreck,'a crash on the deck stays on the deck',end);
 }
 async function screens(){

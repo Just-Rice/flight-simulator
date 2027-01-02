@@ -1,0 +1,22 @@
+{
+  "like": "enemy",
+  "name": "Ace",
+  "skin": "fighter_ace",
+  "tough": {
+    "engine": 20,
+    "wing": 26,
+    "tail": 20,
+    "body": 30
+  },
+  "arms": {
+    "rate": 10
+  },
+  "brain": {
+    "kind": "fighter",
+    "cruise": 190,
+    "best": 165,
+    "fear": 9,
+    "light": true,
+    "rank": 1
+  }
+}

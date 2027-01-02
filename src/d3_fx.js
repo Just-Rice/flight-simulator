@@ -342,15 +342,24 @@ class Wreck{
   }
 }
 const FX={
-  wrecks:[],puffs:[],sparks:[],loose:[],
+  wrecks:[],puffs:[],sparks:[],loose:[],blasts:[],
+  // an explosion with nothing to break: a rocket, a bomb, a plane that blows up in the air
+  burst(p,size=1){
+    this.blasts.push({p:[...p],size,t:0,flip:Math.random()<.5}); if(this.blasts.length>12) this.blasts.shift();
+    for(let i=0;i<46;i++) this.spark(p,mul(rndDir(),rnd(34,6)*size),rnd(1.3,.3),rnd(1,.6));
+    for(let i=0;i<9;i++){ const d=rndDir(); this.puff({p:add(p,mul(d,size*1.6)),v:mul(d,rnd(9,3)*size),life:rnd(5,2.5),s0:1.6*size,s1:rnd(8,4.5)*size,a:.62,col:[.05,.046,.042],drag:1.4,rise:.5,wind:.7,fadeIn:.18}); }
+  },
+  // scraps of a balloon
+  tatters(p,col){ for(let i=0;i<16;i++){ const d=rndDir(); this.puff({p:add(p,mul(d,rnd(2.6,.8))),v:mul(d,rnd(9,3)),life:rnd(1.5,.7),s0:rnd(.7,.3),s1:rnd(.9,.4),a:.95,col,drag:2.2,rise:-3,wind:.5,fadeIn:.01}); } },
   // parts that came off in the air: they fall by themselves until they lie still
   shed(a,names){
     for(const name of names){ const part=a.model.parts[name]; if(!part||part.with) continue;
       const e=part.e.map(v=>Math.max(v,.08));
       this.loose.push({model:a.model,paint:schemeOf(a),name,p:add(a.pos,qRot(a.q,part.c)),q:[...a.q],v:add(mul(a.vel,rnd(.85,.7)),qRot(a.q,[0,rnd(7,3),0])),w:mul(rndDir(),rnd(6,2)),e,inertia:(e[0]*e[0]+e[1]*e[1]+e[2]*e[2])/3+.05,c:part.c,rest:0,asleep:false,char:0,sunk:0,clank:0}); }
     for(let i=0;i<14;i++) this.puff({p:add(a.pos,qRot(a.q,[rnd(2,-2),1,rnd(1,-1)])),v:mul(a.vel,rnd(.6,.3)),life:rnd(1.2,.5),s0:.3,s1:rnd(2,1),a:.35,col:[.7,.7,.72],drag:1.5,rise:0,fadeIn:.02});
+    if(this.loose.length>90) this.loose.splice(0,this.loose.length-90);
   },
-  reset(){ for(const w of this.wrecks) w.clear(); this.loose.length=this.wrecks.length=this.puffs.length=this.sparks.length=0; },
+  reset(){ for(const w of this.wrecks) w.clear(); this.blasts.length=this.loose.length=this.wrecks.length=this.puffs.length=this.sparks.length=0; },
   puff(o){ if(this.puffs.length>900) this.puffs.shift(); this.puffs.push(Object.assign({age:0,life:6,s0:1,s1:6,rot:rnd(6.28),vr:rnd(.25,-.25),a:.6,col:[.1,.095,.09],drag:.6,rise:1.5,wind:1,v:[0,0,0],variant:(Math.random()*4)|0,fadeIn:.25},o)); },
   spark(p,v,life,heat,wet){ if(this.sparks.length<900) this.sparks.push({p:[...p],v,life,age:0,heat,wet}); },      // wet: goes out when it meets the sea
   // keep: a wreck that must stay, such as the player's own, when there are more than the shaders can show
@@ -360,6 +369,7 @@ const FX={
   },
   update(dt,realDt){
     for(const w of this.wrecks) w.burn(dt,realDt);
+    for(const b of this.blasts) b.t+=dt; this.blasts=this.blasts.filter(b=>b.t<5);
     this.drift(dt);
     for(const s of this.sparks){
       s.age+=dt; s.v[1]-=9.8*dt; const k=Math.exp(-.45*dt); s.v[0]*=k; s.v[1]*=k; s.v[2]*=k;
@@ -403,6 +413,11 @@ const FX={
 
   sprites(){
     for(const w of this.wrecks) w.sprites();
+    for(const b of this.blasts){
+      const a=b.t, f=Math.min(63,a<.75?a*24:18+(a-.75)*16), w=6.5*b.size*smooth(-.05,.1,a), h=7.5*b.size*smooth(-.05,.1,a), gray=.03+smooth(1,4,a)*.06;
+      sprite(1,[b.p[0],b.p[1]+a*.9,b.p[2]],w,h,0, gray,gray*.95,gray*.9,1-smooth(2.4,4.8,a), f, 1.05-smooth(.5,1.4,a)*.8, b.flip?1:0);
+      if(a<.9) sprite(3,b.p,24*b.size,24*b.size,0, 1,.5,.14, Math.exp(-a*7)*.9);
+    }
     for(const p of this.puffs){
       const k=p.age/p.life;
       if(p.drop){ const v=len(p.v)||1; sprite(6,p.p,p.s0,Math.max(p.s0*1.6,v*.075),0,p.v[0]/v,p.v[1]/v,p.v[2]/v,p.a*(1-k*k)); continue; }
