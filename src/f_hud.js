@@ -121,7 +121,7 @@ function wheelsForgotten(){
 function coaching(ias,agl,ap){
   const t=document.body.classList.contains('touching'), kn=S.def.speeds, own=S.def.tips||{};
   const c=(title,msg,keys='',tip='')=>({title,msg,keys,tip});
-  if(S.afloat) return c('On the water','Hold on until it stops');
+  if(S.afloat) return c(S.landing&&S.landing.down?'Going down':'On the water','Hold on until it stops');
   if(S.shoe) return S.shoe.go?c('Launch','Hold on, then ease the nose up',t?'':hint(['↓'],'gently')):c('Carrier takeoff',t?'Slide POWER to the top':'Full power',t?'':hint(['W'],'hold'),'The launcher fires by itself once the engine gives full power.');
   if(S.wire) return c('Caught wire '+S.wire.n,'Power off',t?'':hint(['S'],'power off'),'The wire does the braking.');
   if(ship.on&&!(S.landing&&S.landing.shown)){
@@ -233,7 +233,7 @@ function drawHud(){
   // height above the ground
   const ft=agl*FT;
   put('hgtVal',String(ft<100?Math.round(ft):Math.round(ft/10)*10));
-  if(S.onGround) pill('hgtState',S.afloat?'On water':'On ground');
+  if(S.onGround) pill('hgtState',S.afloat&&!S.afloat.land?'On water':'On ground');
   else if(landingNow && ap.dist>150){ const low=ap.ang<2.5, high=ap.ang>3.6; pill('hgtState',low?'Low':high?'High':'On path',low?'bad':high?'warn':''); }
   else pill('hgtState','');
   put('trend',S.onGround?'':vs>300?'▲ climbing':vs<-900?'▼ dropping fast':vs<-200?'▼ going down':'● level');

@@ -95,10 +95,16 @@ Pick one in the menu, before or during a flight. Best times and landing scores a
 
 | Level | Handling | What else changes | Score |
 | --- | --- | --- | --- |
-| Relaxed | Levels itself when you let go | Bounces off treetops, forgives hard landings, extra tips | ×0.5 |
+| Relaxed | Levels itself when you let go | Shrugs off nearly every hit, forgives hard landings, extra tips | ×0.5 |
 | Normal | Easy | Calm air, unlimited fuel, full help on screen | ×1 |
 | Hard | Standard: stalls, but won't spin | Wind, fuel burns, diving too fast breaks the wings, warnings only, a rare engine failure | ×1.5 |
 | Expert | Realistic: trim, spins, the propeller's pull to the left | Any wind, softer landings needed, no help on screen except a warning before a wing breaks | ×2 |
+
+**Not every hit ends the flight.**
+
+- A glancing hit on the ground, a treetop, the water or the edge of a building knocks the plane away, and you fly on.
+- A harder one brings it down, but it slides to a stop and you walk away.
+- Only a really hard one is a wreck. How hard depends on the level: on *Expert* the plane takes three knocks in a row, on *Relaxed* as many as you like. Clean flying makes them good again.
 
 In combat, harder levels bring quicker enemies, less help with aiming, more damage, fewer rounds and fewer markers.
 

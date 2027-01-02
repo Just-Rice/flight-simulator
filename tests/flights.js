@@ -34,6 +34,7 @@ const FLIGHTS=[
 // runs inside the page
 function flyOne(f){
   // the same "random" numbers every time
+  const chance=Math.random, luck=window.spared; if(luck) spared=()=>false;          // these were flown before a hit could be survived: with that off, everything else must be the same
   let seed=12345; Math.random=()=>{ seed=(Math.imul(seed,1103515245)+12345)&0x7fffffff; return seed/0x7fffffff; };
   const {S:_,ctl,step,start,attitude,RINGS}=sim, rad=Math.PI/180, lim=(v,a=-1,b=1)=>Math.max(a,Math.min(b,v));
   start(f.mode); paused=true; assist=f.assist!==false;
@@ -75,7 +76,7 @@ function flyOne(f){
     if(S.crashed||(S.landing&&S.landing.shown)||(f.until&&f.until(S,G))){ snap(r((i+1)/120)); end=1; break; }
   }
   const done=S.crashed||(S.landing&&S.landing.shown), title=document.getElementById('rTitle').textContent, text=document.getElementById('rText').textContent;
-  toastMsg=''; paused=true;
+  toastMsg=''; paused=true; Math.random=chance; if(luck) spared=luck;
   return {name:f.name, end, outcome:done?title+': '+text:'still flying', said, log};
 }
 if(typeof module!=='undefined') module.exports={FLIGHTS,flyOne};

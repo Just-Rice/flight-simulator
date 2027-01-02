@@ -7,7 +7,7 @@ const SCORE=[.5,1,1.5,2];
 const LINES={
   handling:{name:'Handling', by:['level','easy','standard','real'], say:{level:'Easy, levels itself',easy:'Easy',standard:'Standard',real:'Realistic'}},
   landing:{name:'Hardest landing', by:[1400,1080,800,700], say:{1400:'1,400 ft/min',1080:'1,080 ft/min',800:'800 ft/min',700:'700 ft/min'}},
-  trees:{name:'Clipping a tree', by:['bounce','crash','crash','crash'], say:{bounce:'Bounce off',crash:'Crash'}},
+  knocks:{name:'Hits the plane survives', by:['any','many','some','few'], say:{any:'Nearly all',many:'Most',some:'Some',few:'A few'}},
   help:{name:'On-screen help', by:['tips','full','warnings','none'], say:{tips:'Full, with tips',full:'Full',warnings:'Warnings only',none:'Wing danger only'}},
   strain:{name:'Too fast or too hard', by:['off','warn','damage','damage'], say:{off:'Ignored',warn:'Warning only',damage:'Breaks the plane'}},
   fuel:{name:'Fuel', by:['free','free','burns','burns'], say:{free:'Unlimited',burns:'Burns'}},
@@ -30,8 +30,8 @@ function setLevel(name,own){
   const base=rulesFor(level==='custom'?NORMAL:LEVELS.indexOf(level));
   if(own&&own.landing===600) own={...own,landing:700};          // what Expert allowed before
   if(level==='custom'&&own){
-    const old=Object.assign({},base); for(const k in LINES) if(LINES[k].by.includes(own[k])) base[k]=old[k]=own[k];
-    const i=rankOf(old); for(const k in LINES) if(LINES[k].fight&&!(k in own)) base[k]=LINES[k].by[i];          // saved before there was any combat
+    const old=Object.assign({},base,{knocks:own.trees==='bounce'?'any':'few'}); for(const k in LINES) if(LINES[k].by.includes(own[k])) base[k]=old[k]=own[k];
+    const i=rankOf(old); for(const k in LINES) if((LINES[k].fight||k==='knocks')&&!(k in own)) base[k]=LINES[k].by[i];          // saved before there were such lines
   }
   Object.assign(rules,base);
 }

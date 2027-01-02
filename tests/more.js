@@ -55,7 +55,7 @@ async function several(){
     for(let i=0;i<90;i++) FX.update(1/60,1/60); frameOnce(); o.marks=marks.n; o.lit=marks.scorch[2]>1&&marks.scorch[6]>1&&marks.flash[3]>0&&marks.flash[7]>0; o.fires=FX.wrecks.every(w=>w.fires.length>3);
     // more wrecks than can be shown: the oldest goes, the player's stays
     const at=x=>{ const a=place(newAircraft('classic'),DATA.world.starts.crash); a.pos=[x,13,500]; aircraft.push(a); crash(a,'test'); return a; };
-    crash(S,'test'); for(const x of [-300,-400,-500,-600]) at(x); o.most=FX.wrecks.length; o.kept=FX.wrecks.includes(S.wreck); frameOnce();
+    S.vel=[0,-99,0]; crash(S,'test'); for(const x of [-300,-400,-500,-600]) at(x); o.most=FX.wrecks.length; o.kept=FX.wrecks.includes(S.wreck); frameOnce();
     const burnt=()=>treeChunks.reduce((n,c)=>{ for(let i=0;i<c.n;i++) if(c.data[i*8+6]) n++; return n; },0);
     start('takeoff'); paused=true; o.clean=FX.wrecks.length===0&&aircraft.length===1&&burnt()===0; frameOnce(); o.gl=gl.getError(); return o; });
   check(r.same,'other aircraft do not disturb the player\'s flight'); check(r.both.every(Boolean)&&r.wrecks===2&&r.own,'two different planes crash at once',JSON.stringify(r)); check(r.mine,'their crashes are not the player\'s');

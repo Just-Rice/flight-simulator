@@ -10,7 +10,7 @@ import base64, glob, gzip, hashlib, json, os, sys
 import numpy as np
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 FIRST = 'classic'                     # the plane a new player starts in
-SOURCES = ['a_math', 'a2_files', 'a3_rules', 'b_world', 'b2_ship', 'c_gl', 'd_scene', 'd2_plane', 'd3_fx', 'e0_fly', 'e1_physics', 'e2_box', 'e3_water', 'e4_guns', 'e5_pilots', 'e6_fight', 'e_game', 'f_hud', 'f1_fight', 'f2_hangar', 'g_main']
+SOURCES = ['a_math', 'a2_files', 'a3_rules', 'b_world', 'b2_ship', 'c_gl', 'd_scene', 'd2_plane', 'd3_fx', 'e0_fly', 'e1_physics', 'e2_box', 'e3_water', 'e4_guns', 'e5_pilots', 'e6_fight', 'e7_hits', 'e_game', 'f_hud', 'f1_fight', 'f2_hangar', 'g_main']
 IMAGES = ['ground', 'normal', 'light', 'trees', 'treesn', 'boomA', 'boomB', 'boomC', 'fire', 'puff', 'puffa']
 raw = lambda p: open(p, 'rb').read()
 text = lambda p: open(p, encoding='utf-8').read()

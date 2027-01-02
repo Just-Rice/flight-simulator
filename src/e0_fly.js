@@ -8,7 +8,7 @@ function refresh(a){
   Object.assign(a,{pos:[0,0,0], q:[0,0,0,1], vel:[0,0,0], w:[0,0,0], thr:0, flaps:0, brake:false, onGround:false, crashed:false, stall:false, airTime:0, accY:0,
     landing:null, shoe:null, wire:null, away:0, deckS:null, time:0, flown:false, alpha:0, gload:1, slip:0, flapAng:0, turned:a.def.shape?a.def.shape.props.map(()=>0):[0], paint:a.paint||0, gearUp:false, gearAt:0, safe:null, lastBump:-9, holdStick:0, assist:true, lost:new Set(), wreck:null, afloat:null, pushed:0, wild:0,
     trim:0, hold:null, fuel:fuelOf(a.def), out:'', dead:null, strain:0, over:'', wind:null, swirl:0, margin:1, wing:null, broken:false, ease:null, air:null, floor:-1e9,
-    firing:false, hurt:null, downed:null, burning:false, rounds:0, rockets:0, turrets:null, foe:null, alarm:-9, struck:-9, hitAt:-9});
+    knocks:0, lastHit:-99, spare:-9, right:null, rough:0, firing:false, hurt:null, downed:null, burning:false, rounds:0, rockets:0, turrets:null, foe:null, alarm:-9, struck:-9, hitAt:-9});
   a.ctl.pitch=a.ctl.roll=a.ctl.yaw=0;
   return a;
 }
@@ -69,8 +69,8 @@ function bump(a,what){
 }
 
 let crashes=0;                 // in a row, without a landing in between
-function crash(a,why,kind){
-  if(a.crashed) return;
+function crash(a,why,kind,hit){
+  if(a.crashed||a===S&&spared(a,why,kind,hit)) return;
   a.crashed=true;
   const vel=[...a.vel], pos=[...a.pos];
   if(!kind) kind=landAt(pos)<0?'water':'ground';
@@ -80,6 +80,7 @@ function crash(a,why,kind){
   sound.boom(a.wreck.impact,1,kind==='water');
   if(a!==S) return;
   if(fight.on){ const [title,text,score]=fightEnd(a.downed?shotDown(a.downed.by):why); crashes+=1; return showResult(a.downed||fight.kind==='waves'?title:'Crashed',text,false,score); }
+  if(a.broken) why='A wing broke off in the air. You got out by parachute.';
   if(game.mode==='crash') why='Impact at '+Math.round(len(vel)*KT)+' knots. That one was on purpose.';
   crashes+=game.mode==='crash'?0:1;
   showResult('Crashed', why, false);
@@ -89,7 +90,7 @@ function crash(a,why,kind){
 function step(dt){
   const flying=!S.crashed;
   weather.t+=dt; if(fight.on) pilots(dt);
-  for(const a of aircraft){ if(!a.crashed){ windAt(a,a.pos[1]-floorAt(a.pos)); engines(a,dt); undercarriage(a,dt); } onShip(a,dt,()=>{ fly(a,dt); deckGear(a,dt); }); ease(a,dt); }
+  for(const a of aircraft){ if(!a.crashed){ windAt(a,a.pos[1]-floorAt(a.pos)); engines(a,dt); undercarriage(a,dt); } onShip(a,dt,()=>{ fly(a,dt); deckGear(a,dt); }); if(a.right) upright(a,dt); ease(a,dt); }
   sail(dt);
   if(fight.on) combat(dt);
   if(flying && game.mode==='rings') rings();
@@ -116,7 +117,7 @@ const uneven=a=>a.dead?a.dead.reduce((p,q,i)=>p+q*Math.sign(a.def.shape.props[i]
 // Easy handling: one set of totals for the whole plane. The other levels work it out from the plane's shape, in e1_physics.js
 function fly(a,dt){
   if(a.crashed) return;
-  if(a.afloat) return adrift(a,dt);
+  if(a.afloat) return a.afloat.land?slide(a,dt):adrift(a,dt);
   if(modern(a)) return flyReal(a,dt);
   const d=a.def, L=d.lift, D=d.drag, E=d.engine, C=d.handling, G=d.ground, ctl=a.ctl;
   a.time+=dt;
@@ -319,12 +320,13 @@ function stopped(a,high){
 }
 function touchdown(a,vs,rw){
   const off = rw ? Math.abs(rw.ship?shipSide(a.pos)[0]:rw.axis==='z'?a.pos[0]-rw.x:a.pos[2]-rw.z) : 0;
-  const fpm=Math.max(0,Math.round(-vs*196.85));
+  const fpm=Math.max(0,Math.round(-vs*196.85),a.time-a.lastHit<12?a.rough:0);          // after a knock on the runway the knock is what counts
   if(!a.landing){ a.landing={fpm,off,rw,shown:false,from:[a.pos[0],a.pos[2]]}; if(a===S) toast('Touchdown · '+fpm+' ft/min'); }
   if(a===S) sound.chirp();
 }
 function landed(l){
-  crashes=0; if(aboard(l)) return;
+  if(l.down) return walkedAway(l);
+  crashes=0; S.knocks=0; if(aboard(l)) return;
   let title = l.water?l.beached?'Safe on the shore':'Safe on the water':!l.rw ? 'Down off the runway' : l.fpm<120?'Butter landing':l.fpm<300?'Smooth landing':l.fpm<600?'Firm landing':'Hard landing';
   let text='Touchdown at '+l.fpm+' ft/min'+(l.rw?', '+l.off.toFixed(1)+' m from the centreline of '+l.rw.name+'.':l.water?l.beached?' on the water, then up onto the shore. Everyone is out.':' on the water. Everyone is out, and the plane floats.':'.');
   if(game.ringTime!=null) text+=' Ring course time: '+fmt(game.ringTime)+'.';
@@ -356,7 +358,7 @@ function collide(a){
   // the body, the nose, and points along the whole wing, close enough together that a thin post cannot slip between
   for(const p of [a.pos, add(a.pos,mul(fwd,K.nose)), ...K.wing.map(k=>add(a.pos,mul(right,k)))]){
     const s=insideSolid(p[0],p[1]-K.drop,p[2],K.pad);
-    if(s){ const what=s.what||'building'; return slowOnGround(a) ? bump(a,what) : crash(a,'You hit '+HIT[what]+'.','building'); }
+    if(s){ const what=s.what||'building'; return slowOnGround(a) ? bump(a,what) : crash(a,'You hit '+HIT[what]+'.','building',p); }
   }
   // a banked wing can reach the ground while the wheels are still clear of it
   if(!a.onGround && a.airTime>.4 && !modern(a)){
@@ -366,14 +368,9 @@ function collide(a){
       if(t[1]<floorAt(t)-.15){ const wet=landAt(t)<0; return crash(a,overDeck(t)?t[1]<DECK.top-.7?RAMMED:'A wingtip hit the deck.':wet?'A wingtip caught the water.':'A wingtip hit the ground.', wet?'water':'ground'); }
     }
   }
-  if(y-surfaceHeight(x,z)<26 && treesNear(x,z,9,(ch,i,o,d)=>d<ch.data[o+3]*.2+1.4 && y-1.2<ch.data[o+1]+ch.data[o+3]*.93))
-    return slowOnGround(a) && y-surfaceHeight(x,z)<a.def.gearHeight+1.5 ? bump(a,'tree') : a===S&&rules.trees==='bounce' ? brush(a) : crash(a,'You clipped a tree.','tree');
-}
-// Relaxed: the treetop pushes the plane up and away
-function brush(a){
-  if(a.time-a.lastBump<1.2) return;
-  a.lastBump=a.time; a.vel=mul(a.vel,.94); a.vel[1]=Math.max(a.vel[1],0)+5.5; a.pos[1]+=.3; a.onGround=false;
-  sound.clank(a.pos,.5); toast('Brushed a tree \u00b7 climb');
+  let tree=null;
+  if(y-surfaceHeight(x,z)<26 && treesNear(x,z,9,(ch,i,o,d)=>d<ch.data[o+3]*.2+1.4 && y-1.2<ch.data[o+1]+ch.data[o+3]*.93 && (tree=[ch.data[o+1],ch.data[o+3]])))
+    return slowOnGround(a) && y-surfaceHeight(x,z)<a.def.gearHeight+1.5 ? bump(a,'tree') : crash(a,'You clipped a tree.','tree',tree);
 }
 function rings(){
   const g=game;

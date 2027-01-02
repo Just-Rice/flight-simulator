@@ -130,7 +130,7 @@ One choice at the start sets everything, and *Custom* lets players change each l
 | --- | --- | --- | --- | --- |
 | Handling | Easy, levels itself | Easy | Standard | Realistic |
 | Hardest landing you survive | 1,400 ft/min | 1,080 ft/min (today) | 800 ft/min | 700 ft/min |
-| Clipping a tree | Bounce off | Crash | Crash | Crash |
+| Hits the plane survives | Nearly all | Most | Some | A few |
 | On-screen help | Full, plus extra tips | Full | Warnings only | Only when a wing is about to break |
 | Overspeed and over-stress | Off | Warning only | Damage | Damage |
 | Fuel | Unlimited | Unlimited | Burns | Burns |
@@ -147,7 +147,7 @@ One choice at the start sets everything, and *Custom* lets players change each l
 - Stall speed, climb rate, top speed and ceiling are each within 10% of the targets set for the plane.
 - A spin can be entered and recovered with the standard technique in *Realistic*, and can't happen in *Easy*.
 - Takeoff, landing and the ring course are no harder in *Easy* than they are now.
-- *Normal* difficulty matches today's landing and crash limits, and switching difficulty never needs a restart.
+- *Normal* difficulty matches today's landing limits (since phase 3 a hit past them is a knock or a crash landing first, and only then a wreck), and switching difficulty never needs a restart.
 - The model stays stable at low frame rates and runs comfortably on a phone.
 
 **Risk:** realistic can mean less fun. *Easy* is protected by the recorded flights from phase 0, and the old model stays available behind a switch until the new one is accepted.
