@@ -1,6 +1,6 @@
 # Expansion roadmap
 
-Status: phases 0, 1 and 2 are live. Phase 3 is built, with the sailing aircraft carrier, and waits to go live. The 3D models for all later planes, cockpits, scenery and plants are made too (see `art/blender/README.md`).
+Status: phases 0, 1, 2 and 3 are live, with combat and the sailing aircraft carrier. The 3D models for all later planes, cockpits, scenery and plants are made too (see `art/blender/README.md`).
 
 The goal is to grow the game from one plane on one island to a hangar of distinct aircraft over an archipelago 25 times the size, with a flight model that makes each plane feel different, difficulty settings for every skill level, and a combat mode. It should still run in a browser, work offline, and be flyable by a beginner in the first minute.
 
