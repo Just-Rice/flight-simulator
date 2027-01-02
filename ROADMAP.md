@@ -1,6 +1,6 @@
 # Expansion roadmap
 
-Status: phase 0 is live. Phase 1 is built and tested on the work branch. The 3D models for the planes, cockpits, scenery and plants are made (see `art/blender/README.md`), but the game doesn't use any of them yet.
+Status: phases 0 and 1 are live. The 3D models for the planes, cockpits, scenery and plants are made (see `art/blender/README.md`), but the game doesn't use any of them yet.
 
 The goal is to grow the game from one plane on one island to a hangar of distinct aircraft over an archipelago 25 times the size, with a flight model that makes each plane feel different, difficulty settings for every skill level, and a combat mode. It should still run in a browser, work offline, and be flyable by a beginner in the first minute.
 
@@ -104,7 +104,7 @@ Every new plane file already lists where its chase, cockpit, wing, tail and bell
 
 ## Phase 1: Physics engine and difficulty
 
-**Status:** built and tested on the work branch, not live yet.
+**Status:** live. Still to do: try it on a real phone.
 
 - Today's plane stalls at 54 knots (target 52), climbs 771 ft/min (730), reaches 123 knots (126) and 15,100 ft (14,000). All are within 10%.
 - *Relaxed* and *Normal* keep the old flight model. The 24 recorded flights are identical on *Normal*.
